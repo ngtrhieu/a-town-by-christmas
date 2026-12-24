@@ -20,10 +20,13 @@ export class Table {
     for (const k in SIZES) this.props[k] = { mesh: world.make(body[k]), shade: shade(...SIZES[k]), tex: gfx.paint(null, canvas(2, 2)), t: 0, want: 0, x: 0, z: 0, ry: 0, s: 1, nudge: -9, held: false };
     this.plate = world.make((b) => { b.box(0, -0.72, -0.06, 1.25, 1.55, 0.12, '#d9a441', MAT.metal); b.box(0.3, -0.38, 0.05, 0.2, 0.74, 0.05, '#3a1512', MAT.bare); for (const [x, y] of [[-0.5, 0.72], [0.5, 0.72], [-0.5, -0.6], [0.5, -0.6]]) b.gem(x, y, 0.08, 0.05, '#7a4a1c', MAT.metal); });
     this.arm = world.make((b) => { b.bar([0, 0, 0], [0, 0.42, 0.42], 0.13, '#f3e2b8', MAT.metal); b.ball(0, 0.46, 0.46, 0.17, '#b8362b', MAT.bare, 0, 12); });
-// A crotchet painted on the plate, crossed out when there is nothing to hear; and either side of it waves of sound, one lit for low and three for high.
+// A crotchet painted on the plate, crossed out when there is nothing to hear; and either side of it waves of sound, one for low and three for high.
     const note = (b, c, m, [x, y, z], s, two, aux = 0) => b.at(x, y, z, () => { for (const o of two ? [-0.17, 0.17] : [0]) { b.ball(o - 0.07, 0, 0, 0.11, c, m, aux, 9, 0.8); b.bar([o + 0.015, 0.01, 0.01], [o + 0.015, 0.4, 0.01], 0.06, c, m, aux); } if (two) b.bar([-0.18, 0.4, 0.01], [0.21, 0.4, 0.01], 0.1, c, m, aux); else b.bar([0.015, 0.4, 0.01], [0.19, 0.25, 0.01], 0.08, c, m, aux); }, { s });
     this.mark = [0, 1].map((on) => world.make((b) => { note(b, on ? '#8f1d1e' : '#6b4a26', MAT.bare, [-0.3, -0.18, 0.08], 1.45); if (!on) b.bar([-0.56, 0.42, 0.2], [0, -0.26, 0.2], 0.08, '#b8362b', MAT.bare); }));
-    this.waves = [0, 1, 2].map((k) => [0, 1].map((on) => world.make((b) => { const R = 0.92 + k * 0.3, n = 8, w = 0.62; for (const side of [-1, 1]) for (let i = 0; i < n; i++) { const [p, q] = [i, i + 1].map((j) => { const a = (j / n * 2 - 1) * w; return [side * Math.cos(a) * R, Math.sin(a) * R, 0]; }); b.bar(p, q, 0.1, on ? '#ffc766' : '#5a1416', on ? MAT.bulb : MAT.bare, on ? -1 : 0); } }))); // below nought: a bulb that does not dazzle
+    this.waves = [0, 1, 2].map((k) => world.make((b) => { // breath on the air: clear, soft at the edges, fainter at the tips and further out
+      const n = 14, up = Array(4).fill([0, 0, 1]), P = (side, j, o) => { const a = (j / n * 2 - 1) * 0.62, R = 0.94 + k * 0.29 + o; return [side * Math.cos(a) * R, Math.sin(a) * R, 0]; }, dim = (j) => (0.62 - k * 0.14) * Math.sin(Math.PI * j / n) ** 0.7;
+      for (const side of [-1, 1]) for (let i = 0; i < n; i++) for (const o of [-0.085, 0.085]) b.quad(P(side, i, 0), P(side, i + 1, 0), P(side, i + 1, o), P(side, i, o), '#ffe9bd', MAT.glass, [dim(i), dim(i + 1), 0, 0], up);
+    }));
     this.tunes = [0, 1].map((two) => world.make((b) => note(b, two ? '#c92a20' : '#f07a1e', MAT.bulb, [0, -0.2, 0], 1, two, -2))); this.air = []; this.next = 0;
     this.layout(true); this.cover('');
   }
@@ -50,7 +53,7 @@ export class Table {
   items(room, still) {
     const solid = [], clear = [], R = (m) => mul(room, m), { a, y, r } = KNOB, at = mul(trs(Math.sin(a) * r, y, Math.cos(a) * r, a), trs(0, 0, 0, 0, -0.34, 0, GROWN)), t = this.w.time;
     solid.push({ mesh: this.plate, m: R(at) }, { mesh: this.arm, m: R(mul(at, trs(0.3, -0.02, 0.02, 0, 0.78 - this.lever * 0.78))) }, { mesh: this.mark[this.level ? 1 : 0], m: R(at) });
-    this.waves.forEach((w, k) => { const on = this.level > 1 || (this.level && !k) ? 1 : 0; solid.push({ mesh: w[on], m: R(mul(at, trs(0, 0.02, 0.06 + k * 0.02, 0, 0, 0, on && !still && !calm ? 1 + 0.07 * Math.max(0, Math.sin(t * 4.2 - k * 1.1)) : 1))) }); });
+    if (this.level) this.waves.slice(0, this.level > 1 ? 3 : 1).forEach((mesh, k) => clear.push({ mesh, m: R(mul(at, trs(0, 0.02, 0.06 + k * 0.02, 0, 0, 0, still || calm ? 1 : 1 + 0.05 * Math.sin(t * 2.6 - k * 0.9)))) }));
     if (!still) for (const n of this.air) if (n.t > 0) { const u = n.t, size = n.s * Math.min(1, u * 6) * Math.min(1, (1 - u) * 4); solid.push({ mesh: this.tunes[n.two], m: R(trs(Math.sin(a) * (r + 0.8) + n.out * u + Math.sin(u * 7 + n.ph) * 0.3, y + 1.7 + u * 5, Math.cos(a) * (r + 0.8), 0.2, 0, Math.sin(u * 8 + n.ph) * 0.22, size)) }); }
     if (!still) for (const p of Object.values(this.props)) if (p.t > 0.01 && !p.held) { const m = this.place(p); solid.push({ mesh: p.mesh, m: R(m), tex: p.tex }); m[10] = TOP - 0.01; clear.push({ mesh: p.shade, m: R(m) }); }
     return { solid, clear };
