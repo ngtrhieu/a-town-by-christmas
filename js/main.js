@@ -1,4 +1,5 @@
 import { Renderer, camera, rayOf, FOV } from './render.js';
+import { Photographer } from './photo.js';
 import { World } from './world.js';
 import { sideMid } from './land.js';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
@@ -30,8 +31,8 @@ const album = {}, dates = {}; // a picture of every stamp ever collected, and of
 function recall() { for (const [k, all] of [['album', album], ['dates', dates]]) for (const [id, v] of Object.entries(store.get(k, {}))) if (wonder(id)) all[id] = v; } recall(); // another tab may have added some
 function collect(photos, from) { // photos: [[id, picture]]. Says which of them are new
   recall(); const fresh = photos.filter(([id]) => !album[id]).map(([id]) => id), keep = (photo, size) => stampImage(photo, size).toDataURL('image/webp', 0.8);
-  for (const [id, photo] of photos) { // one from before there were dates gets a sharper picture, but nobody knows when it was found
-    if (dates[id]) continue; const small = keep(photo, 148), fine = small.startsWith('data:image/webp') ? keep(photo, 300) : small; dates[id] = album[id] ? { at: 0 } : { at: Date.now(), ...from }; album[id] = fine; if (!store.set('album', album)) { album[id] = small; store.set('album', album); }
+  for (const [id, photo] of photos) { // an old one, perhaps with a house in front of it, gets a better picture and keeps its date, if it has one
+    if (dates[id]?.clear) continue; const small = keep(photo, 148), fine = small.startsWith('data:image/webp') ? keep(photo, 300) : small; dates[id] = { ...(dates[id] ?? (album[id] ? { at: 0 } : { at: Date.now(), ...from })), clear: 1 }; album[id] = fine; if (!store.set('album', album)) { album[id] = small; store.set('album', album); }
   }
   store.set('dates', dates); return fresh;
 }
@@ -75,10 +76,10 @@ function resize() { // this wipes the picture, so always draw straight after it:
 addEventListener('resize', () => { resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room()); if (held === 'binder') binder.lay(); if (world.town) { cam = eye(); gfx.draw(world.scene({ yaw: cam.yaw }), cam); } });
 
 // Render the live globe at any size, off to one side of the visible frame.
-function shot({ w, h, glass = true, bright = 0, ...cam }) {
+function shot({ w, h, glass = true, bright = 0, without = null, ...cam }) {
   const out = Object.assign(document.createElement('canvas'), { width: w, height: h }), cw = canvas.width, ch = canvas.height;
   if (cw < w || ch < h) { canvas.width = Math.max(cw, w); canvas.height = Math.max(ch, h); }
-  const s = world.scene({ still: true, yaw: cam.yaw });
+  const s = world.scene({ still: true, yaw: cam.yaw }); if (without?.size) for (const k of ['solid', 'clear']) s[k] = s[k].filter((it) => !without.has(it.of));
   if (bright) { s.light = { ...s.light, ambS: s.light.ambS.map((v) => v * 1.7 + 0.05), sunCol: s.light.sunCol.map((v) => v * 1.35) }; }
   gfx.draw(s, camera({ aspect: w / h, ...cam }), { w, h, slot: 'shot', glass, vignette: glass ? 0.5 : 0.25 });
   out.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
@@ -86,18 +87,24 @@ function shot({ w, h, glass = true, bright = 0, ...cam }) {
   return out;
 }
 const HIGH = { sleigh: 9.6, aurora: 5, fireworks: 7 };
-function portrait(id, w = 220, h = 280) { // a stamp-sized picture of one wonder
-  const { sleighBorn, railBorn, k } = world; world.sleighBorn = world.railBorn = world.time - 3; // no half-arrived trains
-  const cell = town.found.get(id), [x, z] = town.grid[cell].c.map((v) => v * k), plot = world.plots[cell], hill = plot.y > 0; let target = [x, (plot.y + plot.top * 0.46) * k, z], dist = Math.max(8.5, (plot.top + 1.5) / (2 * FOV)) * k, yaw = hill ? 0.3 : Math.atan2(x, z) + 0.3, pitch = hill ? 0.3 : 0.36;
-  if (['skilift', 'cablecar', 'toboggan', 'skijump'].includes(id)) { dist *= 1.7; target = target.map((v, i) => (i === 1 ? v * 0.8 : v * 0.86)); }
-  if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11 * k; if (id === 'crossing' || id === 'trestle' || id === 'tunnel') pitch = 0.6; if (['viaduct', 'arcade', 'icefall', 'highstation', 'flyover', 'treetops'].includes(id)) { const p = town.look.track.get(cell).pairs[0], [a, b] = p.map((s) => (s === null ? town.grid[cell].c : sideMid(town.grid[cell].poly, s))); const across = Math.atan2(b[1] - a[1], a[0] - b[0]), c = town.grid[cell].c; pitch = id === 'flyover' ? 0.42 : 0.26;
-    const hidden = (q) => world.plots.reduce((s, p, i) => { const u = p.c[0] - c[0], v = p.c[1] - c[1], d = u * Math.sin(q) + v * Math.cos(q), o = Math.abs(u * Math.cos(q) - v * Math.sin(q)); return i === cell || d < 0.8 || d > 7 || o > 1.5 ? s : s + Math.max(0, p.y + p.top - 0.4 - d * Math.tan(pitch)); }, 0.2 * (1 - Math.cos(q - Math.atan2(x, z)))); // from whichever side nothing stands in the way
-    yaw = [0.35, -0.35, 0.7, -0.7].flatMap((v) => [across + v, across + v + Math.PI]).sort((p, q) => hidden(p) - hidden(q))[0]; }
-  if (HIGH[id]) { target = [0, 6.4, 0]; dist = 27; pitch = 0.1; }
-  if (['railway', 'roundtrip', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = world.life.trains[0], t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, (m[10] + 0.64) * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
-  if (id === 'sleigh') { const t = world.actors.find((a) => a.kind === 'sleigh'); if (t) { const m = t.move(world.time); target = [m[9] * k, (m[10] + 0.3) * k, m[11] * k]; dist = 9 * k; yaw = Math.atan2(m[9], m[11]); } }
-  const born = plot.born; plot.born = -9;
-  const pic = shot({ w, h, yaw, pitch, dist, target, glass: false, bright: 1 }); plot.born = born; Object.assign(world, { sleighBorn, railBorn });
+const ALONG = new Set(['viaduct', 'arcade', 'icefall', 'highstation', 'flyover', 'treetops', 'crossing', 'trestle', 'tunnel', 'lightarch', 'icearch', 'railway', 'roundtrip', 'express']); // things that the track is part of
+const WHO = { railway: ['train'], roundtrip: ['train'], express: ['train'], sleigh: ['sleigh', 'team'], penguins: ['penguin'], reindeer: ['deer'], skaters: ['skater'] };
+function portrait(id, w = 220, h = 280) { // a stamp-sized picture of one wonder, all of it, with nothing in front
+  const { sleighBorn, railBorn, sparks, k } = world, plain = id === 'viaduct' ? town.look.looks.indexOf(id) : -1, cell = plain >= 0 ? plain : town.look.wonders.get(id) ?? town.found.get(id), plot = world.plots[cell], { born, hop, poke } = plot, [x, z] = town.grid[cell].c.map((v) => v * k), hill = plot.y > 0;
+  Object.assign(world, { sleighBorn: world.time - 3, railBorn: world.time - 3 }); Object.assign(plot, { born: -9, hop: -9, poke: -9 }); if (id !== 'fireworks') world.sparks = sparks.filter((s) => s.star); // no half-arrived trains, and no smoke in the way
+  let view = HIGH[id] ? { target: [0, 6.4, 0], dist: 27, pitch: 0.1, yaw: Math.atan2(x, z) + 0.3 } : { target: [x, (plot.y + plot.top * 0.46) * k, z], dist: 8.5 * k, yaw: plot.halt ? plot.halt.ry + 0.35 : hill ? 0.3 : Math.atan2(x, z) + 0.3, pitch: ALONG.has(id) ? 0.42 : hill ? 0.3 : 0.36 }, without = null, moved = null;
+  if (!HIGH[id] || id === 'sleigh') {
+    const who = WHO[id], train = who?.[0] === 'train' && world.life.trains[0], was = train?.s; moved = () => { if (train) train.s = was; }; let top = null;
+    for (const part of train ? [0.5, 0.35, 0.65, 0.22, 0.8] : id === 'sleigh' ? [3, 5, 7, 9, 12, 15, 18] : [0]) { // the train is seldom there when the last of the track is laid, so it comes for the picture, to wherever it can be seen; and the sleigh is best when it is neither climbing nor diving
+      if (id === 'sleigh') world.sleighBorn = world.time - part;
+      if (train) train.s = train.route.L * part + (train.route.loop ? 0 : 1); const { solid } = world.scene({ still: true }), near = (it) => id !== 'penguins' && id !== 'reindeer' || Math.hypot(it.m[9] - x, it.m[11] - z) < 3.4 * k, cast = who ? solid.filter((it) => who.includes(it.who?.kind) && near(it) && (!train || it.who.i < 3)) : []; let from = view;
+      if (cast.length) { const m = cast[0].m, out = Math.atan2(m[9], m[11]); from = { ...view, target: [9, 10, 11].map((n) => cast.reduce((s, it) => s + it.m[n], 0) / cast.length), ...(train ? { pitch: 0.55, yaw: out + 0.75 } : who[0] === 'sleigh' ? { pitch: 0.12, yaw: [1.2, -1.2].map((s) => Math.atan2(m[6], m[8]) + s).sort((a, b) => Math.cos(b - out) - Math.cos(a - out))[0] } : {}) }; }
+      const all = new Set(cast), home = !cast.length || id === 'penguins', p = new Photographer(gfx, solid, (it) => (all.has(it) || (home && it.of === cell) ? 1 : it.rails && home && ALONG.has(id) ? 2 : 0), [x, z, 1.05 * k], world.time); if (train) p.mine.add(240); const got = p.compose(from, 7.4 * k), score = got ? got.clear - p.without.size * 0.03 - (train ? 0.3 * (3 - cast.length) : id === 'sleigh' && cast.length ? 2 * Math.abs(cast[0].m[7]) / Math.hypot(...cast[0].m.slice(6, 9)) : 0) : -1;
+      if (got && (!top || score > top.score)) top = { ...got, p, score, s: train?.s, born: world.sleighBorn }; if (score > 0.85) break;
+    }
+    if (top) { view = { yaw: top.yaw, pitch: top.pitch, dist: top.dist, target: top.target }; without = top.p.without; if (train) train.s = top.s; world.sleighBorn = top.born; portrait.last = { id, ...top }; }
+  }
+  const pic = shot({ w, h, ...view, without, glass: false, bright: 1 }); moved?.(); Object.assign(plot, { born, hop, poke }); Object.assign(world, { sleighBorn, railBorn, sparks });
   return pic;
 }
 function stampImage(pic, size = 124) { const cv = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * 1.26) }); drawStamp(cv.getContext('2d'), pic, 3, 3, size - 6, size * 1.26 - 6, null); return cv; }
@@ -132,8 +139,9 @@ let arrived = null; // stamps that came by post and were not in the binder yet: 
 function receive() { const fresh = collect(stamps.map((s) => [s.id, s.pic]), { town: sent.name, by: message.from, post: 1 }); if (fresh.length) arrived = fresh; }
 function unpack() { if (!arrived) return; toast(album[arrived[0]], t('New stamps: {n}', { n: arrived.length }), t('Your binder has {n} of {of}', tally())); song.chime(); world.table.props.binder.nudge = world.time; arrived = null; }
 function found(ids) {
+  const photos = ids.length ? atNight(() => ids.map((id) => portrait(id, 260, 320))) : [];
   ids.forEach((id, i) => {
-    const photo = portrait(id, 260, 320), first = collect([[id, photo]], { town: town.name }).length > 0;
+    const photo = photos[i], first = collect([[id, photo]], { town: town.name }).length > 0;
     setTimeout(() => toast(stampImage(photo, 148).toDataURL(), t(wonder(id).name), first ? t('New in your binder: {n} of {of}', tally()) : t('You have built this before')), i * 500);
   });
   if (ids.length) { song.chime(); world.table.props.binder.nudge = world.time; }
@@ -215,13 +223,15 @@ const whose = () => (gift ? sent : town);
 const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own);
 // Photograph the finished town: the front of the card, and a stamp of every wonder. Always at night,
 // with the snow settled, whatever the weather is doing in there right now.
-function print() {
+function atNight(take) {
   const { dusk, light, wind, sparks, settled, aurora, hue } = world; Object.assign(world, { dusk: 1, wind: 0, sparks: sparks.filter((s) => !s.a && !s.star), settled: 1 }); world.update(0.0001, 1); Object.assign(world, { aurora: world.wantAurora, hue: 0 });
+  const got = take(); Object.assign(world, { dusk, light, wind, sparks, settled, aurora, hue }); return got;
+}
+const print = () => atNight(() => {
   const order = ['hotel', 'carousel', 'balloon', 'cablecar', 'xmastree', 'market', 'lighthouse', 'ponte', 'ship', 'castle', 'chapel', 'railway'];
   stamps = [...town.found.keys()].filter((id) => town.look.wonders.has(id)).sort((a, b) => (order.indexOf(b) >= 0) - (order.indexOf(a) >= 0) || order.indexOf(a) - order.indexOf(b)).map((id) => ({ id, pic: portrait(id, 260, 320) }));
   pics = Object.fromEntries(stamps.map((s) => [s.id, stampImage(s.pic, 300)])); fronts = {}; world.table.picture(front(message.pic)); world.table.cover(`${town.found.size}`);
-  Object.assign(world, { dusk, light, wind, sparks, settled, aurora, hue });
-}
+});
 function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas'); drawFront(fronts[n], whose(), shot, n); } return fronts[n]; }
 // Pick something up off the table: it flies from where it lies to the middle of the screen, and back.
 function pick(what) {
@@ -255,7 +265,8 @@ function provenance(id) { // what is written under a stamp, and what there is to
   return { when: when(d.at), notes: [t('Collected {when}', { when: when(d.at) }), d.post ? (d.by ? t('Sent by {from}, from {town}', { from: d.by, town: d.town }) : t('Came by post from {town}', { town: d.town })) : t('Built in {town}', { town: d.town })] };
 }
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
-  recall(); const list = WONDERS.map((w) => ({ ...w, ...provenance(w.id), name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id, 260, 320), 300))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
+  recall(); if (!gift) { const more = [...town.look.wonders.keys()].filter((id) => !pics[id]); if (more.length) atNight(() => more.forEach((id) => { pics[id] = stampImage(portrait(id, 260, 320), 300); })); }
+  const list = WONDERS.map((w) => ({ ...w, ...provenance(w.id), name: t(w.name), hint: t(w.hint), pic: ((gift || town.look.wonders.has(w.id)) && pics[w.id]) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
 // The plate is for writing your own name on, and there is a die beside what you write.
@@ -564,4 +575,4 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, album, dates, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, portrait, Photographer, album, dates, get pics() { return pics; }, get show() { return show; }, resize };

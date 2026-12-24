@@ -110,6 +110,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |
 | `js/song.js`, `js/sounds.js` | the carol and its instruments, and every other noise |
+| `js/photo.js` | where to stand to photograph a wonder, with nothing in front of it |
 | `js/card.js`, `js/letters.js`, `js/binder.js`, `js/link.js` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh

@@ -203,6 +203,7 @@ void main(){ gl_Position=uVP*vec4(aPos.xyz,1.); gl_PointSize=clamp(aPos.w*uScale
 const POINT_FS = `${HEAD} in vec4 vC; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.25,d); if(a<=0.)discard; o=vC*a; }`;
 const GLOW_FS = `${HEAD} in vec4 vC; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.)discard; float f=1.-d*d; o=vec4(vC.rgb*f*f/(1.+d*d*7.),1.); }`;
 const DEPTH_FS = `${HEAD} in vec3 vP; flat in float vM; out vec4 o; void main(){ if(vM==9.||vM==10.||vM==12.)discard; o=vec4(vP.y,0.,0.,1.); }`;
+const MASK_FS = `${HEAD} in vec3 vP; flat in float vM; out vec4 o; uniform float uId, uOwn, uAlone; uniform vec3 uSpot; void main(){ if(vM==9.||vM==10.||vM==12.)discard; float own = uOwn>1.5 ? step(distance(vP.xz,uSpot.xy),uSpot.z) : uOwn; if(uAlone>.5&&own<.5)discard; o=vec4(uId/255.,own,0.,1.); }`;
 const DOWN_FS = `${HEAD} in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx; uniform float uFirst;
 vec3 s(vec2 d){ vec3 c=texture(uTex,vUv+d*uPx).rgb; if(uFirst>0.){ c=sane(c); float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.,1.9,l)*min(1.,7./max(l,.001)); } return c; }
 void main(){ o=vec4((s(vec2(0))*4.+s(vec2(-1))+s(vec2(1))+s(vec2(1,-1))+s(vec2(-1,1)))/8.,1.); }`;
@@ -336,6 +337,15 @@ export class Renderer {
   items(list) {
     const gl = this.gl, u = this.now.u.uModel.at;
     for (const it of list) { if (it.tex) this.bind(7, it.tex); gl.uniformMatrix4fv(u, false, it.m ? four(it.m) : this.identity); gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, it.mesh.n); }
+  }
+  // Very small pictures of who is where, side by side and read back in one go: red is the plot, green the thing being looked for.
+  survey(views, w, h, spot, time) {
+    const gl = this.gl, cols = Math.min(views.length, 12), rows = Math.ceil(views.length / 12), tw = cols * w, th = rows * h; this.mask ??= this.program(SKIN_VS, MASK_FS); let t = this.tiles;
+    if (!t || t.w < tw || t.h < th) { if (t) { gl.deleteFramebuffer(t.fb); t.rbs.forEach((r) => gl.deleteRenderbuffer(r)); } t = this.tiles = { w: Math.max(tw, t?.w ?? 0), h: Math.max(th, t?.h ?? 0), fb: gl.createFramebuffer(), rbs: [] }; gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); for (const [f, at] of [[gl.RGBA8, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { const r = gl.createRenderbuffer(); t.rbs.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, f, t.w, t.h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); } }
+    this.begin(t.fb, t.w, t.h); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.use(this.mask, { uSpot: spot, uTime: time, uSnow: 1 }); const u = this.now.u;
+    views.forEach((v, i) => { gl.viewport((i % 12) * w, Math.floor(i / 12) * h, w, h); this.set({ uVP: v.vp, uAlone: v.alone ? 1 : 0 }); for (const it of v.list) { gl.uniform1f(u.uId.at, it.id); gl.uniform1f(u.uOwn.at, it.own); gl.uniformMatrix4fv(u.uModel.at, false, it.m ? four(it.m) : this.identity); gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, it.mesh.n); } });
+    const all = new Uint8Array(tw * th * 4); gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, all); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return views.map((_, i) => { const d = new Uint8Array(w * h * 4), x = (i % 12) * w, y = Math.floor(i / 12) * h; for (let r = 0; r < h; r++) d.set(all.subarray(((y + r) * tw + x) * 4, ((y + r) * tw + x + w) * 4), r * w * 4); return d; });
   }
   upload(d) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, d.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.data, 0, d.n * 8); }
 

@@ -379,11 +379,11 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
   // Hand the renderer everything it needs.
   scene({ still = false, yaw = 0 } = {}) { // yaw: the globe turns, but its stand and the table stay where they are
     const K = this.k, grow = (m) => (K === 1 ? m : m.map((v) => v * K)), whole = grow(trs(0, 0, 0)), t = this.time, solid = [this.ground], clear = [], L = this.light, lamps = this.gfx.lamps, pts = this.gfx.points; lamps.n = 0; pts.n = 0;
-    for (const o of [this.water, this.track]) if (o) solid.push({ mesh: o.mesh, m: whole });
+    for (const o of [this.water, this.track]) if (o) solid.push({ mesh: o.mesh, m: whole, ...(o === this.track ? { rails: true, of: 240 } : {}) });
     const glow = (x, z, rad, k, col) => { if (lamps.n < lamps.max) lamps.data.set([x * K, 0, z * K, rad * 3.1 * K, col[0] * k, col[1] * k, col[2] * k, 1], lamps.n++ * 8); };
-    for (const p of this.plots) {
-      const m = grow(this.pose(p)); if (p.mesh) solid.push({ mesh: p.mesh, m });
-      for (const q of p.parts) { let a = q.move(t + (p.spun ?? 0)); if (a.in) a = mul(a.in, a.m); (q.glass ? clear : solid).push({ mesh: q.mesh, m: mul(m, a) }); }
+    for (const [of, p] of this.plots.entries()) {
+      const m = grow(this.pose(p)); if (p.mesh) solid.push({ mesh: p.mesh, m, of });
+      for (const q of p.parts) { let a = q.move(t + (p.spun ?? 0)); if (a.in) a = mul(a.in, a.m); (q.glass ? clear : solid).push({ mesh: q.mesh, m: mul(m, a), of }); }
       for (const l of p.lights) if (lamps.n < lamps.max) { const f = l.fire ? 0.8 + 0.2 * Math.sin(t * 11 + l.ph) * Math.sin(t * 7.3) : 0.95 + 0.05 * Math.sin(t * 2 + l.ph), k = l.k * f * (m[4] / SIZE / K) * 1.5; glow(p.c[0] + l.x, p.c[1] + l.z, l.rad, k, l.col); }
     }
     for (const f of this.flashes) glow(f.x, f.z, 2.6, 0.3 * (1 - f.t) ** 2, f.col); const warm = rgb('#ffa44d'); for (const act of this.life.acts.values()) act.lights?.(t, (x, z, rad, k) => glow(x, z, rad, k, warm));
@@ -392,7 +392,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
       if (!m) { a.last = null; continue; } a.last = [m[9], m[10], m[11]];
       const h = t - a.hopAt, f = t - a.fellAt; if (h > 0 && h < 0.6) { m = [...m]; m[10] += Math.sin((h / 0.6) * Math.PI) * (a.kind === 'train' ? 0.16 : 0.3); }
       if (f > 0 && f < 2.4) m = mul(m, trs(0, 0.05 * clamp(f * 5), 0, 0, 1.45 * clamp(f * 5) * clamp((2.4 - f) * 1.6), Math.sin(f * 9) * 0.25 * clamp(1 - f)));
-      solid.push({ mesh: a.mesh, m: grow(m) });
+      solid.push({ mesh: a.mesh, m: grow(m), who: a });
     }
     const flake = this.stock('ball', (b) => b.ball(0, 0, 0, 0.065, '#ffffff', MAT.cap, 0, 7)); for (const b of this.life.balls) solid.push({ mesh: flake, m: grow(trs(...[0, 1, 2].map((k) => b.from[k] + (b.to[k] + (k === 1 ? 0.25 : 0) - b.from[k]) * b.t + (k === 1 ? Math.sin(b.t * Math.PI) * 0.35 : 0)))) });
     if (this.fade > 0.01 && !still) { clear.push({ ...this.seams, m: whole }); if (this.cursor) clear.push({ ...this.cursor, m: whole }); }
