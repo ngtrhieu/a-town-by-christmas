@@ -10,7 +10,7 @@ const pack = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').
 const unpack = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 export function encode(town, card) {
-  const m = pack(new TextEncoder().encode(JSON.stringify([tidy(card.to, 'to'), tidy(card.from, 'from'), tidy(card.msg, 'msg')])));
+  const m = pack(new TextEncoder().encode(JSON.stringify([tidy(card.to, 'to'), tidy(card.from, 'from'), tidy(card.msg, 'msg'), ...(card.pic ? [card.pic] : [])])));
   if (town.edition === 1) return `#t=${pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, k]) => c * 4 + k)])}&m=${m}`;
   const bytes = new Uint8Array(SIZE); bytes.set([town.seed >> 8, town.seed & 255, town.called >> 8, town.called & 255]);
   town.taps.forEach(([c, k], i) => { const v = c * 8 + k; for (let b = 0; b < 10; b++) if ((v >> b) & 1) { const at = i * 10 + b; bytes[4 + (at >> 3)] |= 1 << (at & 7); } });
@@ -28,10 +28,10 @@ export function decode(hash) {
       taps = [...Array(TAPS)].map((_, i) => { let v = 0; for (let b = 0; b < 10; b++) { const at = i * 10 + b; v |= ((bytes[4 + (at >> 3)] >> (at & 7)) & 1) << b; } return [v >> 3, v & 7]; });
       if (taps.some(([, k]) => k > RAIL)) return null;
     }
-    let card = { to: '', from: '', msg: '' };
+    let card = { to: '', from: '', msg: '', pic: 0 };
     try {
-      const [to, from, msg] = JSON.parse(new TextDecoder().decode(unpack(m[1])));
-      card = { to: tidy(to, 'to'), from: tidy(from, 'from'), msg: tidy(msg, 'msg') };
+      const [to, from, msg, pic] = JSON.parse(new TextDecoder().decode(unpack(m[1])));
+      card = { to: tidy(to, 'to'), from: tidy(from, 'from'), msg: tidy(msg, 'msg'), pic: Number.isInteger(pic) && pic > 0 && pic < 64 ? pic : 0 };
     } catch { /* a town with an unreadable message is still a town */ }
     return { edition, seed: bytes[0] * 256 + bytes[1], called: edition === 1 ? null : (bytes[2] * 256 + bytes[3]) % NAMES, taps, card };
   } catch { return null; }

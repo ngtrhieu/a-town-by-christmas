@@ -87,17 +87,27 @@ dialog::backdrop { background: #071513b8; }
 .corner:is(:hover, :focus-visible) { --c: 52px; } .corner:focus-visible { outline: 3px solid var(--red); outline-offset: -4px; } @keyframes curl { 40% { width: 54px; height: 54px; } } .fresh .corner.fore::before, .fresh .corner.fore::after { animation: curl 1s 1s 2; }
 #ribbon { position: absolute; z-index: 1; top: 99%; right: calc(var(--w) * .8); width: 54px; height: 62px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: linear-gradient(#7c1f1a, #b9352b 24%, #c5382c); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); color: #ffe9c9; cursor: pointer; transition: height .2s; } #ribbon span { display: block; font-size: 15px; line-height: 1; padding-bottom: 12px; } #ribbon:is(:hover, :focus-visible) { height: 72px; } #ribbon:focus-visible span { text-decoration: underline; text-underline-offset: 3px; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#flip { width: min(94vw, calc((100dvh - 432px) * 1.5), 1060px); min-width: min(94vw, 420px); aspect-ratio: 3 / 2; perspective: 2200px; }
-#leaf { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.3,.9,.3,1); cursor: pointer; }
+#card { overflow: clip; }
+#flip { width: min(94vw, calc((100dvh - 64px) * 1.5), 1060px); aspect-ratio: 3 / 2; perspective: 2200px; container-type: inline-size; }
+#leaf { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.3,.9,.3,1); } .down #leaf { transition-duration: .38s; }
 #leaf.over { transform: rotateY(180deg); }
-#leaf canvas { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px; box-shadow: 0 14px 44px #0008; }
-#back { transform: rotateY(180deg); }
-#desk { width: min(94vw, 760px); display: grid; gap: 14px; }
-#styles { justify-content: center; } #styles button { padding: 8px 18px; } #styles button[aria-pressed="true"] { background: #fff3df; color: var(--ink); font-weight: 700; } #styles button:hover:not([aria-pressed="true"]) { background: #fff3df22; }
-#write { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #write label { font-size: 16px; display: grid; gap: 3px; } .wide { grid-column: 1 / -1; }
-input, textarea { font: 400 20px "Mynerve", "Segoe Print", cursive; color: var(--ink); background: var(--paper); border: 0; border-radius: 10px; padding: 8px 14px; width: 100%; resize: none; }
-#desk > .row:not(#styles) { justify-content: center; } #note { text-align: center; font-size: 16px; text-wrap: balance; }
-#card.received :is(#write, #save, #send, #fresh, #note) { display: none; }
+.side { position: absolute; inset: 0; margin: 0; border-radius: 6px; overflow: clip; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 14px 44px #0008; } #write { transform: rotateY(180deg); color: var(--ink); }
+#front, #back { display: block; width: 100%; height: 100%; } #picture, .received #write { cursor: pointer; }
+/* Written straight on to the card, where the ink will be. Everything is measured in card widths. */
+#write :is(input, textarea) { position: absolute; margin: 0; padding: 0; border: 0; border-radius: .3cqw; background: none; color: #29423f; font: 400 4cqw/1.42 "Mynerve", "Segoe Print", "Bradley Hand", cursive; resize: none; overflow: hidden; outline-offset: .6cqw; }
+#write :is(input, textarea):hover { outline: 1px dashed #b9b09b; } #write :is(input, textarea):focus { outline: 2px dashed #b8362b88; } #write ::placeholder { color: #29423f; opacity: .45; }
+#msg { left: 5.33cqw; top: 10.5cqw; width: 48.6cqw; height: 38.4cqw; font-size: calc(var(--msg, 4) * 1cqw) !important; }
+#from { left: 5.9cqw; top: 49.4cqw; width: 48cqw; height: 6cqw; font-size: calc(var(--from, 4.5) * 1cqw) !important; color: #b8362b !important; }
+#to { left: 62.1cqw; top: 36.2cqw; width: 32.5cqw; height: 5.6cqw; font-size: calc(var(--to, 4.3) * 1cqw) !important; }
+#postage { position: absolute; left: 78.9cqw; top: 3.8cqw; width: 16.67cqw; height: 20.67cqw; padding: 0; border-radius: 4px; rotate: 1deg; transition: transform .2s; } #postage canvas { width: 100%; height: 100%; display: block; } #postage:is(:hover, :focus-visible) { transform: translateY(-.5cqw) rotate(-2deg) scale(1.04); }
+#mark { position: absolute; left: 54.1cqw; top: 12.2cqw; width: 31.1cqw; height: 14.4cqw; pointer-events: none; opacity: 0; } .posted #mark { opacity: 1; animation: thump .32s cubic-bezier(.5,0,.9,.5); } @keyframes thump { from { transform: scale(2.1) rotate(-14deg); opacity: 0; } }
+.posted #postage { animation: press .4s .26s; } @keyframes press { 30% { transform: scale(.94); } }
+#pencil { position: absolute; left: 59.5cqw; right: 5.3cqw; top: 26.6cqw; text-align: right; font: 400 max(2.5cqw, 12px)/1.25 "Mynerve", "Segoe Print", cursive; color: #6d7471; text-wrap: balance; }
+.seal { position: absolute; left: 58.6cqw; top: 3.4cqw; width: max(6.4cqw, 42px); height: max(6.4cqw, 42px); padding: 0; border-radius: 50%; background: #b8362b; box-shadow: 0 2px 5px #0005, inset 0 0 0 .25cqw #8f2720; display: grid; place-items: center; } .seal svg { width: 72%; height: 72%; } .seal:hover { background: #cc4336; } #picture .seal { left: auto; right: 4.6cqw; top: 4.6cqw; }
+.side :is(button):focus-visible { outline: 3px solid var(--red); outline-offset: 2px; } .side .corner:focus-visible { outline-offset: -4px; }
+.received :is(#msg, #from, #to, #postage, #mark, #pencil, .seal) { display: none; }
+.aside { position: absolute; bottom: 14px; padding: 10px 18px; background: var(--paper); color: var(--ink); } .aside:not(:focus-visible) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+#cue { text-shadow: 0 1px 12px #06100f; text-wrap: balance; } .gift #fresh { display: none; } [hidden] { display: none !important; }
 
 @media (max-width: 760px), (max-aspect-ratio: 1) {
   #title { left: 0; right: 0; width: auto; top: auto; bottom: max(34px, env(safe-area-inset-bottom)); transform: none; padding: 0 26px; text-align: center; display: grid; justify-items: center; color: #fff3df; } #title .row { justify-content: center; } #title .quiet { padding: 10px; } #how { text-shadow: 0 1px 10px #06100f; }
@@ -106,7 +116,9 @@ input, textarea { font: 400 20px "Mynerve", "Segoe Print", cursive; color: var(-
   #date { font-size: 27px; white-space: nowrap; } #place { font-size: 17px; }
   #toast { top: 88px; left: 14px; z-index: 2; } #hint, #bye { position: fixed; top: 92px; left: 22px; right: 22px; margin: 0; text-align: left; } #hint { color: var(--on); text-shadow: none; font-size: 17px; } #hint, #bye { transition: opacity .3s; } body:has(#toast:not(:empty)) :is(#hint, #bye) { opacity: 0; } #finale .primary { font-size: 18px; padding: 12px 22px; }
 }
-@media (max-width: 460px) { #hud #date { font-size: clamp(20px, 6.2vw, 25px); } #tray { gap: 2px; padding: 6px; } #tray button { width: clamp(50px, 15vw, 60px); font-size: 15px; } #tray svg { width: 38px; height: 38px; } #undo { width: 46px !important; } .quiet { padding: 10px 12px; } #flip { min-width: 0; } }
-@media (max-height: 560px) and (min-aspect-ratio: 1) { #tray svg { width: 30px; height: 30px; } #undo svg { height: 30px; } #lede { margin: 6px 0 12px; } #flip { min-width: 0; width: min(60vw, 420px); } }
+@media (max-width: 460px) { #hud #date { font-size: clamp(20px, 6.2vw, 25px); } #tray { gap: 2px; padding: 6px; } #tray button { width: clamp(50px, 15vw, 60px); font-size: 15px; } #tray svg { width: 38px; height: 38px; } #undo { width: 46px !important; } .quiet { padding: 10px 12px; } }
+@media (max-height: 560px) and (min-aspect-ratio: 1) { #tray svg { width: 30px; height: 30px; } #undo svg { height: 30px; } #lede { margin: 6px 0 12px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; transition-duration: .01s !important; } }
 @media (max-width: 760px) and (max-height: 739px) { #title { bottom: 12px; } .gift #lede { font-size: 15px; } .gift #how { font-size: 14px; } .gift #how b { font-size: 19px; } .gift #title .primary { font-size: 17px; padding: 10px 20px; } #finale { bottom: 6px; } }
+/* On a small screen the card comes nearer while you write on it. */
+@media (max-width: 760px), (max-aspect-ratio: 1) { #flip { transition: width .35s, translate .35s; } #card[data-near] { align-content: start; justify-items: start; padding: 10vh 0 0; } #card[data-near] #flip { width: 186vw; translate: -6vw; } #card[data-near="to"] #flip { translate: -86vw; } }

@@ -84,7 +84,7 @@ test('undo is exact', () => {
 });
 
 test('a town, its name and its message survive the link', () => {
-  const town = dream(4242), card = { to: 'Mẹ', from: 'Hiếu 🎄', msg: 'Giáng sinh vui vẻ!\nSee you soon.' }; const old = town.name; assert.notEqual(town.rename(0.77), old);
+  const town = dream(4242), card = { to: 'Mẹ', from: 'Hiếu 🎄', msg: 'Giáng sinh vui vẻ!\nSee you soon.', pic: 5 }; const old = town.name; assert.notEqual(town.rename(0.77), old);
   const hash = encode(town, card), back = decode(hash), again = new Town(back.seed, back.taps, back.edition, back.called);
   assert.deepEqual(back.card, card); assert.deepEqual(again.cells, town.cells); assert.equal(again.name, town.name); assert.ok(hash.length < 700, `${hash.length} characters`);
 });

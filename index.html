@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>A Town by Christmas</title>
 <meta name="description" content="A snow globe with a mountain, a river and twenty-four days. Build a town, then post it to someone.">
 <meta name="theme-color" content="#143a34">
@@ -29,12 +29,14 @@
   <symbol id="i-ice" viewBox="0 0 48 48"><path fill="#fff" d="M4 28c2-9 12-14 22-13s19 5 18 14-11 13-22 13S3 36 4 28z"/><path fill="#8fc4de" d="M8 28c2-6 9-9 18-8.500S41 23 40 29s-9 9-18 9S7 34 8 28z"/><path stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" d="m16 30 9-6M23 33l10-7"/></symbol>
   <symbol id="i-light" viewBox="0 0 48 48"><circle cx="24" cy="20" r="17" fill="#ffc46b" opacity=".35"/><path fill="#263a3a" d="M22 30h4v14h-4zM17 43h14v3H17zM24 4l9 8H15z"/><path fill="#ffd48a" d="M16 12h16l-3 18H19z"/><path fill="#ff8a3c" d="M24 15c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
   <symbol id="i-rail" viewBox="0 0 48 48"><path fill="#6b4a36" d="M9 35h30l2 5H7zM12 26h24l1.500 4.500h-27zM14.500 18h19l1.200 4H13.300zM16.500 11h15l1 3.500h-17z"/><path fill="none" stroke="#8f959d" stroke-width="3.500" stroke-linecap="round" d="M20 7 12 43M28 7l8 36"/><path fill="#fff" d="M3 43c3-3 6-1 7-4l-1 6H3zM45 43c-3-3-6-1-7-4l1 6h6z"/></symbol>
+  <symbol id="i-die" viewBox="0 0 48 48"><g transform="rotate(-12 24 24)"><rect x="8" y="8" width="32" height="32" rx="7" fill="#fff3df"/><g fill="#b8362b"><circle cx="16.500" cy="16.500" r="3.600"/><circle cx="31.500" cy="16.500" r="3.600"/><circle cx="24" cy="24" r="3.600"/><circle cx="16.500" cy="31.500" r="3.600"/><circle cx="31.500" cy="31.500" r="3.600"/></g></g></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M8 4 4 8l4 4M4 8h10a5.500 5.500 0 0 1 0 11H8"/></symbol>
 </svg>
 
 <header id="hud">
   <div><p id="date"></p><p id="place"></p></div>
   <nav aria-label="On the table"><!-- for keyboards and screen readers: everything here is also an object in the scene -->
+    <button id="tocard" hidden>Write the postcard</button>
     <button id="stamps">Open the stamp binder</button>
     <button id="rename">Rename the town</button>
     <button id="shake">Shake the globe</button>
@@ -64,7 +66,8 @@
 
   <section id="finale">
     <p id="bye"></p>
-    <div class="row"><button id="tocard" class="primary">Write the postcard</button><button id="again" class="quiet">Play the song again</button></div>
+    <p id="cue"></p>
+    <div class="row"><button id="again" class="quiet">Play the song again</button><button id="fresh" class="quiet">Build another town</button></div>
   </section>
 </main>
 
@@ -80,17 +83,21 @@
 </dialog>
 
 <dialog id="card" aria-label="Your postcard">
-  <div id="flip"><div id="leaf"><canvas id="front" role="img"></canvas><canvas id="back" role="img"></canvas></div></div>
-  <div id="desk">
-    <div class="row" id="styles" role="group" aria-label="Side"><button data-face="globe">Globe</button><button data-face="letters">Big letters</button><button data-face="back">Message</button></div>
-    <form id="write" autocomplete="off">
-      <label>To <input id="to" maxlength="40" placeholder="Who gets it?"></label>
-      <label>From <input id="from" maxlength="40" placeholder="Your name"></label>
-      <label class="wide">Message <textarea id="msg" maxlength="280" rows="2"></textarea></label>
+  <div id="flip"><div id="leaf">
+    <div id="picture" class="side"><img id="front" alt="" draggable="false"><button type="button" class="seal" aria-label="Another picture"><svg><use href="#i-die"/></svg></button><button type="button" class="corner fore" aria-label="Turn the card over to the message"></button></div>
+    <form id="write" class="side" autocomplete="off">
+      <canvas id="back" role="img"></canvas>
+      <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
+      <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
+      <input id="to" maxlength="40" aria-label="To" placeholder="Who is it for?" spellcheck="false">
+      <button type="button" id="postage" aria-label="Post it: make a link to send"><canvas></canvas></button>
+      <canvas id="mark" aria-hidden="true"></canvas>
+      <p id="pencil" role="status"></p>
+      <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
+      <button type="button" class="corner fore" aria-label="Turn the card over to the picture"></button>
     </form>
-    <div class="row"><button id="send" class="primary">Copy link to send</button><button id="save" class="quiet">Save picture</button><button id="fresh" class="quiet">Build another town</button><button class="quiet down-again">Put it down</button></div>
-    <p id="note">Whoever opens the link gets the globe, this card and your stamps. They live only inside the link.</p>
-  </div>
+  </div></div>
+  <button type="button" class="aside down-again">Put the card down</button>
 </dialog>
 <script type="module" src="js/main.js"></script>
 </body>

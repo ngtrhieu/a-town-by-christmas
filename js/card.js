@@ -24,14 +24,19 @@ const words = (c, text, x, y, size, col, { align = 'center', font = TEXT, weight
 };
 
 // shot({ w, h, ...camera }) renders the live globe and returns a canvas.
-export function drawFront(cv, town, shot, style) {
+// Pictures: 0 the globe, 1 the big letters, and from 2 a look at one of the wonders, up close.
+const sights = (town) => [...town.found].filter(([id]) => !['sleigh', 'aurora', 'fireworks', 'railway', 'roundtrip', 'express'].includes(id)).map(([, cell]) => cell);
+export const pictures = (town) => 2 + sights(town).length;
+export function drawFront(cv, town, shot, n) {
   const c = cv.getContext('2d'), B = 46; cv.width = W; cv.height = H; paper(c);
   const w = W - B * 2, h = H - B * 2;
   c.save(); c.beginPath(); c.roundRect(B, B, w, h, 10); c.clip();
-  if (style === 'letters') bigLetters(c, town, shot, B, w, h);
+  const near = sights(town), cell = n > 1 && near.length ? near[(n - 2) % near.length] : -1;
+  if (n === 1) bigLetters(c, town, shot, B, w, h);
   else {
-    c.drawImage(shot({ w, h, yaw: 0, pitch: 0.36, dist: 53, target: [0, 3.9, 0], shift: [0, 0.13] }), B, B);
-    const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, '#0000'); g.addColorStop(1, '#04100fcc'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (cell >= 0) { const K = town.scale, [x, z] = town.grid[cell].c.map((v) => v * K), up = town.land.kind[cell] === 'peak' ? town.land.h[cell] * K : 0; c.drawImage(shot({ w, h, yaw: (up ? 0 : Math.atan2(x, z)) + (n % 2 ? 0.3 : -0.3), pitch: 0.44, dist: 16 * K, target: [x * 0.94, up - 0.5 * K, z * 0.94], glass: false, bright: 1 }), B, B); }
+    else c.drawImage(shot({ w, h, yaw: 0, pitch: 0.36, dist: 53, target: [0, 3.9, 0], shift: [0, 0.13] }), B, B);
+    const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, '#0000'); g.addColorStop(1, '#04100fcc'); c.fillStyle = g; c.fillRect(0, 0, W, H); if (cell >= 0) { const s = c.createLinearGradient(0, B, 0, 330); s.addColorStop(0, '#06141fd9'); s.addColorStop(0.5, '#06141f99'); s.addColorStop(1, '#06141f00'); c.fillStyle = s; c.fillRect(0, 0, W, 330); }
     words(c, 'Greetings from', B + 56, B + 122, 80, '#fff3df', { align: 'left', font: HAND, weight: 400, tilt: -0.05 });
     drawWord(c, town.name, W / 2, H - B - 258, 180, { maxWidth: w - 180 });
   }
@@ -96,7 +101,7 @@ export function drawStamp(c, pic, x, y, w, h, label, tilt = 0) {
   if (label) words(c, label, w / 2, h - b * 0.95, w * 0.105, INK, { max: w - b * 2 });
   c.restore();
 }
-function postmark(c, x, y, r, name) {
+export function postmark(c, x, y, r, name) {
   c.save(); c.translate(x, y); c.rotate(-0.16); c.globalAlpha = 0.74; c.strokeStyle = c.fillStyle = INK; c.lineWidth = 4;
   for (const q of [r, r * 0.64]) { c.beginPath(); c.arc(0, 0, q, 0, 7); c.stroke(); }
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${r * 0.33}px ${TEXT}`; c.fillText('24 DEC', 0, -r * 0.14); c.fillText(String(new Date().getFullYear()), 0, r * 0.22);
@@ -106,23 +111,30 @@ function postmark(c, x, y, r, name) {
   c.restore();
 }
 
-export function drawBack(cv, town, card, stamps) {
-  const c = cv.getContext('2d'); cv.width = W; cv.height = H; paper(c);
-  const M = 96, split = 1040;
+// How large to write, so that it all goes on the card.
+const M = 96, SPLIT = 1040, ROOM = SPLIT - M - 70, AWAY = W - M - SPLIT - 70, ruler = () => blank(8, 8).getContext('2d');
+export function hand(card, c = ruler()) {
+  let msg = 74, lines; do { msg -= 2; c.font = `400 ${msg}px ${HAND}`; lines = wrap(c, card.msg || DEFAULT_MSG, ROOM); } while (lines.length * msg * 1.42 > 680 && msg > 26);
+  const one = (text, size, max) => { c.font = `400 ${size}px ${HAND}`; return Math.min(size, Math.max(16, (size * max) / (c.measureText(text).width || 1))); };
+  return { msg, lines, from: one(card.from || '', 82, ROOM), to: one(card.to || '', 78, AWAY - 8) };
+}
+// Blank, for writing on, or as it arrives: written, stamped and postmarked.
+export function drawBack(cv, town, card, stamps, blankCard = false) {
+  const c = cv.getContext('2d'); cv.width = W; cv.height = H; paper(c); const split = SPLIT;
   c.strokeStyle = '#b9b09b'; c.lineWidth = 3; c.beginPath(); c.moveTo(split, 250); c.lineTo(split, H - 250); c.stroke();
   words(c, town.name.toUpperCase(), M, 136, 40, RED, { align: 'left' });
-  c.fillStyle = INK; c.textAlign = 'left';
-  let size = 74, lines; const box = { w: split - M - 70, h: 680 };
-  do { size -= 2; c.font = `400 ${size}px ${HAND}`; lines = wrap(c, card.msg || DEFAULT_MSG, box.w); } while (lines.length * size * 1.42 > box.h && size > 26);
-  lines.forEach((l, i) => c.fillText(l, M, 170 + size * 1.25 + i * size * 1.42));
-  if (card.from) words(c, card.from, M + 10, 968, 82, RED, { align: 'left', font: HAND, weight: 400, max: box.w });
+  if (!blankCard) {
+    const { msg: size, lines, from, to } = hand(card, c); c.font = `400 ${size}px ${HAND}`; c.fillStyle = INK; c.textAlign = 'left';
+    lines.forEach((l, i) => c.fillText(l, M, 170 + size * 1.25 + i * size * 1.42));
+    if (card.from) words(c, card.from, M + 10, 968, from, RED, { align: 'left', font: HAND, weight: 400 });
+    words(c, card.to || 'You', split + 78, 726, to, INK, { align: 'left', font: HAND, weight: 400 });
+  }
   const x = split + 70, ww = W - M - x;
-  words(c, card.to || 'You', x + 8, 726, 78, INK, { align: 'left', font: HAND, weight: 400, max: ww });
   words(c, 'wherever you are tonight', x + 8, 838, 50, INK, { align: 'left', font: HAND, weight: 400, max: ww });
   words(c, 'by sleigh', x + 8, 950, 50, INK, { align: 'left', font: HAND, weight: 400, max: ww });
   c.strokeStyle = '#b9b09b'; for (const y of [750, 862, 974]) { c.beginPath(); c.moveTo(x, y); c.lineTo(W - M, y); c.stroke(); }
-  if (stamps[0]) drawStamp(c, stamps[0].pic, W - M - 268, 84, 268, 340, 'NOËL 24', 0.02);
-  postmark(c, W - M - 372, 330, 104, town.name);
+  if (!blankCard && stamps[0]) drawStamp(c, stamps[0].pic, W - M - 268, 84, 268, 340, 'NOËL 24', 0.02);
+  if (!blankCard) postmark(c, W - M - 312, 350, 104, town.name);
   // every other wonder in the town, as a little sheet of stamps
   const rest = stamps.slice(1, 9), sw = Math.min(112, (split - M - 60) / Math.max(rest.length, 1) - 10);
   rest.forEach((s, i) => drawStamp(c, s.pic, M + i * (sw + 10), H - 62 - sw * 1.27, sw, sw * 1.27, null, Math.sin(i * 7) * 0.03));
@@ -130,4 +142,15 @@ export function drawBack(cv, town, card, stamps) {
   words(c, `Made of ${plural(n[0], 'house')}, ${plural(n[1], 'pine')}, ${plural(n[2], 'piece')} of ice${town.edition === 1 ? ' and' : ','} ${plural(n[3], 'light')}${n[4] ? ` and ${plural(n[4], 'length')} of track` : ''}.`, W - M, 1080, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
   words(c, `${town.found.size} of ${WONDERS.length} wonders found. Silent Night arranged by the town.`, W - M, 1122, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
   grain(c, 0.07);
+}
+
+// Something to write, for those who never know what to write.
+export function ideas(town) {
+  const { name, population: souls, look } = town, has = (...ids) => ids.some((id) => look.wonders.has(id));
+  return [
+    'The snow is deep, the cocoa is hot, and nobody can find the other glove. Wish you were here.', `${name} is open for Christmas. Turn up whenever you like. Somebody will put the kettle on.`, 'I made you somewhere to go when it all gets too loud. Shake gently.',
+    'A whole town, and not one parking space. Merry Christmas.', `It took twenty-four days to build ${name}, and I thought of you on most of them.`, 'Hold this up to your ear. Those are the carol singers.', `If you get lost in ${name}, follow the music.`, 'No deadlines here. Only snow. Come and do nothing with me.',
+    'Merry Christmas! Please do not feed the snowmen.', 'I would have sent socks, but the town was more fun to make.', ...(souls > 1 ? [`All ${souls} people of ${name} wish you a merry Christmas. I had to ask them one by one.`] : []), ...(has('railway') ? [`The train goes through ${name} again tonight. I saved you the seat by the window.`] : []),
+    ...(has('bonfire') ? ['The fire is lit, and there is a place beside it for you.'] : []), ...(has('skilift', 'cablecar', 'lodge', 'hotel') ? ['The slopes are open. Nobody here can ski either.'] : []), ...(has('spring') ? ['The hot spring is lovely. Getting out of it is the problem.'] : []),
+  ];
 }

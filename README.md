@@ -13,7 +13,7 @@ Here is a snow globe with a mountain, a river and nobody in it. Put down two thi
 1. Shake the globe: shake your phone, or drag hard back and forth three times.
 2. Pick a material: **house**, **pine**, **ice**, **light** or **track**.
 3. Tap the snow. Then try tapping something you already built, or the mountain, or the river.
-4. After day 24, pick up the postcard, write it and send the link.
+4. After day 24, pick up the postcard and write on it. Tap the stamp to post it: that makes the link to send.
 
 Materials change each other, and order matters: a light on a pine is a Christmas tree, and a house on a light is not a light on a house. The land has its say too, and most things can be built up further.
 
@@ -48,6 +48,10 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Read the card, open the binder | tap them | Tab to them |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
 | Close the binder | the ribbon, or the table | Escape |
+| Write on the card | tap the line | Tab |
+| Another picture, or something to write | the dice on the card | Tab to it |
+| Turn the card over, put it down | its curled corner, the table | Tab to it, Escape |
+| Post it | the stamp | Tab to it |
 
 ## The postcard
 
@@ -57,7 +61,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 
 ![Postcard back with a message, a postmark and stamps of the town](docs/back.jpg)
 
-The stamps are photographs of your own town. Whoever opens your link finds a snowed-under globe with your card and your stamps beside it. They shake it, and the town builds itself in time with the music.
+The stamps are photographs of your own town. Whoever opens your link finds a snowed-under globe with your card and your stamps beside it. They shake it, and the town builds itself in time with the music. They can read and look through everything, but not change it.
 
 The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 
