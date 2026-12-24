@@ -95,11 +95,12 @@ function logo() {
   line('A Town', 34, 92, '#c5382c', '#6f1a1c'); line('by', 160, 50, '#e2a13f', '#7d4c14'); line('Christmas', 244, 88, '#2f7f63', '#123f33');
 }
 const hint = (t) => { $('hint').textContent = t; };
+const count = () => world.table.cover(`${whose().found.size}`); // on the front of the binder: a gift comes with its own
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
   $('date').textContent = n === 24 ? 'Christmas Eve' : `December ${n}${late ? ', evening' : ''}`;
   $('place').textContent = d ? `${town.name}, population ${town.population}` : `Nobody lives ${town.edition === 1 ? "here" : `in ${town.name}`} yet`;
-  world.table.cover(`${town.found.size}`); $('undo').disabled = !d || state !== 'play';
+  count(); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
 function found(ids) {
@@ -134,7 +135,7 @@ function build(cell) {
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  world.sealed = false; town = new Town(seed); gift = null; document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
+  world.sealed = false; town = new Town(seed); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
   shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
 }
@@ -187,9 +188,9 @@ function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas
 function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts[message.pic]) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
-  if (what === 'card') openCard(); else openBinder(); dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
+  if (what === 'card') openCard(); else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
   box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
-  const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { $('book').classList.add('shut', 'fresh'); setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
+  const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
 // On a phone the tap that picks something up arrives a second time, as a click on whatever has just opened under the finger.
 let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListener('pointerdown', (e) => { pressed = performance.now(); pressedOn = e.target; leaning = !!$('card').dataset.near && !wide(); }, true);
