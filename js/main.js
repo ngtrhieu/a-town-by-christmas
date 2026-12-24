@@ -23,7 +23,7 @@ const album = store.get('album', {});
 const wide = () => innerWidth > 760 && innerWidth > innerHeight;
 function framing() { // where the globe sits on screen in each state: x, y shift and the share of the screen it may fill
   if (state === 'title') return wide() ? [0.4, 0.09, 0.86, 0.6] : [0, 0.36, 0.6, 0.98];
-  if (state === 'play') return wide() ? [0, 0.17, 0.77, 1] : [0, 0.05, 0.8, 1.04];
+  if (state === 'play' || state === 'finale') return wide() ? [0, 0.22, 0.7, 1] : [0, 0.05, 0.8, 1.04]; // keeps the nameplate clear of the words
   return wide() ? [0, 0.1, 0.84, 1] : [0, 0.06, 0.8, 1.04];
 }
 function eye() {

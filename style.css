@@ -80,6 +80,6 @@ input, textarea { font: 400 20px "Mynerve", "Segoe Print", cursive; color: var(-
   #date { font-size: 27px; white-space: nowrap; } #place { font-size: 17px; }
   #toast { top: auto; bottom: 178px; left: 14px; } #hud nav { gap: 6px; }
 }
-@media (max-width: 460px) { #tray button { width: 64px; } #undo { width: 54px !important; } .round { min-width: 44px; height: 44px; padding: 0 10px; } .quiet { padding: 10px 12px; } #flip { min-width: 0; } }
+@media (max-width: 460px) { #hud #date { font-size: clamp(20px, 6.2vw, 25px); } #tray button { width: 64px; } #undo { width: 54px !important; } .round { min-width: 44px; height: 44px; padding: 0 10px; } .quiet { padding: 10px 12px; } #flip { min-width: 0; } }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { #tray svg { width: 30px; height: 30px; } #undo svg { height: 30px; } #lede { margin: 6px 0 12px; } #flip { min-width: 0; width: min(60vw, 420px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; transition-duration: .01s !important; } }
