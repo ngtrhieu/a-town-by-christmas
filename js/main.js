@@ -142,7 +142,7 @@ function build(cell, what = mat) {
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
   world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
-  document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
+  document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; [view.yaw, view.pitch] = facing(); view.home = null; view.want = 1;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
 // Christmas Eve is over: the bells ring, and every building jumps to one of them. The globe steps back, turns once all the way round under the fireworks,
@@ -296,6 +296,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 // Grab it and drag hard, back and forth, three times: that is a shake.
 const swing = { way: 0, run: 0, t0: 0, turns: [] };
+const facing = () => [Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12, wide() ? 0.4 : 0.56]; // as a new globe is first seen, by the shortest way round
 function rattle(dx, dy) {
   const d = Math.abs(dx) > Math.abs(dy) ? dx : dy, now = performance.now(), way = Math.sign(d); if (!way) return swing.turns.length > 1;
   if (way !== swing.way) { if (swing.run > Math.min(80, innerWidth * 0.14) && now - swing.t0 < 420) { swing.turns.push(now); if (swing.turns.length > 1) world.stir(0.12 * swing.turns.length); } swing.way = way; swing.run = 0; swing.t0 = now; }
@@ -355,15 +356,21 @@ function cardLessons() {
   const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
     say: () => (back() ? say : 'Turn it over here to write on it!'), move: 'tap', at: () => (!back() ? on(95, 61) : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : on(76, 48)),
     done: () => { const v = $(id).value; if (v !== was) { was = v; typed = performance.now(); } return !!v.trim() && (!mine() || (!touch && performance.now() - typed > 1800)); } }; };
-  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), { ...line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), also: () => { const r = $('write').querySelector('.seal').getBoundingClientRect(); return face === 'back' ? [r.left + r.width * 0.2, r.bottom - r.height * 0.1] : null; } }, line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
+  const words = () => { // while you write, the arrow stays with the dice, for whoever is stuck
+    const own = line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), busy = () => face === 'back' && document.activeElement === $('msg'), dice = (x, y) => { const r = $('write').querySelector('.seal:not(.small)').getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; };
+    return { ...own, say: () => (busy() ? 'Stuck? Roll the dice!' : own.say()), at: () => (busy() ? dice(0.85, 0.85) : own.at()), note: () => (busy() ? on(67.5, 24) : own.note()), also: () => (face === 'back' && !busy() ? dice(0.2, 0.85) : null) };
+  };
+  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), words(), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
   steps.push({ say: () => (face === 'back' ? 'Stamp it here and share it!' : 'Turn it over here to stamp it!'), move: 'tap', at: () => (face === 'back' ? into('postage', [0.08, 0.6]) : on(95, 61)), note: () => (face === 'back' ? on(67, 29) : on(76, 48)), done: () => !!posted || $('write').classList.contains('landing') });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
 for (const how of ['keydown', 'pointerdown']) addEventListener(how, () => document.body.classList.toggle('keys', how === 'keydown'), true);
-// W A S D along the ground, E and C up and down, Q and Z in and out: for as long as they are held. By where they are on the keyboard, whatever is printed on them.
-const PITCH = [0.08, 0.95], LEAN = { KeyW: [0, 1, 0, 0], KeyS: [0, -1, 0, 0], KeyA: [-1, 0, 0, 0], KeyD: [1, 0, 0, 0], KeyE: [0, 0, 1, 0], KeyC: [0, 0, -1, 0], KeyQ: [0, 0, 0, 1], KeyZ: [0, 0, 0, -1] }, pushed = new Set();
-addEventListener('keyup', (e) => { pushed.delete(e.code); if (e.code === 'KeyR') hurry = 0; }); addEventListener('blur', () => { pushed.clear(); hurry = 0; });
+// A and D turn the globe, W and S tip it, Q and E step out and in, and with Shift, as with the mouse, W A S D go along the ground: for as long
+// as they are held. By where they are on the keyboard, whatever is printed on them. F is the full view again.
+const PITCH = [0.08, 0.95], LEAN = { KeyW: [0, 1, 0], KeyS: [0, -1, 0], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyE: [0, 0, 1], KeyQ: [0, 0, -1] }, pushed = new Set(); let sideways = false;
+for (const how of ['keydown', 'keyup']) addEventListener(how, (e) => { sideways = e.shiftKey; }, true);
+addEventListener('keyup', (e) => { pushed.delete(e.code); if (e.code === 'KeyR') hurry = 0; }); addEventListener('blur', () => { pushed.clear(); sideways = false; hurry = 0; });
 // R: anything, anywhere it will go. Held down, the whole town goes up in a few seconds.
 let hurry = 0;
 function anything() {
@@ -373,10 +380,12 @@ function anything() {
 function lean(dt) {
   if (hurry) { if (state !== 'play' || held) hurry = 0; else if (performance.now() > hurry) { hurry = performance.now() + 110; anything(); } }
   if (view.seek) { const k = 1 - Math.exp(-dt * 6); if (fingers.size || pushed.size || view.want < 1.05) view.seek = null; else aimAt(view.at.map((v, i) => v + (view.seek[i] - v) * k)); } // keeping up with the plot the arrows have moved to
+  if (view.home) { const k = 1 - Math.exp(-dt * 5), [yaw, pitch] = view.home; view.yaw += (yaw - view.yaw) * k; view.pitch += (pitch - view.pitch) * k; if (fingers.size || pushed.size || !['play', 'finale', 'title'].includes(state) || Math.abs(yaw - view.yaw) + Math.abs(pitch - view.pitch) < 0.03) view.home = null; }
   if (!pushed.size) return; if (held || ['shaken', 'moment'].includes(state)) { pushed.clear(); return; }
-  const [x, y, up, near] = [0, 1, 2, 3].map((i) => [...pushed].reduce((t, k) => t + LEAN[k][i], 0)); view.free = true;
-  if (x || y) { if (view.want < 1.3) view.want = Math.min(nearest(), 1.3); const c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dt * 9 / Math.sqrt(view.zoom) / (x && y ? 1.4 : 1); aimAt([view.at[0] + (x * c - y * s) * v, view.at[1] - (x * s + y * c) * v]); coach.did('move', dt * 200); } // there is nowhere to go from all the way out, so step closer first
-  if (up) view.pitch = Math.min(PITCH[1], Math.max(PITCH[0], view.pitch + up * dt * 0.8)); if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
+  const [x, y, near] = [0, 1, 2].map((i) => [...pushed].reduce((t, k) => t + LEAN[k][i], 0)); view.free = true;
+  if (sideways) { if ((x || y) && view.want > 1.05) { const c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dt * 9 / Math.sqrt(view.zoom) / (x && y ? 1.4 : 1); aimAt([view.at[0] + (x * c - y * s) * v, view.at[1] - (x * s + y * c) * v]); coach.did('move', dt * 200); } } // all the way out there is nowhere to go
+  else { const by = dt * (view.zoom > 2 ? 0.9 : 1.5); view.yaw -= x * by; if (x) { view.spin = 0; coach.did('turn', by); } view.pitch = Math.min(PITCH[1], Math.max(PITCH[0], view.pitch + y * dt * 0.8)); }
+  if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && held) { e.preventDefault(); down(); return; } // the browser's own way out would leave it halfway to the table
@@ -385,6 +394,7 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'p' && !combo && !e.repeat) { if (held === 'card') down(); else if (!held && (state === 'finale' || gift && state === 'title')) pick('card'); return; }
   if (held === 'card' && [' ', 'Enter'].includes(e.key) && !e.repeat && !e.target.closest('button')) { e.preventDefault(); turned = true; turn(face === 'back' ? 'front' : 'back'); return; }
   if (held === 'binder' && !e.defaultPrevented) binder.key(e); if (held) return; if (!combo && LEAN[e.code]) { pushed.add(e.code); return; }
+  if (e.code === 'KeyF' && !combo && ['play', 'finale', 'title'].includes(state)) { view.want = 1; view.spin = 0; view.seek = null; view.home = facing(); return; }
   if (state !== 'play' || combo && e.key !== 'z') return;
   if (e.code === 'KeyR') { if (!e.repeat) { hurry = performance.now() + 400; anything(); } return; }
   if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'Backspace' || combo) { e.preventDefault(); $('undo').click(); return; }

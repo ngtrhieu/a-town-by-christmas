@@ -43,9 +43,9 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | --- | --- | --- |
 | Build | tap | arrows to choose a plot, then Space |
 | Choose a material | the tray | `1` to `5` |
-| Turn the globe | drag with one finger, or the left button | `E` and `C` for higher and lower |
-| Zoom | pinch, or scroll | `Q` and `Z` |
-| Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | `W` `A` `S` `D` |
+| Turn the globe | drag with one finger, or the left button | `A` and `D` to turn it, `W` and `S` to tip it |
+| Zoom | pinch, or scroll | `E` and `Q`; `F` for the full view |
+| Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | Shift and `W` `A` `S` `D` |
 | Undo | the tray | Backspace |
 | Build anything, anywhere | | `R`; hold it to race through the whole town |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
