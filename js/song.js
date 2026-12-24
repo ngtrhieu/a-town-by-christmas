@@ -1,5 +1,6 @@
 // "Silent Night" (Franz Xaver Gruber, 1818) is twenty-four bars long. So is Advent.
-// Each day's bar is played by whatever was built that day; the finished town is the arrangement.
+// While you build, the accompaniment plays softly and each new building takes up the tune to the end
+// of a phrase. The finished town is the arrangement: each day's bar goes to whatever was built that day.
 
 const C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77;
 const C = [48, 55, 60, 64], F = [53, 57, 60, 65], G = [43, 55, 59, 62], G7 = [43, 53, 59, 62];
@@ -19,9 +20,9 @@ export const BAR = BEAT * 3;
 
 let ctx, out, wet, muted = false;
 
-export function wake() {
-  if (!ctx) {
-    ctx = new AudioContext();
+export function wake(own) { // `own` lets a test bring an offline context
+  if (!ctx || own) {
+    ctx = own || new AudioContext();
     out = ctx.createGain();
     out.gain.value = muted ? 0 : 0.8;
     const press = ctx.createDynamicsCompressor();
@@ -38,42 +39,121 @@ export function wake() {
     g.gain.value = 0.32;
     wet.connect(g).connect(out);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (!own && ctx.state === 'suspended') ctx.resume();
 }
 export const setMuted = (m) => { muted = m; if (ctx) out.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05); };
+export const sleep = (away) => { if (ctx) away ? ctx.suspend() : ctx.resume(); }; // no music from a hidden tab
 export const clock = () => (ctx ? ctx.currentTime : performance.now() / 1000);
 
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
-function tone(type, freq, t, peak, attack, decay, detune = 0) {
+function tone(type, freq, t, peak, attack, decay, detune = 0, to = null) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.value = freq; o.detune.value = detune;
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-  o.connect(g); g.connect(out); g.connect(wet);
+  o.connect(g); if (to) g.connect(to); else { g.connect(out); g.connect(wet); }
   o.start(t); o.stop(t + attack + decay + 0.05);
 }
 
 const VOICES = [
   // houses: a wooden music box
-  (n, t, d, v) => { const f = hz(n + 12); tone('sine', f, t, 0.3 * v, 0.003, 1.3); tone('triangle', f * 2, t, 0.05 * v, 0.002, 0.5); tone('sine', f * 5.4, t, 0.05 * v, 0.001, 0.08); },
+  (n, t, d, v, to) => { const f = hz(n + 12); tone('sine', f, t, 0.3 * v, 0.003, 1.3, 0, to); tone('triangle', f * 2, t, 0.05 * v, 0.002, 0.5, 0, to); tone('sine', f * 5.4, t, 0.05 * v, 0.001, 0.08, 0, to); },
   // pines: a breathy recorder
-  (n, t, d, v) => { const f = hz(n + 12), l = Math.max(0.5, d); tone('triangle', f, t, 0.17 * v, 0.07, l + 0.4); tone('sine', f, t, 0.13 * v, 0.1, l + 0.5, 5); tone('sine', f * 2, t, 0.03 * v, 0.06, l); },
+  (n, t, d, v, to) => { const f = hz(n + 12), l = Math.max(0.5, d); tone('triangle', f, t, 0.17 * v, 0.07, l + 0.4, 0, to); tone('sine', f, t, 0.13 * v, 0.1, l + 0.5, 5, to); tone('sine', f * 2, t, 0.03 * v, 0.06, l, 0, to); },
   // ice: wet fingers on wine glasses
-  (n, t, d, v) => { const f = hz(n + 24); tone('sine', f, t, 0.12 * v, 0.03, 2.2, -4); tone('sine', f, t, 0.12 * v, 0.05, 2.4, 4); tone('sine', f * 2.76, t, 0.025 * v, 0.004, 0.9); },
+  (n, t, d, v, to) => { const f = hz(n + 24); tone('sine', f, t, 0.12 * v, 0.03, 2.2, -4, to); tone('sine', f, t, 0.12 * v, 0.05, 2.4, 4, to); tone('sine', f * 2.76, t, 0.025 * v, 0.004, 0.9, 0, to); },
   // lights: handbells
-  (n, t, d, v) => { const f = hz(n + 12); [[1, 0.2, 2.2], [2, 0.12, 1.5], [3, 0.05, 0.9], [4.2, 0.035, 0.6]].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.002, l)); },
+  (n, t, d, v, to) => { const f = hz(n + 12); [[1, 0.2, 2.2], [2, 0.12, 1.5], [3, 0.05, 0.9], [4.2, 0.035, 0.6]].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.002, l, 0, to)); },
 ];
 
-export function playBar(i, voice, when, full = false) {
+// ---------- the band ----------
+// An accompaniment goes round and round for as long as the page is open. Positions are counted in
+// bars since it began, so bar 25 is bar 1 again.
+const LOOP = BARS.length;
+// Where a singer can stop and sound finished: the end of a line that has come home to C. "All is calm"
+// has not (it wants "all is bright"), so those lines are sung in pairs.
+export const CUTS = [0, 2, 4, 8, 12, 16, 20];
+export function cutAfter(pos) {
+  const lap = Math.floor(pos / LOOP) * LOOP, next = CUTS.find((c) => c > pos - lap + 1e-6);
+  return lap + (next ?? LOOP);
+}
+// Somebody joins in at `pos`, already having notes up to `until`. From where to where do they sing?
+export function plan(pos, until = 0) {
+  const from = Math.max(pos, until);
+  if (from >= cutAfter(cutAfter(pos))) return null; // plenty to sing already
+  let to = cutAfter(from);
+  if (to - from < 1) to = cutAfter(to);
+  return [from, to];
+}
+
+let run = null, timer;
+// Begin at bar one at `at`. `cast` is who sings each bar, or null to leave the tune to the player.
+export function band(at, level, cast = null) {
   if (!ctx) return;
-  const { notes, chord } = BARS[i], t = Math.max(when, ctx.currentTime + 0.01);
-  for (const [n, at, d] of notes) VOICES[voice](n, t + at * BEAT, d * BEAT, 1);
-  const last = i === BARS.length - 1;
-  const steps = last ? [0, 1, 2, 3, 2, 3] : [0, 2, 1, 3, 2, 1];
-  steps.forEach((k, s) => VOICES[0](chord[k] + (last && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, full ? 0.34 : 0.26));
-  if (full) VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5);
+  hush(0.5);
+  const bus = ctx.createGain(), bed = ctx.createGain();
+  bus.connect(out); bus.connect(wet); bed.connect(bus); bed.gain.value = level;
+  run = { at, bus, bed, cast, loud: 1, next: 0, until: [0, 0, 0, 0] };
+  clearInterval(timer); timer = setInterval(pump, 150); pump();
+}
+export function hush(fade = 1) {
+  if (!run) return;
+  const { bus } = run, t = ctx.currentTime;
+  bus.gain.setValueAtTime(1, t); bus.gain.linearRampToValueAtTime(0, t + fade);
+  setTimeout(() => bus.disconnect(), (fade + 4) * 1000); run = null; clearInterval(timer);
+}
+// How loud the accompaniment is, and how loud the cast is on later rounds.
+export function swell(level, loud = 1) { if (run) { run.bed.gain.setTargetAtTime(level, ctx.currentTime, 0.8); run.loud = loud; } }
+
+// Write out every bar that starts soon. The margin is wide because drawing a postcard holds up the page.
+export function pump(ahead = 1.6) {
+  while (run && run.at + run.next * BAR < ctx.currentTime + ahead) {
+    const i = run.next++, bar = i % LOOP, t = run.at + i * BAR;
+    if (t < ctx.currentTime - 0.02) continue;
+    const { chord } = BARS[bar], soft = Math.floor(bar / 4) % 2, end = bar === LOOP - 1;
+    (end ? [0, 1, 2, 3, 2, 3] : soft ? [0, 2, 3, 2, 1, 2] : [0, 2, 1, 3, 2, 1]).forEach((k, s) => VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run.bed));
+    for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
+    if (run.cast) { sing(run.cast[bar] ?? 0, i, i + 1, run.loud); VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus); }
+  }
+}
+function hum(n, t, d, v, to) { // a warm chord underneath, each one melting into the next
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = hz(n);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * 0.4); g.gain.setValueAtTime(v, t + d * 0.75); g.gain.linearRampToValueAtTime(0, t + d * 1.35);
+  o.connect(g).connect(to); o.start(t); o.stop(t + d * 1.4);
+}
+function sing(voice, from, to, v = 1) {
+  for (let i = Math.floor(from); i < to; i++) for (const [n, at, d] of BARS[i % LOOP].notes) {
+    const t = run.at + i * BAR + at * BEAT;
+    if (i + at / 3 >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run.bus);
+  }
+}
+// Something was built: its instrument answers on the next half beat, then carries the tune to the end of a phrase.
+export function join(voice) {
+  if (!run) return null;
+  const step = 1 / 6, now = Math.max(0, (ctx.currentTime + 0.03 - run.at) / BAR), pos = Math.ceil(now / step) * step;
+  const busy = run.until[voice] > pos, { notes, chord } = BARS[Math.floor(pos + 1e-6) % LOOP], beat = ((pos + 1e-6) % 1) * 3;
+  const held = notes.findLast(([, at]) => at <= beat);
+  if (busy || beat - held[1] > 0.01) VOICES[voice](busy ? chord[3] : held[0], run.at + pos * BAR, BEAT, busy ? 0.5 : 0.8, run.bus);
+  const part = plan(pos, run.until[voice]);
+  if (part) { sing(voice, ...part); run.until[voice] = part[1]; }
+  return part;
+}
+
+// ---------- the bells ----------
+function bell(n, t, v, ring) {
+  const f = hz(n);
+  [[0.5, 0.16, 1.2], [1, 0.2, 1], [1.2, 0.05, 0.7], [1.5, 0.05, 0.6], [2, 0.13, 0.6], [3, 0.05, 0.35], [4.1, 0.03, 0.2]].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.003, ring * l));
+}
+export function toll(v = 0.5) { if (ctx) bell(60, ctx.currentTime + 0.35, v, 4); }
+// Christmas Eve: eight bells run down the scale twice, then the big one tolls. Returns when each
+// strikes, and when the last has died away enough for the carol to begin.
+export function peal(delay = 0.9) {
+  const t = clock() + delay, strikes = [...Array(16).keys()].map((i) => t + i * 0.2 + (i > 7 ? 0.2 : 0)), tolls = [3.7, 5.1].map((s) => t + s);
+  if (ctx) { strikes.forEach((s, i) => bell([84, 83, 81, 79, 77, 76, 74, 72][i % 8], s, 0.55, 1.3)); tolls.forEach((s) => bell(60, s, 1, 4.5)); }
+  return { strikes: [...strikes, ...tolls], end: t + 6.6 };
 }
 
 export function chime() { if (ctx) [79, 84, 88, 91].forEach((n, i) => VOICES[3](n - 12, ctx.currentTime + 0.12 + i * 0.07, 0.3, 0.35)); }

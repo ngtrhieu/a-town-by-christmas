@@ -38,7 +38,9 @@ The whole town is 26 bytes, so it travels in the link after the `#` along with y
 
 ## The town is the arrangement
 
-*Silent Night* (Gruber, 1818) is twenty-four bars long, and Advent here is twenty-four days. Each day plays its own bar on the instrument you built with: a music box for houses, a recorder for pines, wine glasses for ice, handbells for lights. At the end the town performs the whole carol, and every building hops on its bar.
+*Silent Night* (Gruber, 1818) is twenty-four bars long, and Advent here is twenty-four days. The accompaniment plays softly while you build. Each new building takes up the tune wherever the song has got to and carries it to the end of a phrase: a music box for houses, a recorder for pines, wine glasses for ice, handbells for lights.
+
+When Christmas Eve is done the bells ring, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
 
 ## How it is made
 

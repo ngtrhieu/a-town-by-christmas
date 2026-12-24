@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, WONDERS, DAYS, dream } from '../js/town.js';
 import { encode, decode } from '../js/link.js';
-import { BARS } from '../js/song.js';
+import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
 
 const [H, P, I, L] = [0, 1, 2, 3];
 const area = (p) => Math.abs(p.reduce((s, [x, y], i) => s + x * p[(i + 1) % 4][1] - p[(i + 1) % 4][0] * y, 0)) / 2;
@@ -70,4 +70,22 @@ test('broken links are refused, not trusted', () => {
 test('Silent Night has a bar for every day', () => {
   assert.equal(BARS.length, DAYS);
   BARS.forEach(({ notes }) => assert.equal(notes.reduce((s, [, , d]) => s + d, 0), 3));
+});
+
+test('whoever joins the song stops at the end of a phrase', () => {
+  const ends = new Set([...CUTS, BARS.length].map((c) => c % BARS.length));
+  for (let pos = 0; pos < 60; pos += 1 / 6) {
+    let until = 0;
+    for (let tap = 0; tap < 6; tap++) { // however impatiently you tap
+      const part = plan(pos, until);
+      if (!part) { assert.ok(tap > 0); break; }
+      const [from, to] = part;
+      assert.ok(from >= pos && to - from >= 1 - 1e-6 && to - pos <= 13, `${pos}: ${from} to ${to}`);
+      assert.ok(ends.has(to % BARS.length), `${pos} stops at ${to}`);
+      until = to;
+    }
+  }
+  assert.equal(cutAfter(23.9), 24);
+  assert.equal(cutAfter(24), 26);
+  for (const c of ends) assert.equal(BARS[(c + BARS.length - 1) % BARS.length].chord[0], 48, `the line before bar ${c + 1} comes home to C`);
 });

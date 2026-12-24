@@ -95,48 +95,56 @@ function found(ids) {
 }
 
 // ---------- building ----------
-let busy = 0, cursor = -1;
+let cursor = -1;
+const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
 const HINTS = { 0: 'Tap the snow to build.', 1: 'Try building on top of something.', 2: 'Every material does something different to every other.', 4: 'Drag to turn the globe. Pinch or scroll to come closer.', 9: 'Neighbours matter too.', 17: 'One week left.', 22: 'Two days left.', 23: 'Christmas Eve. Make it a good one.' };
 function build(cell) {
   if (state !== 'play' || cell < 0 || town.done) return;
   const res = town.place(cell, mat);
   if (!res) { song.no(); world.hop(cell); hint('That one is finished. Try another spot, or another material.'); return; }
   world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.day] ?? '');
-  const now = song.clock(); if (busy - now > song.BAR || busy < now) busy = now + 0.05; song.playBar(town.day - 1, mat, busy); busy += song.BAR * 0.92;
+  song.join(mat); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
   world.point(-1); found(res.fresh.filter((id) => id !== 'sleigh'));
-  if (town.done) setTimeout(finish, 1500);
+  if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
   town = new Town(seed); gift = null; stamps = []; message = { to: '', from: '', msg: '' }; history.replaceState(null, '', location.pathname); if ($('card').open) $('card').close();
   shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.zoom = 1; view.pitch = wide() ? 0.4 : 0.56;
-  setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850);
+  setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
 }
-function finish() {
+// Christmas Eve is over: the bells ring, and every building jumps to one of them.
+function ring() {
+  song.hush(1.6); const { strikes, end } = song.peal(), t = song.clock();
+  if (!still) strikes.forEach((s, i) => setTimeout(() => (i < 16 ? [town.taps[i][0]] : town.taps.map(([c]) => c)).forEach((c) => world.hop(c)), (s - t) * 1000));
+  const ours = town; setTimeout(() => town === ours && finish(end), 1500);
+}
+function finish(at) {
   $('tocard').textContent = 'Make the postcard';
-  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(); found(['sleigh']);
+  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']);
 }
 function shake(power = 1) { world.stir(power); song.whoosh(power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
 // The town plays its own arrangement; each plot hops on the bar it was built.
-function perform(then, delay = 0.6) { song.wake(); show = { at: song.clock() + delay, bar: 0, played: 0, then, build: null }; }
+const LOUD = 1.15; // the accompaniment once the building is done
+function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, town.taps.map(([, m]) => m)); }
 function replay(g) { // a town that arrived by post builds itself in time with the music
   const taps = g.taps; town = new Town(g.seed); shake(2); go('replay');
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
-  show = { at: song.clock() + 3, bar: 0, played: 0, build: taps, then: () => { go('finale'); tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('tocard').textContent = 'Read the postcard'; setTimeout(() => state === 'finale' && openCard(), 1600); } };
+  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('tocard').textContent = 'Read the postcard'; setTimeout(() => state === 'finale' && openCard(), 1600); } };
+  song.band(show.at, 0.9, taps.map(([, m]) => m));
 }
 function conduct() {
   if (!show) return; const t = song.clock(), taps = show.build || town.taps;
-  while (show.played < DAYS && t > show.at + show.played * song.BAR - 0.12) { song.playBar(show.played, taps[show.played]?.[1] ?? 0, show.at + show.played * song.BAR, true); show.played++; }
   while (show && show.bar < DAYS && t >= show.at + show.bar * song.BAR) {
     const tap = taps[show.bar++]; if (!tap) continue;
     if (show.build) { town.place(...tap); world.show(town); world.puff(tap[0], 20); tell(); } else if (!still) world.hop(tap[0]);
   }
-  if (show.bar >= DAYS && t > show.at + DAYS * song.BAR + 0.4) { const f = show.then; show = null; f?.(); }
+  if (show.bar >= DAYS && t > show.at + DAYS * song.BAR + 0.4) { const f = show.then; show = null; song.swell(LOUD, 0.45); f?.(); } // then round again, more quietly
 }
 
 // ---------- the postcard ----------
 function openCard() {
-  if ($('card').open) return; if (show && !show.build) show = null;
+  if ($('card').open) return; if (show && !show.build) { show = null; song.swell(LOUD, 0.45); }
   const sent = !!gift; $('card').classList.toggle('received', sent);
   world.dusk = 1; world.light = undefined; world.update(0.0001, 1); world.wind = 0; world.sparks = world.sparks.filter((s) => !s.a); world.settled = 1;
   const order = ['carousel', 'balloon', 'xmastree', 'market', 'lighthouse', 'ship', 'castle', 'chapel', 'railway'];
@@ -199,9 +207,9 @@ addEventListener('keydown', (e) => {
   } else if ((e.key === 'Enter' || e.key === ' ') && !document.activeElement?.closest('button')) { e.preventDefault(); build(cursor); aim(cursor); }
 });
 document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.m)));
-$('undo').onclick = () => { if (state !== 'play' || !town.day) return; town.undo(); world.show(town); tell(); hint(town.day ? '' : HINTS[0]); };
+$('undo').onclick = () => { if (state !== 'play' || !town.day || town.done) return; town.undo(); world.show(town); tell(); hint(town.day ? '' : HINTS[0]); };
 $('begin').onclick = () => { song.wake(); if (gift) { message = gift.card; replay(gift); } else start(); };
-$('shake').onclick = () => { song.wake(); shake(1.1); }; $('stamps').onclick = openAlbum; $('tocard').onclick = openCard; $('again').onclick = () => perform();
+$('shake').onclick = () => { song.wake(); shake(1.1); }; $('stamps').onclick = openAlbum; $('tocard').onclick = openCard; $('again').onclick = () => perform(); addEventListener('visibilitychange', () => song.sleep(document.hidden));
 $('sound').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); song.setMuted(!on); store.set('mute', !on); };
 $('leaf').onclick = () => turn(face === 'back' ? 'globe' : 'back'); document.querySelectorAll('#styles button').forEach((b) => (b.onclick = () => turn(b.dataset.face)));
 $('write').oninput = () => { ink(); if (face !== 'back') turn('back'); }; $('write').onsubmit = (e) => e.preventDefault(); $('send').onclick = send; $('save').onclick = save; $('fresh').onclick = () => start();
