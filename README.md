@@ -41,13 +41,15 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | --- | --- | --- |
 | Build | tap | arrows, then Enter |
 | Choose a material | the tray | `1` to `5` |
-| Turn, zoom | drag, pinch or scroll | |
+| Turn the globe | drag with one finger, or the left button | |
+| Zoom | pinch, or scroll | |
+| Move along, once you are close | drag with two fingers, or the middle button | |
 | Undo | the tray | `Z` |
 | Rename the town | tap the nameplate | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand | Tab to "sound" |
 | Read the card, open the binder | tap them | Tab to them |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
-| Close the binder | the ribbon, or the table | Escape |
+| Close the binder | tap the table | Escape |
 | Write on the card | tap the line | Tab |
 | Another picture, or something to write | the dice on the card | Tab to it |
 | Turn the card over, put it down | its curled corner, the table | Tab to it, Escape |

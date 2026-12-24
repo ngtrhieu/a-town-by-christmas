@@ -203,10 +203,10 @@ function openCard() { // yours lands ready to be written on; one that came by po
   drawBack($('back'), whose(), message, stamps, !came); if (came) $('back').setAttribute('aria-label', `To ${message.to || 'you'}. ${message.msg || DEFAULT_MSG} ${message.from}`); else { $('back').setAttribute('aria-label', 'The back of the card'); postage(); ink(); post(posted); }
   turn('front'); setTimeout(() => held === 'card' && face === 'front' && !turned && turn('back'), came ? 1900 : 900); turned = false;
 }
-const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9); binder.onclose = down;
+const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
   const list = WONDERS.map((w) => ({ ...w, pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
-  if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); binder.open(list, gift ? `Stamps from ${sent.name}` : `Stamps of ${town.name}`);
+  if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? `Stamps from ${sent.name}` : `Stamps of ${town.name}`);
 }
 function rename() {
   if (gift || !['play', 'finale'].includes(state)) { play('clank', 0.6); return; }
@@ -242,17 +242,22 @@ function reshuffle() { // the seal: another picture on the front, other words on
   let next = deck.pop(); if (next === own) next = deck.pop() ?? all.find((t) => t !== own); $('msg').value = next; ink(); post('');
 }
 // ---------- hands ----------
-const fingers = new Map(); let moved = 0, pinch = 0;
+// One finger or the left button turns the globe; two fingers or the middle button move along the ground.
+const fingers = new Map(); let moved = 0, pair = null, along = false;
+const both = () => { const [a, b] = [...fingers.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) || 1]; };
+function together() { // both fingers at once, once a frame: taken one by one, each would look like a small pinch
+  if (fingers.size < 2 || !pair) return; const [x, y, d] = pair, now = pair = both(); if (Math.abs(now[2] / d - 1) > 0.001) { zoom(now[2] / d, now[0], now[1]); view.zoom = view.want; } slide(now[0] - x, now[1] - y);
+}
 const at = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
 const plotAt = (e) => { const cam = eye(); return world.pick(cam.pos, rayOf(cam, ...at(e))); };
-canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; const [a, b] = [...fingers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no scrolling compass under the middle button
+canvas.addEventListener('pointerdown', (e) => { if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
 canvas.addEventListener('pointermove', (e) => {
   const was = fingers.get(e.pointerId);
   if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (fingers.size > 1) { // two fingers: closer, and along
-    const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom(d / (pinch || d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; view.zoom = view.want; slide(dx / 2, dy / 2); return;
-  }
+  if (fingers.size > 1) { if (!together.due) together.due = requestAnimationFrame(() => { together.due = 0; together(); }); return; }
+  if (along) { canvas.classList.add('turning'); world.point(-1); if (e.pointerType === 'mouse') slide(dx, dy); return; } // the finger left over from two does nothing
   moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; canvas.classList.add('turning'); world.point(-1); if (!view.free) return;
   const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
   if (rough) view.joltV += dx * 0.25; view.spin += (turnBy * 60 - view.spin) * 0.4;
@@ -266,7 +271,7 @@ function rattle(dx, dy) {
   if (swing.turns.length >= 5) { swing.turns = []; moved = 99; view.free = false; shaken(1.3); } return swing.turns.length > 1;
 }
 function shaken(power) { if (state === 'title') begin(); else if (state !== 'shaken') shake(power); }
-const lift = (e) => { const tap = fingers.size === 1 && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
+const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); pair = fingers.size > 1 ? both() : null; canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => world.point(-1));
 // A tap: something on the table, or something to build, or somebody to say hello to.
 function press(e) {
@@ -280,7 +285,7 @@ const zoom = (k, px = innerWidth / 2, py = innerHeight / 2) => {
   const cam = eye(), d = rayOf(cam, (px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2); if (d[1] >= -0.02) return; const t = (0.5 - cam.pos[1]) / d[1], p = [cam.pos[0] + d[0] * t, cam.pos[2] + d[2] * t], f = Math.min(1, (1 - was / view.want) * 1.5); aimAt(view.at.map((v, i) => v + (p[i] - v) * f));
 };
 const aimAt = (p) => { const l = Math.hypot(...p), k = l > 7.2 ? 7.2 / l : 1; view.at = p.map((v) => v * k); };
-function slide(dx, dy) { const u = (2 * FOV * far()) / view.zoom / innerHeight, c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
+function slide(dx, dy) { const z = Math.min(1, (view.zoom - 1) / 1.6); if (z < 0.03) return; const u = (2 * FOV * far()) / view.zoom / innerHeight / Math.max(0.3, z), c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
 function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.after(cell, mat))); }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }

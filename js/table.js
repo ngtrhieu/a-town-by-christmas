@@ -5,7 +5,7 @@ import { drawWord } from './letters.js';
 
 const TOP = -3.78, ease = (t) => 1 - (1 - t) ** 3;
 export const PLATE = { a: 0.44, y: -1.26, r: 10.12 }, KNOB = { a: 0.66, y: -1.3, r: 10.1 };
-const SIZES = { card: [7.8, 5.2, 0.05], binder: [6.6, 8, 1.05] };
+const SIZES = { card: [7.8, 5.2, 0.05], binder: [6.1, 8.84, 1.05] };
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 export class Table {
@@ -27,10 +27,11 @@ export class Table {
   }
   show(name, yes = true) { this.props[name].want = yes ? 1 : 0; }
   picture(cv) { const c = canvas(1024, 683); c.getContext('2d').drawImage(cv, 0, 0, 1024, 683); this.w.gfx.paint(this.props.card.tex, c); }
-  cover(line) {
-    if (line === this.line) return; this.line = line; const cv = canvas(660, 800), c = cv.getContext('2d'); c.fillStyle = '#1f5a50'; c.fillRect(0, 0, 660, 800); c.strokeStyle = '#e2b65a'; c.lineWidth = 7; c.strokeRect(38, 38, 584, 724); c.lineWidth = 2; c.strokeRect(54, 54, 552, 692);
-    drawWord(c, 'Stamps', 330, 170, 120, { fill: '#fff3df', shade: '#103a33', edge: '#e2b65a', snow: false, maxWidth: 470 }); c.fillStyle = '#fbf5e9'; c.fillRect(210, 380, 240, 290); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i <= 8; i++) for (const y of [380, 670]) { c.beginPath(); c.arc(210 + i * 30, y, 9, 0, 7); c.fill(); } for (let i = 1; i < 10; i++) for (const x of [210, 450]) { c.beginPath(); c.arc(x, 380 + i * 29, 9, 0, 7); c.fill(); }
-    c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#1f5a50'; c.fillRect(0, 0, 660, 800); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#b8362b'; c.textAlign = 'center'; c.font = '700 130px "Averia Serif Libre", Georgia, serif'; c.fillText(line || '0', 330, 565); this.w.gfx.paint(this.props.binder.tex, cv);
+  cover(line) { // the same drawing lies on the table and is on the binder in your hands
+    if (line === this.line) return; this.line = line; const W = 690, H = 1000, cv = canvas(W, H), c = cv.getContext('2d'), mid = W / 2, [x0, y0, sw, sh] = [mid - 130, 500, 260, 310]; c.fillStyle = '#fbf5e9'; c.fillRect(x0, y0, sw, sh); c.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i <= 8; i++) for (const y of [y0, y0 + sh]) { c.beginPath(); c.arc(x0 + i * sw / 8, y, 9.5, 0, 7); c.fill(); } for (let i = 1; i < 10; i++) for (const x of [x0, x0 + sw]) { c.beginPath(); c.arc(x, y0 + i * sh / 10, 9.5, 0, 7); c.fill(); }
+    c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#1f5a50'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#e2b65a'; c.lineWidth = 7; c.strokeRect(40, 40, W - 80, H - 80); c.lineWidth = 2; c.strokeRect(57, 57, W - 114, H - 114);
+    drawWord(c, 'Stamps', mid, 230, 124, { fill: '#fff3df', shade: '#103a33', edge: '#e2b65a', snow: false, maxWidth: 490 }); c.fillStyle = '#b8362b'; c.textAlign = 'center'; c.font = '700 140px "Averia Serif Libre", Georgia, serif'; c.fillText(line || '0', mid, y0 + sh / 2 + 47); this.front = cv; this.w.gfx.paint(this.props.binder.tex, cv);
   }
   update(dt) {
     this.lever += (this.level - 1 - this.lever) * (1 - Math.exp(-dt * 16));
