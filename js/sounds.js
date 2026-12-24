@@ -47,6 +47,7 @@ export const SOUNDS = {
   doorbell(k) { k.ping(1319, 0, 0.28, 0.8); k.ping(1047, 0.28, 0.28, 1); }, bell(k) { [[1, 0.3, 1.8], [2, 0.16, 1.1], [2.4, 0.08, 0.7], [3, 0.06, 0.5]].forEach(([m, v, d]) => k.ping(523 * m, 0, v, d)); },
   door(k) { k.voice([210, 290, 240], 0, 0.12, 0.2, [900, 1600]); k.ping(140, 0.24, 0.4, 0.08, 'sine', 70); k.puff(700, 0.24, 0.3, 0.05); },
   creak(k) { k.voice([170, 230, 190], 0, 0.25, 0.32, [1100, 2100]); }, clank(k) { for (const f of [540, 811, 1370]) k.ping(f, 0, 0.16, 0.25, 'triangle'); k.puff(2500, 0, 0.25, 0.04); },
+  firework(k) { k.puff(190, 0, 1.3, 0.8, { type: 'lowpass', to: 48, a: 0.012 }); k.puff(800, 0, 0.25, 0.25, { to: 220 }); for (let i = 0; i < 16; i++) k.puff(2200 + R() * 3200, 0.25 + R() * 0.8, 0.13, 0.02); },
   crackle(k) { for (let i = 0; i < 9; i++) k.puff(1500 + R() * 3500, R() * 0.6, 0.35, 0.015); }, whoosh(k) { k.puff(320, 0, 0.9, 0.8, { a: 0.25, to: 900 }); },
   horn(k) { for (const f of [147, 220, 294]) k.ping(f, 0, 0.16, 1.1, 'sawtooth', f, 0.08); }, organ(k) { [784, 659, 784, 1047, 784, 659, 523].forEach((f, i) => { k.ping(f, i * 0.16, 0.1, 0.16, 'square', f, 0.02); k.ping(f * 2, i * 0.16, 0.05, 0.14, 'triangle', f * 2, 0.02); }); },
   whistle(k) { for (const t of [0, 0.4]) for (const f of [587, 740, 880]) k.ping(f, t, 0.13, t ? 0.9 : 0.22, 'triangle', f * 0.985, 0.05); k.puff(2200, 0, 0.12, 1.1, { a: 0.05 }); },

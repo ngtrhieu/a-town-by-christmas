@@ -1,10 +1,10 @@
 // The lie of the land. In the second edition always a mountain at the back and a river running from its foot to the glass;
-// since the third either of them may be missing, and what there is comes in more shapes.
+// since the third either of them may be missing, and what there is comes in more shapes. The fourth is the third, spread out as far as the glass.
 import { rng } from './grid.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const RIM = 12.4, WATERLINE = -0.2, SUMMIT = 2.8;
+export const WATERLINE = -0.2, SUMMIT = 2.8;
 
 export const sideMid = (poly, i) => [(poly[i][0] + poly[(i + 1) % 4][0]) / 2, (poly[i][1] + poly[(i + 1) % 4][1]) / 2];
 export const centre = (poly) => [0, 1].map((k) => poly.reduce((s, p) => s + p[k], 0) / 4);
@@ -58,7 +58,7 @@ export function lie(seed, edition) {
   const z = rng(seed * 977 + 5), u = z(); return { hill: u < 0.7, stream: u < 0.45 || (u >= 0.7 && u < 0.9), many: 5 + Math.floor(z() * 9), swing: 2.6, bend: 2.4, stray: 1 + z() * 4 };
 }
 export function makeLand(seed, grid, edition = 2) {
-  const form = lie(seed, edition);
+  const form = lie(seed, edition), RIM = edition < 4 ? 12.4 : 10.12; // where the glass is
   const r = rng(seed * 613 + 29), kind = grid.map(() => 'flat'), h = grid.map(() => 0);
   const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), angle = (i) => Math.atan2(grid[i].c[1], grid[i].c[0]);
   // The mountain stands on the far side of the globe as it is first held.

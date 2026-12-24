@@ -2,7 +2,7 @@
 import { MAT, mix, trs } from './mesh.js';
 import { MODELS, conifer, person, garland, edge, V, mid, pick, windowAt, doorAt, eaveBulbs, gable, hip, chimney, lampPost, lampStone, bench, present, TAU, TRIM, WOOD, DARK, GOLD, RED, GREEN, SNOW, STONE, WALLS, ROOFS, BULBS } from './models.js';
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
-import { PORTAL } from './rail.js';
+import { portalAt } from './rail.js';
 import { rng } from './grid.js';
 
 const ROCK = '#6f6a72';
@@ -277,10 +277,10 @@ export function tracks(b, town) {
     for (const o of [-0.18, 0.18]) for (let i = 0; i < n; i++) { const p = at(i * L.L / n, o), q = at((i + 1) * L.L / n, o); b.bar([p[0], 0.08, p[1]], [q[0], 0.08, q[1]], 0.045, col, MAT.metal); }
     if (legs) for (const o of [-0.3, 0.3]) for (let i = 0; i <= 8; i++) { const p = at(i * L.L / 8, o); b.bar([p[0], 0.02, p[1]], [p[0], -0.6, p[1]], 0.07, WOOD, MAT.bare); b.bar([p[0], 0.02, p[1]], [p[0], 0.3, p[1]], 0.035, RED, MAT.bare); if (i < 8) { const q = at((i + 1) * L.L / 8, o); b.bar([p[0], 0.3, p[1]], [q[0], 0.3, q[1]], 0.035, RED, MAT.bare); b.bar([p[0], 0, p[1]], [q[0], -0.01, q[1]], 0.08, '#8a5a38', MAT.bare); b.bar([p[0], -0.5, p[1]], [q[0], -0.05, q[1]], 0.035, WOOD, MAT.bare); } }
   };
-  const portal = (x, z, n, mound) => b.at(x, 0, z, () => { // a stone mouth; +z is out into the open
+  const portal = (x, z, n, mound, deep = 1) => b.at(x, 0, z, () => { // a stone mouth; +z is out into the open
     const R = 0.44, y = 0.5, arc = [[R, 0], ...[...Array(9)].map((_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * R, y + Math.sin(a) * R]; }), [-R, 0]], big = arc.map(([p, q]) => [p * 1.42, q * 1.2 + (q ? 0.02 : 0)]);
-    for (let i = 0; i < arc.length - 1; i++) { const c = mix(STONE, '#77727a', (i * 0.37) % 1); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...big[i + 1], 0], [...big[i], 0], c, MAT.bare); b.quad([...big[i], 0], [...big[i + 1], 0], [...big[i + 1], -1], [...big[i], -1], i > 1 && i < 8 ? SNOW : c, i > 1 && i < 8 ? MAT.cap : MAT.bare, 0.05); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...arc[i + 1], -0.5], [...arc[i], -0.5], '#3b3840', MAT.bare); b.tri([...arc[i], -0.5], [...arc[i + 1], -0.5], [0, 0.3, -0.5], '#0b0a10', MAT.bare); b.tri([...big[i + 1], -1], [...big[i], -1], [0, 0.3, -1], c, MAT.bare); }
-    b.gem(0, y + R * 1.42, 0.05, 0.065, '#ffd48a', MAT.bulb); for (const [px, py, pz, q] of [[0, 0, -0.56 - mound, mound], [1.02, -0.1, -0.75, 0.52], [-1.02, -0.1, -0.75, 0.52]]) b.ball(px, py, pz, q, SNOW, MAT.cap, 0, 14, 0.98); // heaped behind it, clear of the opening
+    for (let i = 0; i < arc.length - 1; i++) { const c = mix(STONE, '#77727a', (i * 0.37) % 1); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...big[i + 1], 0], [...big[i], 0], c, MAT.bare); b.quad([...big[i], 0], [...big[i + 1], 0], [...big[i + 1], -deep], [...big[i], -deep], i > 1 && i < 8 ? SNOW : c, i > 1 && i < 8 ? MAT.cap : MAT.bare, 0.05); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...arc[i + 1], -0.5], [...arc[i], -0.5], '#3b3840', MAT.bare); b.tri([...arc[i], -0.5], [...arc[i + 1], -0.5], [0, 0.3, -0.5], '#0b0a10', MAT.bare); b.tri([...big[i + 1], -deep], [...big[i], -deep], [0, 0.3, -deep], c, MAT.bare); }
+    b.gem(0, y + R * 1.42, 0.05, 0.065, '#ffd48a', MAT.bulb); for (const [px, py, pz, q] of deep < 1 ? [[0.9, -0.1, -0.36, 0.4], [-0.9, -0.1, -0.36, 0.4]] : [[0, 0, -0.56 - mound, mound], [1.02, -0.1, -0.75, 0.52], [-1.02, -0.1, -0.75, 0.52]]) b.ball(px, py, pz, q, SNOW, MAT.cap, 0, 14, 0.98); // heaped behind it, clear of the opening
   }, { ry: Math.atan2(n[0], n[1]) });
   track.forEach((t, i) => {
     const { poly } = grid[i], gold = cells[i].rail === 2;
@@ -290,7 +290,7 @@ export function tracks(b, town) {
     });
     t.sides.forEach((s) => {
       const m = sideMid(poly, s), n = sideIn(poly, s), j = grid[i].near[s];
-      if (s === t.exit && j < 0) { if (!peak(i)) { const k = PORTAL - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; lay([m, e], gold, false); portal(e[0], e[1], n, 0.8); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
+      if (s === t.exit && j < 0) { if (!peak(i)) { const k = portalAt(town) - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; if (k > 0.05) lay([m, e], gold, false); portal(e[0], e[1], n, 0.8, town.edition < 4 ? 1 : 0.6); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
         const r = rng(i * 7 + s), P = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]; portal(...P, n, 1.05); b.at(P[0], 0, P[1], () => { for (const k of [-1, 1]) rock(b, r, k * 0.86, -0.2, 0.26, 0.5, -0.1); rock(b, r, 0.25, -1.5, 0.4, 0.75, 0.55); }, { ry: Math.atan2(n[0], n[1]) });
       }
     });

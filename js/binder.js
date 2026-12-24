@@ -9,14 +9,17 @@ export class Binder {
   constructor(root) {
     this.root = root; this.at = 0; this.book = root.querySelector('#book'); this.no = root.querySelector('#leafno'); this.left = root.querySelector('#left'); this.right = root.querySelector('#right'); this.busy = false;
     this.book.addEventListener('click', (e) => { const c = e.target.closest('.corner'); if (this.dragged) { this.dragged = false; return; } if (c) this.go(+c.dataset.d); else if (e.target.closest('.page') && this.step === 2) this.go(e.target.closest('#left') ? -1 : 1); });
-    root.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); this.go(d); } });
-    this.book.addEventListener('pointerdown', (e) => { this.dragged = false; if (e.isPrimary && !e.button && !this.busy && e.target.closest('.page')) this.grip = { x: e.clientX, y: e.clientY, id: e.pointerId, d: 0 }; });
+    this.key = (e) => { const d = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key]; if (d) { e.preventDefault(); this.go(d); } };
+    this.book.addEventListener('pointerdown', (e) => { this.dragged = false; if (e.isPrimary && !e.button && !this.busy && !this.closed && e.target.closest('.page')) this.grip = { x: e.clientX, y: e.clientY, id: e.pointerId, d: 0 }; });
     addEventListener('pointermove', (e) => this.pull(e)); for (const end of ['pointerup', 'pointercancel']) addEventListener(end, (e) => this.release(e));
   }
   get step() { return matchMedia('(max-width: 760px), (max-aspect-ratio: 1)').matches ? 1 : 2; }
   get pages() { return Math.max(1, Math.ceil(this.list.length / 6)); }
   can(d) { const to = this.at + d * this.step; return to >= 0 && to < this.pages; }
-  open(list, title) { this.list = list; this.title = title; this.at = Math.min(this.at, this.pages - 1); this.at -= this.at % this.step; this.busy = false; this.grip = null; this.lay(); }
+  open(list, title) { this.list = list; this.title = title; this.at = Math.min(this.at, this.pages - 1); this.at -= this.at % this.step; this.busy = this.closed = false; this.grip = null; this.lay(); }
+  close() { // put down in the middle of turning a page: the page drops back where it came from
+    this.closed = true; this.grip = null; if (!this.leaf) return; if (calm()) { this.busy = false; this.lay(); } else this.settle(this.d, this.f, false, 160);
+  }
 
   page(i) {
     const p = make('div', 'page'); if (i < 0 || i >= this.pages) return p; p.append(make('h3', '', i % 2 ? '' : this.title)); const ol = make('ol');
@@ -44,17 +47,17 @@ export class Binder {
     if (two) this.left.replaceChildren(this.leafed(low, low)); this.right.replaceChildren(this.leafed(two ? high + 1 : high, high));
     this.book.append(leaf); this.leaf = leaf; this.bend(d, 0);
   }
-  bend(d, f) { // the outer edge is what you hold, so it goes first, and the spine comes after
+  bend(d, f) { this.d = d; this.f = f; // the outer edge is what you hold, so it goes first, and the spine comes after
     const tip = swing(f / 0.78), base = swing((f - 0.22) / 0.78), at = (u) => { const a = base + (tip - base) * u; return d > 0 ? a : 180 - a; }, dim = (u) => (1 - Math.abs(Math.cos(at(u) * Math.PI / 180))) * 0.34; let was = 0;
     this.strips.forEach((s, k) => { const a = at((k + 0.5) / STRIPS); s.style.transform = `rotateY(${was - a}deg)`; was = a; s.style.setProperty('--a', dim(k / STRIPS)); s.style.setProperty('--b', dim((k + 1) / STRIPS)); });
   }
-  settle(d, f, on) { // let go: the leaf falls to whichever side it was going
-    this.busy = true; const t0 = performance.now(), ms = 150 + 750 * Math.abs((on ? 1 : 0) - f), leaf = this.leaf;
-    const fall = (now) => { if (this.leaf !== leaf) return; const u = Math.min(1, Math.max(0, now - t0) / ms); this.bend(d, f + ((on ? 1 : 0) - f) * u); if (u < 1) requestAnimationFrame(fall); else { if (on) this.at += d * this.step; this.busy = false; this.lay(); } };
+  settle(d, f, on, quick) { // let go: the leaf falls to whichever side it was going
+    this.busy = true; const t0 = performance.now(), ms = quick ?? 150 + 750 * Math.abs((on ? 1 : 0) - f), mine = this.falling = {};
+    const fall = (now) => { if (this.falling !== mine || !this.leaf) return; const u = Math.min(1, Math.max(0, now - t0) / ms); this.bend(d, f + ((on ? 1 : 0) - f) * u); if (u < 1) requestAnimationFrame(fall); else { if (on) this.at += d * this.step; this.busy = false; this.lay(); } };
     requestAnimationFrame(fall);
   }
   go(d) {
-    if (this.busy || this.leaf || !this.can(d)) return; this.onturn?.();
+    if (this.closed || this.busy || this.leaf || !this.can(d)) return; this.onturn?.();
     if (calm()) { this.at += d * this.step; this.lay(); return; } this.lift(d); this.settle(d, 0, true);
   }
   pull(e) {

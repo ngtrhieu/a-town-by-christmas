@@ -41,19 +41,19 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 
 | | Touch or mouse | Keyboard |
 | --- | --- | --- |
-| Build | tap | arrows, then Enter |
+| Build | tap | arrows to choose a plot, then Space |
 | Choose a material | the tray | `1` to `5` |
-| Turn the globe | drag with one finger, or the left button | |
-| Zoom | pinch, or scroll | |
-| Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | |
-| Undo | the tray | `Z` |
+| Turn the globe | drag with one finger, or the left button | `E` and `C` for higher and lower |
+| Zoom | pinch, or scroll | `Q` and `Z` |
+| Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | `W` `A` `S` `D` |
+| Undo | the tray | Backspace |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
-| Read the card, open the binder | tap them | Tab to them |
+| Read the card, open the binder | tap them | Tab to them, or `B` for the binder |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
-| Close the binder | tap the table | Escape |
+| Close the binder | tap the table | `B` or Escape |
 | Write on the card | tap the line | Tab |
-| Another picture, or something to write | the dice on the card | Tab to it |
+| Another picture, something to write, or another address | the dice on the card | Tab to it |
 | Turn the card over, put it down | its curled corner (one you were sent: anywhere on it), the table | Tab to it, Escape |
 | Post it | the stamp | Tab to it |
 
@@ -73,7 +73,7 @@ The whole town is 64 bytes, so it travels in the link after the `#` along with y
 
 *Silent Night* (Gruber, 1818) is twenty-four bars long, and Advent here is twenty-four days. The accompaniment plays softly while you build. Each new building takes up the tune wherever the song has got to and carries it to the end of a phrase: a music box for houses, a recorder for pines, wine glasses for ice, handbells for lights, a harmonica for the railway.
 
-When Christmas Eve is done the bells ring, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
+When Christmas Eve is done the bells ring, the globe steps back and turns once all the way round under fireworks, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
 
 ## How it is made
 
@@ -84,7 +84,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/town.js` | the rules, the 48 wonders, the town's name |
 | `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
-| `js/coach.js` | the first lessons, in red pencil: building one thing, how to look around, and how to write the postcard |
+| `js/coach.js` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
 | `js/life.js` | who lives there and what they get up to |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |

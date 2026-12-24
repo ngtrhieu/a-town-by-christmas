@@ -107,7 +107,7 @@ export class Town {
     this.seed = seed & 0xffff; this.edition = edition;
     this.called = called ?? Math.floor(rng(this.seed + 101)() * NAMES); // which of the names it goes by
     this.per = edition === 1 ? 1 : 2; // builds in a day
-    this.scale = edition === 1 ? 1 : 0.71; // more plots in the same glass ball
+    this.scale = edition === 1 ? 1 : edition < 4 ? 0.71 : 0.87; // more plots in the same glass ball; since the fourth edition they reach the glass
     this.grid = edition === 1 ? makeGrid(this.seed) : makeGrid(this.seed, 3, 10);
     this.land = edition === 1 ? flat(this.grid) : makeLand(this.seed, this.grid, edition);
     this.reset();
@@ -280,7 +280,7 @@ export class Town {
 
 // A town nobody planned: a railway from one side of the world to the other or into the mountain, and plausible taps
 // around it that lean towards making wonders.
-export const LATEST = 3; // the edition new towns belong to
+export const LATEST = 4; // the edition new towns belong to
 export const SAMPLES = [661, 261, 760, 830, 857]; // towns of the second edition worth looking at
 export function dream(seed, edition = 2) {
   const town = new Town(seed, [], edition), r = rng(seed + 5), { grid, land } = town, luck = grid.map(() => r());

@@ -3,7 +3,8 @@
 // loop to go round, or a way in and another way out.
 import { curve, line, sideMid, sideIn } from './land.js';
 
-export const PORTAL = 11.3, DEEP = 1.1; // how far out, and how far in, the train is lost to sight
+// How far out, and how far in, the train is lost to sight. Where the plots reach the glass the way out may lie within the last of them.
+export const DEEP = 1.1, portalAt = (town) => (town.edition < 4 ? 11.3 : 9.6);
 
 // How the rails lie in each plot: which sides they reach, and which sides are joined.
 export function tiles(town) {
@@ -56,10 +57,15 @@ export function routes(town, map = tiles(town)) {
 
 function survey(town, map, { steps, loop }) {
   const { grid, cells, land } = town, pts = [], span = [];
-  const beyond = (c, s) => { const m = sideMid(grid[c].poly, s), n = sideIn(grid[c].poly, s), k = grid[c].near[s] < 0 ? PORTAL - Math.hypot(...m) : DEEP; return [m[0] - n[0] * k, m[1] - n[1] * k]; };
+  const beyond = (c, s) => { const m = sideMid(grid[c].poly, s), n = sideIn(grid[c].poly, s), k = grid[c].near[s] < 0 ? portalAt(town) - Math.hypot(...m) : DEEP; return [m[0] - n[0] * k, m[1] - n[1] * k]; };
   if (!loop) pts.push(beyond(steps[0][0], steps[0][1]));
   for (const [c, s, to] of steps) { const at = pts.length > 1 ? line(pts).L : pts.length ? Math.hypot(...[0, 1].map((k) => pts[0][k] - sideMid(grid[c].poly, s)[k])) : 0; pts.push(...curve(grid[c].poly, s, to)); span.push({ cell: c, from: at, to: line(pts).L }); }
   if (!loop) pts.push(beyond(steps.at(-1)[0], steps.at(-1)[2]));
+  if (!loop) for (const [c, s, last] of [[steps[0][0], steps[0][1], false], [steps.at(-1)[0], steps.at(-1)[2], true]]) { // no track past the mouth of the tunnel
+    if (grid[c].near[s] >= 0) continue; const e = last ? pts.pop() : pts.shift(), n = sideIn(grid[c].poly, s), past = (p) => (e[0] - p[0]) * n[0] + (e[1] - p[1]) * n[1] > -0.05;
+    let cut = 0; while (pts.length > 2 && past(last ? pts.at(-1) : pts[0])) { cut++; if (last) pts.pop(); else pts.shift(); } if (last) pts.push(e); else pts.unshift(e);
+    if (cut && last) span.at(-1).to = line(pts).L; else if (cut) { const was = span[0].to, now = line(pts.slice(0, 12 - cut)).L; span.forEach((v, i) => { v.from = i ? v.from + now - was : 0; v.to += now - was; }); }
+  }
   const path = line(pts, loop), stops = span.filter((v) => cells[v.cell].kind === 'station').map((v) => (v.from + v.to) / 2 + 1);
   // A train must not be so long that it runs into itself where its own line crosses.
   let room = loop ? path.L - 1 : 99; span.forEach((a, i) => span.forEach((b, j) => { if (j > i && a.cell === b.cell) room = Math.min(room, b.from - a.to, loop ? path.L - b.to + a.from : 99); }));

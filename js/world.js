@@ -53,7 +53,7 @@ function obstacles({ cells, land, look: { track } , grid }) {
 
 export class World {
   constructor(gfx) {
-    this.gfx = gfx; this.time = 0; this.plots = []; this.actors = []; this.sparks = []; this.day = 0; this.dusk = 0; this.aurora = 0; this.fade = 0; this.hover = -1; this.k = 1; this.life = new Life(this); this.table = new Table(this);
+    this.gfx = gfx; this.time = 0; this.plots = []; this.actors = []; this.sparks = []; this.rockets = []; this.flashes = []; this.tuck = 1; this.day = 0; this.dusk = 0; this.aurora = 0; this.fade = 0; this.hover = -1; this.k = 1; this.life = new Life(this); this.table = new Table(this);
     this.weather(); this.base(); this.lit = -1;
     this.meshes = {};
     this.plaqueText = null; this.sealed = true; // whether the name is past changing
@@ -64,7 +64,7 @@ export class World {
   terrain({ land, scale: K, grid }) { // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh); this.gfx.free(this.water?.mesh); this.water = null;
     const r = rng(12), hilly = land.peaks.length > 0 || !!land.river; // shaped at all
-    const y = (d, a) => (d > 8.45 ? (d - 8.45) * (0.42 + 0.16 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11)) : 0);
+    const full = K > 0.8 && K < 1, lip = full ? 8.8 : 8.45, y = (d, a) => (d > lip ? (d - lip) * (0.42 + 0.16 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11)) : 0);
     this.ground = { mesh: this.make((b) => {
       const up = [0, 1, 0];
       if (hilly) {
@@ -73,13 +73,13 @@ export class World {
         const n = (k, i) => { const u = p(Math.min(N, k + 1), i), v = p(Math.max(0, k - 1), i), s = p(k || 1, i + 1), t = p(k || 1, i - 1), e = [u[0] - v[0], u[1] - v[1], u[2] - v[2]], f = [s[0] - t[0], s[1] - t[1], s[2] - t[2]], c = [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], l = Math.hypot(...c) || 1; return k ? c.map((q) => (q / l) * Math.sign(c[1] || 1)) : up; };
         for (let k = 0; k < N; k++) for (let i = 0; i < S; i++) b.quad(p(k, i), p(k, i + 1), p(k + 1, i + 1), p(k + 1, i), '#ffffff', MAT.ground, 0, [n(k, i), n(k, i + 1), n(k + 1, i + 1), n(k + 1, i)]);
       }
-      const R = hilly ? [] : [0, 1.5, 3, 4.5, 6, 7, 7.6, 8.45, 8.8, 9.2], seg = 72;
+      const R = hilly ? [] : [0, 1.5, 3, 4.5, 6, 7, 7.6, lip, full ? 9 : 8.8, 9.2], seg = 72;
       for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < seg; i++) {
         const a = (i / seg) * TAU, c = ((i + 1) / seg) * TAU, p = (d, q) => [Math.cos(q) * d, y(d, q), Math.sin(q) * d];
         b.quad(p(R[k], a), p(R[k], c), p(R[k + 1], c), p(R[k + 1], a), '#ffffff', MAT.ground, 0, [up, up, up, up]);
       }
       const mouths = land.river ? [land.river.at(land.river.L), ...(land.fall ? [] : [land.river.at(0)])] : [];
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; const big = r(), tint = r(); if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + big * tint * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = (full ? 8.97 : 8.72) + r() * (full ? 0.06 : 0.12); const big = r(), tint = r(); if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, full ? 0.24 + big * tint * 0.3 : 0.42 + big * tint * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
     }) };
     if (land.river) this.water = { mesh: this.make((b) => { // colour carries how far along, how far across, and how white the water is
       const { river, fall } = land, n = 90, w = 0.8, up = [0, 1, 0], at = (s, o) => { const p = river.at(s), d = river.dir(Math.max(0.05, Math.min(river.L - 0.05, s)), 0.05); return [p[0] + d[1] * o, WATERLINE, p[1] - d[0] * o]; };
@@ -136,7 +136,8 @@ export class World {
   // ---------- the town ----------
   show(town, { pop = true } = {}) {
     const fresh = this.town !== town; this.town = town; town.land.built = town.land.peaks.filter((i) => town.cells[i] && town.cells[i].kind !== 'tunnel'); town.land.avoid = obstacles(town); const levelled = town.land.built.join();
-    if (fresh) { this.k = town.scale; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.levelled = levelled; this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
+    // `tuck` keeps what flies inside the glass
+    if (fresh) { this.k = town.scale; this.tuck = town.edition < 4 ? 1 : 0.71 / this.k; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.levelled = levelled; this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
     else if (levelled !== this.levelled) { this.levelled = levelled; this.terrain(town); this.outline(); }
     const { looks, track } = town.look, { land } = town, lanes = land.built.filter((i) => RUNS[town.cells[i].kind] || ['toboggan', 'skijump'].includes(town.cells[i].kind)).map((i) => (RUNS[town.cells[i].kind] ? piste(town, i, RUNS[town.cells[i].kind]) : [...Array(12)].map((_, k) => { const c = town.grid[i].c, p = land.valley(i, 3.4); return [0, 1].map((v) => c[v] + (p[v] - c[v]) * k / 11); })));
     town.grid.forEach((g, i) => {
@@ -234,10 +235,10 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
   rounds(town) {
     if (town.edition === 1) return null;
     const homes = town.look.homes.map((i) => ({ i, a: Math.atan2(town.grid[i].c[1], town.grid[i].c[0]) })).sort((p, q) => q.a - p.a), n = homes.length, calls = n <= 5 ? homes : [0, 1, 2, 3, 4].map((k) => homes[Math.floor((k * n) / 5)]), pts = [];
-    for (let k = 0; k < Math.max(3, calls.length); k++) { const h = calls[k], a = h?.a ?? -k * TAU / 3, b = calls[(k + 1) % calls.length]?.a ?? a - 1, gap = ((a - b) % TAU + TAU) % TAU || TAU, m = a - gap / 2; if (h) { const c = town.grid[h.i].c; pts.push([c[0], this.plots[h.i].top + 1.5, c[1]]); } pts.push([Math.cos(m) * 7.4, 12.6, Math.sin(m) * 7.4]); }
+    for (let k = 0; k < Math.max(3, calls.length); k++) { const h = calls[k], a = h?.a ?? -k * TAU / 3, b = calls[(k + 1) % calls.length]?.a ?? a - 1, gap = ((a - b) % TAU + TAU) % TAU || TAU, m = a - gap / 2; if (h) { const c = town.grid[h.i].c; pts.push([c[0], this.plots[h.i].top + 1.5, c[1]]); } pts.push([Math.cos(m) * 7.4 * this.tuck, 12.6 * this.tuck, Math.sin(m) * 7.4 * this.tuck]); }
     const N = pts.length, out = [], cum = [0]; for (let k = 0; k < N; k++) for (let j = 0; j < 16; j++) { const f = j / 16, [a, b, c, d] = [-1, 0, 1, 2].map((o) => pts[(k + o + N) % N]); out.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * f + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * f * f + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * f ** 3))); }
     out.push(out[0]); for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(...[0, 1, 2].map((q) => out[i][q] - out[i - 1][q]))); const L = cum.at(-1), at = (s) => { s = ((s % L) + L) % L; let i = 1; while (cum[i] < s) i++; const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1]); return out[i].map((v, q) => out[i - 1][q] + (v - out[i - 1][q]) * f); };
-    const high = pts.findIndex((p) => p[1] > 12) * 16, start = cum[Math.max(0, high)];
+    const high = pts.findIndex((p) => p[1] > 12 * this.tuck) * 16, start = cum[Math.max(0, high)];
     return (t, lag) => { const s = start + (t - this.sleighBorn) * 3.1 - lag * 7.4, p = at(s), a = at(s - 0.35), b = at(s + 0.35), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return trs(p[0], p[1], p[2], Math.atan2(b[0] - a[0], b[2] - a[2]), -Math.atan2(b[1] - a[1], l), 0, 1.25 * clamp((this.time - this.sleighBorn) * 0.8)); };
   }
   walk(a, dt) {
@@ -305,6 +306,16 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
   jets(m) { for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const R = Math.random; this.sparks.push({ x: m[9] + m[6] * 0.4 + m[0] * s * 0.2, y: 0.2, z: m[11] + m[8] * 0.4 + m[2] * s * 0.2, vx: m[0] * s * (0.7 + R()), vy: 0.15 + R() * 0.4, vz: m[2] * s * (0.7 + R()), g: 0, life: 1.3, max: 1.3, size: 0.16, grow: 0.5, col: null, tone: 1.3, a: 0.75, drag: 1.8 }); } }
   steam(x, y, z) { for (let i = 0; i < 14; i++) this.sparks.push({ x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.9 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2, g: 0, life: 1.8, max: 1.8, size: 0.2, grow: 0.6, col: null, a: 0.5, drag: 1.1 }); }
   puff(cell, n = 34) { const [x, z] = this.town.grid[cell].c, py = this.plots[cell]?.y ?? 0; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1.2 + Math.random() * 1.8; this.sparks.push({ x: x + Math.cos(a) * 0.7, y: py + 0.1, z: z + Math.sin(a) * 0.7, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 2.2, vz: Math.sin(a) * s, g: -4, life: 0.9, max: 0.9, size: 0.2 + Math.random() * 0.3, col: [0.9, 0.93, 1], a: 0.65, drag: 1.5 }); } }
+  rocket() { // up from somewhere in the town, and open over it
+    const R = Math.random, a = R() * TAU, d = 1 + R() * 4, i = 1 / this.k; this.rockets.push({ x: Math.cos(a) * d * i, z: Math.sin(a) * d * i, y: Math.min(8.6 + R() * 2.6, BALL.y + Math.sqrt(52 - d * d)) * i, t: 0, cols: [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]].sort(() => R() - 0.5) });
+  }
+  soar(dt) {
+    this.rockets = this.rockets.filter((r) => {
+      r.t += dt / 0.8; if (r.t < 1) { const h = r.y * (1 - (1 - r.t) ** 2); for (let i = 0; i < 2; i++) this.sparks.push({ x: r.x, y: Math.max(1.2, h) - i * 0.1, z: r.z, vx: (Math.random() - 0.5) * 0.3, vy: -0.4, vz: (Math.random() - 0.5) * 0.3, g: -0.6, life: 0.45, max: 0.45, size: 0.08, col: [4, 2.4, 0.9], a: 0, drag: 0.8 }); return true; }
+      this.burst(r.x, r.y, r.z, 95, r.cols[0], 2.9); this.burst(r.x, r.y, r.z, 45, r.cols[1], 1.5); this.flashes.push({ x: r.x, z: r.z, t: 0, col: r.cols[0] }); this.boom?.(); return false;
+    });
+    this.flashes = this.flashes.filter((f) => (f.t += dt / 0.7) < 1);
+  }
   burst(x, y, z, n, col, speed) { for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * TAU, q = Math.sqrt(1 - u * u), s = speed * (0.8 + Math.random() * 0.3), l = 0.9 + Math.random() * 0.8; this.sparks.push({ x, y, z, vx: Math.cos(a) * q * s, vy: u * s, vz: Math.sin(a) * q * s, g: -0.9, life: l, max: l, size: 0.13, col, a: 0, drag: 1.5 }); } }
 
   // ---------- being touched ----------
@@ -340,7 +351,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     if (this.spray && this.sparks.length < 2000 && Math.random() < dt * 26) { const [x, y, z, w] = this.spray, R = Math.random, o = (R() - 0.5) * 0.8, mist = R() < 0.45, l = mist ? 1.5 : 0.6; this.sparks.push({ x: x + w[0] * o, y: y + 0.06, z: z + w[1] * o, vx: (R() - 0.5) * 0.7, vy: mist ? 0.35 : 0.9 + R() * 0.8, vz: (R() - 0.5) * 0.7, g: mist ? 0 : -4, life: l, max: l, size: mist ? 0.16 : 0.05 + R() * 0.05, grow: mist ? 0.3 : 0, col: mist ? null : [0.9, 0.96, 1], tone: 1.1, a: mist ? 0.3 : 0.75, drag: 0.6 }); }
     const sl = this.actors.find((a) => a.kind === 'sleigh');
     if (sl) for (let i = 0; i < 3; i++) { const m = sl.move(this.time), l = 1 + Math.random(); this.sparks.push({ x: m[9] + (Math.random() - 0.5) * 0.3, y: m[10] + (Math.random() - 0.5) * 0.2, z: m[11] + (Math.random() - 0.5) * 0.3, vx: 0, vy: -0.2, vz: 0, g: -0.35, life: l, max: l, size: 0.075, col: [3.2, 2, 0.7], a: 0, drag: 0.5 }); }
-    if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) { this.nextFire = 0.9 + Math.random() * 1.6; const c = [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]][Math.floor(Math.random() * 5)]; this.burst(this.fireAt[0] * 0.6 + (Math.random() - 0.5) * 5, (7.6 + Math.random() * 3) / this.k, this.fireAt[1] * 0.6 + (Math.random() - 0.5) * 5, 90, c, 2.6 + Math.random()); }
+    this.soar(dt); if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) { this.nextFire = 0.9 + Math.random() * 1.6; const c = [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]][Math.floor(Math.random() * 5)]; this.burst((this.fireAt[0] * 0.6 + (Math.random() - 0.5) * 5) * this.tuck, (7.6 + Math.random() * 3) / this.k, (this.fireAt[1] * 0.6 + (Math.random() - 0.5) * 5) * this.tuck, 90, c, 2.6 + Math.random()); }
     this.sparks = this.sparks.filter((s) => { s.life -= dt; if (s.life <= 0) return false; const d = Math.exp(-dt * s.drag); s.vx *= d; s.vz *= d; s.vy = s.vy * d + s.g * dt; s.x += s.vx * dt; s.y = Math.max(0.03, s.y + s.vy * dt); s.z += s.vz * dt; if (s.grow) s.size += s.grow * dt; return true; });
   }
 
@@ -365,7 +376,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
       for (const q of p.parts) { let a = q.move(t + (p.spun ?? 0)); if (a.in) a = mul(a.in, a.m); (q.glass ? clear : solid).push({ mesh: q.mesh, m: mul(m, a) }); }
       for (const l of p.lights) if (lamps.n < lamps.max) { const f = l.fire ? 0.8 + 0.2 * Math.sin(t * 11 + l.ph) * Math.sin(t * 7.3) : 0.95 + 0.05 * Math.sin(t * 2 + l.ph), k = l.k * f * (m[4] / SIZE / K) * 1.5; glow(p.c[0] + l.x, p.c[1] + l.z, l.rad, k, l.col); }
     }
-    const warm = rgb('#ffa44d'); for (const act of this.life.acts.values()) act.lights?.(t, (x, z, rad, k) => glow(x, z, rad, k, warm));
+    for (const f of this.flashes) glow(f.x, f.z, 2.6, 0.3 * (1 - f.t) ** 2, f.col); const warm = rgb('#ffa44d'); for (const act of this.life.acts.values()) act.lights?.(t, (x, z, rad, k) => glow(x, z, rad, k, warm));
     for (const a of this.everyone()) {
       let m = a.kind === 'walker' ? trs(a.x, a.pause > 0 || a.still ? 0 : Math.abs(Math.sin(t * 7 + a.ph)) * 0.035, a.z, a.ry, 0, a.pause > 0 || a.still ? 0 : Math.sin(t * 7 + a.ph) * 0.07) : a.move(t);
       if (!m) { a.last = null; continue; } a.last = [m[9], m[10], m[11]];

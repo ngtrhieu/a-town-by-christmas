@@ -4,7 +4,7 @@ import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
-import { drawFront, drawBack, drawStamp, postmark, hand, ideas, pictures, DEFAULT_MSG } from './card.js';
+import { drawFront, drawBack, drawStamp, postmark, hand, ideas, pictures, ways, DEFAULT_MSG, DEFAULT_WAY } from './card.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
 import { Coach } from './coach.js';
@@ -30,6 +30,7 @@ const wide = () => innerWidth > 760 && innerWidth > innerHeight;
 function framing() { // where the globe sits on screen in each state: x, y shift and the share of the screen it may fill
   if (state === 'title' && gift && wide()) return [0, 0.16, 0.71, 1]; // room for what came with it
   if (state === 'title') return wide() ? [0.4, 0.09, 0.86, 0.6] : gift && low() ? [0, 0.56, 0.5, 0.86] : [0, gift ? 0.43 : 0.36, 0.6, 0.98];
+  if (state === 'moment') return wide() ? [0, 0.12, 0.82, 1] : [0, 0.1, 0.8, 1.04]; // nothing but the globe
   if (state === 'play' || state === 'finale') return wide() ? [0, 0.22, 0.7, 1] : low() ? [0, 0.24, 0.66, 0.9] : [0, 0.15, 0.8, 1.04]; // keeps the nameplate clear of the words
   return wide() ? [0, 0.22, 0.7, 1] : [0, 0.15, 0.8, 1.04];
 }
@@ -43,7 +44,8 @@ const far = () => { const [, , fh, fw] = view.frame; return Math.max(9.6 / (FOV 
 const room = () => far() * FOV * (canvas.width / canvas.height); // half the width of the table you can see
 const nearest = () => far() / 13; // the most you can zoom
 // Where a point of the room is on the screen, in CSS pixels.
-function seen(cam, [x, y, z]) { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), p = [c * x + s * z, y, -s * x + c * z, 1], o = [0, 1, 3].map((r) => p.reduce((t, v, k) => t + v * cam.vp[k * 4 + r], 0)); return o[2] > 0 ? [(o[0] / o[2] + 1) / 2 * innerWidth, (1 - o[1] / o[2]) / 2 * innerHeight] : null; }
+function seen(cam, [x, y, z]) { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); return shown(cam, [c * x + s * z, y, -s * x + c * z]); } // on the table, which stays put while the globe turns
+function shown(cam, q) { const p = [...q, 1], o = [0, 1, 3].map((r) => p.reduce((t, v, k) => t + v * cam.vp[k * 4 + r], 0)); return o[2] > 0 ? [(o[0] / o[2] + 1) / 2 * innerWidth, (1 - o[1] / o[2]) / 2 * innerHeight] : null; }
 function touched(px, py) { // something on the table or the stand?
   if (view.zoom > 1.7) return null; const cam = eye();
   for (const name of ['switch', 'card', 'binder', 'plate']) {
@@ -140,18 +142,27 @@ function build(cell) {
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
   world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
-  shake(1.8, true); taught = {}; show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
+  document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
-// Christmas Eve is over: the bells ring, and every building jumps to one of them.
+// Christmas Eve is over: the bells ring, and every building jumps to one of them. The globe steps back, turns once all the way round under the fireworks,
+// and only then is it yours to hold again.
+let moment = null;
 function ring() {
+  go('moment'); view.want = 1; view.spin = 0; fingers.clear();
   song.hush(1.6); const { strikes, end } = song.peal(), t = song.clock();
   if (!still) strikes.forEach((s, i) => setTimeout(() => (i < 16 ? [town.taps[i * 3][0]] : town.taps.map(([c]) => c)).forEach((c) => world.hop(c)), (s - t) * 1000));
-  const ours = town; setTimeout(() => town === ours && finish(end), 1500);
+  const ours = town; setTimeout(() => { if (town !== ours) return; wrap(end); moment = { t: 0, next: 0.5, yaw: view.yaw, pitch: view.pitch }; }, 1500);
 }
-function finish(at) {
-  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Tap it to write it and send it.';
-  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 2200);
+function marvel(dt) {
+  const m = moment, u = Math.min(1, (m.t += dt) / (still ? 4 : 10)); if (!still) { view.yaw = m.yaw + Math.PI * 2 * u * u * (3 - 2 * u); view.pitch = m.pitch + (0.2 - m.pitch) * Math.sin(Math.PI * u) ** 2; if ((m.next -= dt) < 0 && u < 0.9) { m.next = 0.3 + Math.random() * 0.6; world.rocket(); if (Math.random() < 0.4) world.rocket(); } }
+  if (u >= 1) { moment = null; finish(true); }
+}
+function wrap(at) { perform(at); found(['sleigh']); print(); }
+function finish(wrapped) {
+  if (!wrapped) wrap();
+  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Tap it to write it and share it.';
+  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 1800);
 }
 function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
@@ -208,11 +219,11 @@ let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListene
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
+  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
-  const came = !!gift; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg']) { $(k).value = message[k]; $(k).disabled = came; } $('msg').placeholder = DEFAULT_MSG;
-  drawBack($('back'), whose(), message, stamps, !came); if (came) $('back').setAttribute('aria-label', `To ${message.to || 'you'}. ${message.msg || DEFAULT_MSG} ${message.from}`); else { $('back').setAttribute('aria-label', 'The back of the card'); postage(); ink(); post(posted); }
+  const came = !!gift; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } $('way').placeholder = DEFAULT_WAY; $('msg').placeholder = DEFAULT_MSG;
+  drawBack($('back'), whose(), message, stamps, !came); if (came) $('back').setAttribute('aria-label', `To ${message.to || 'you'}, ${(message.way || DEFAULT_WAY).replace('\n', ', ')}. ${message.msg || DEFAULT_MSG} ${message.from}`); else { $('back').setAttribute('aria-label', 'The back of the card'); postage(); ink(); post(posted); }
   turn('front'); setTimeout(() => held === 'card' && face === 'front' && !turned && turn('back'), came ? 1900 : 900); turned = false;
 }
 const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
@@ -230,7 +241,7 @@ const use = { plate: rename, switch: () => { aloud(); volume(); }, card: () => p
 // ---------- the postcard ----------
 let posted = '', turned = false;
 function ink() { // what is written, and how small it has to be to fit
-  message = { ...message, to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim() }; const size = hand(message); for (const k of ['to', 'from', 'msg']) $('write').style.setProperty(`--${k}`, size[k] / 18);
+  message = { ...message, to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim(), way: $('way').value.trim() || DEFAULT_WAY }; const size = hand(message); for (const k of ['to', 'from', 'msg', 'way']) $('write').style.setProperty(`--${k}`, size[k] / 18);
 }
 function turn(next) {
   if (next !== face) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; $('front').alt = `Greetings from ${whose().name}`;
@@ -256,6 +267,7 @@ async function send() {
   post(note);
 }
 let deck = [];
+function readdress() { play('page', 0.5); const all = ways(town), next = all[(all.indexOf($('way').value.trim()) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length]; $('way').value = next; ink(); post(''); } // the small seal: another way to get there
 function reshuffle() { // the seal: another picture on the front, other words on the back
   play('page', 0.6); if (face === 'front') { const n = pictures(town); let k = message.pic; while (k === message.pic) k = Math.floor(Math.random() * n); message.pic = k; turned = true; post(''); turn('front'); return; }
   const own = $('msg').value.trim(), all = ideas(town); if (!deck.length || deck.town !== town.name) { deck = all.sort(() => Math.random() - 0.5); deck.town = town.name; } if (own && !all.includes(own) && !deck.includes(own)) deck.splice(-2, 0, own); // what you wrote yourself comes round again
@@ -271,7 +283,7 @@ function together() { // both fingers at once, once a frame: taken one by one, e
 const at = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
 const plotAt = (e) => { const cam = eye(); return world.pick(cam.pos, rayOf(cam, ...at(e))); };
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no scrolling compass under the middle button
-canvas.addEventListener('pointerdown', (e) => { if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1 || e.shiftKey; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
+canvas.addEventListener('pointerdown', (e) => { if (e.button > 1 || state === 'moment') return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1 || e.shiftKey; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
 canvas.addEventListener('pointermove', (e) => {
   const was = fingers.get(e.pointerId);
   if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
@@ -279,7 +291,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (fingers.size > 1) { if (!together.due) together.due = requestAnimationFrame(() => { together.due = 0; together(); }); return; }
   if (along) { canvas.classList.add('turning'); world.point(-1); if (e.pointerType === 'mouse') { slide(dx, dy); coach.did('move', Math.hypot(dx, dy)); } return; } // the finger left over from two does nothing
   moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; canvas.classList.add('turning'); world.point(-1); if (!view.free) return;
-  const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; coach.did('turn', Math.abs(turnBy)); view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
+  const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; coach.did('turn', Math.abs(turnBy)); view.pitch = Math.min(PITCH[1], Math.max(PITCH[0], view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
   if (rough) view.joltV += dx * 0.25; view.spin += (turnBy * 60 - view.spin) * 0.4;
 });
 // Grab it and drag hard, back and forth, three times: that is a shake.
@@ -301,12 +313,13 @@ function press(e) {
   if (state === 'play' && mat >= 0) build(cell); else world.poke(cell);
 }
 const zoom = (k, px = innerWidth / 2, py = innerHeight / 2) => {
-  const was = view.want; view.want = Math.min(nearest(), Math.max(1, was * k)); if (view.want <= was) return;
+  if (state === 'moment') return; const was = view.want; view.want = Math.min(nearest(), Math.max(1, was * k)); if (view.want <= was) return;
   const cam = eye(), d = rayOf(cam, (px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2); if (d[1] >= -0.02) return; const t = (0.5 - cam.pos[1]) / d[1], p = [cam.pos[0] + d[0] * t, cam.pos[2] + d[2] * t], f = Math.min(1, (1 - was / view.want) * 1.5); aimAt(view.at.map((v, i) => v + (p[i] - v) * f));
 };
-const aimAt = (p) => { const l = Math.hypot(...p), k = l > 7.2 ? 7.2 / l : 1; view.at = p.map((v) => v * k); };
+const aimAt = (p) => { const l = Math.hypot(...p), k = l > 8.2 ? 8.2 / l : 1; view.at = p.map((v) => v * k); };
 function slide(dx, dy) { const z = Math.min(1, (view.zoom - 1) / 1.6); if (z < 0.03) return; const u = (2 * FOV * far()) / view.zoom / innerHeight / Math.max(0.3, z), c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
+const reach = (cell) => { aim(cell); const g = town.grid[cell].c, p = shown(eye(), [g[0] * world.k, 0, g[1] * world.k]); if (view.want > 1.05 && (!p || Math.abs(p[0] / innerWidth - 0.5) > 0.3 || p[1] < innerHeight * 0.22 || p[1] > innerHeight * 0.72)) view.seek = g.map((v) => v * world.k); };
 function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.offer(cell, mat))); }
 // ---------- first lessons ----------
 // Every new game starts with them, and so does every globe that comes by post. "Skip" is for those who know.
@@ -319,15 +332,15 @@ function lessons() {
     { say: touch ? 'Slide two fingers together to look around.' : 'Hold the middle button, or Shift, and drag to look around.', move: 'along', at: ball, done: (s) => s.move > 90 || view.want < 1.1 },
     { say: touch ? 'Pinch to step back again.' : 'Scroll down to step back again.', move: touch ? 'unpinch' : 'unscroll', at: ball, done: () => view.want < 1.15 },
   ];
-  const tray = () => { const r = document.querySelector(`#tray [data-m="${wide() ? 0 : 1}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; }, beside = () => { const [x, y] = tray(); return wide() ? [x - 170, y - 62] : [x + 16, y - 92]; }, spot = (c) => { const g = town.grid[c].c; return seen(cam, [g[0] * world.k, (0.1 + town.land.at(...g)) * world.k, g[1] * world.k]); };
+  const tray = () => { const r = document.querySelector(`#tray [data-m="${wide() ? 0 : 1}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; }, beside = () => { const [x, y] = tray(); return wide() ? [x - 170, y - 62] : [x + 16, y - 92]; }, spot = (c) => { const g = town.grid[c].c; return shown(cam, [g[0] * world.k, (0.1 + town.land.at(...g)) * world.k, g[1] * world.k]); };
   const open = (c) => { const p = spot(c); return p && p[0] > 30 && p[0] < innerWidth - 30 && p[1] > 90 && p[1] < innerHeight - 200 && world.pick(cam.pos, rayOf(cam, ...at({ clientX: p[0], clientY: p[1] }))) === c ? p : null; }; // nothing in front of it, and on the screen
   let snow = -1; const free = () => { if (snow < 0 || town.cells[snow] || !open(snow)) { snow = -1; const mid = [innerWidth / 2, innerHeight * 0.5]; let best = 1e9; town.grid.forEach((g, c) => { const p = town.land.kind[c] === 'flat' && !town.cells[c] && open(c), d = p ? Math.hypot(p[0] - mid[0], p[1] - mid[1]) : 1e9; if (d < best) { best = d; snow = c; } }); } return snow < 0 ? null : spot(snow); };
-  const pick = { say: 'Pick something to build. Anything!', move: 'tap', at: tray, note: beside }, make = [ // which, and where, and what goes with what, is theirs to find out
+  const pick = { name: 'pick', skip: true, say: 'Pick something to build. Anything!', move: 'tap', at: tray, note: beside }, make = [ // which, and where, and what goes with what, is theirs to find out
     { ...pick, done: () => mat >= 0 },
-    { say: () => (mat < 0 ? pick.say : 'Now tap the snow. Anywhere you like!'), move: 'tap', at: () => (mat < 0 ? tray() : free()), note: () => (mat < 0 ? beside() : null), done: () => town.taps.length > 0 },
+    { name: 'place', skip: true, say: () => (mat < 0 ? pick.say : 'Now tap the snow. Anywhere you like!'), move: 'tap', at: () => (mat < 0 ? tray() : free()), note: () => (mat < 0 ? beside() : null), done: () => town.taps.length > 0 },
   ];
-  const game = state === 'play' && !town.taps.length, steps = [...(game && !known.build ? make : []), ...((game || (gift && state === 'title')) && !known.look ? look : [])]; if (!steps.length) return;
-  if (steps[0] === make[0] && mat >= 0) choose(-1); // with nothing in the hand yet
+  const game = state === 'play' && !town.taps.length, steps = [...((game || (gift && state === 'title')) && !known.look ? look : []), ...(game && !known.build ? make : [])]; if (!steps.length) return;
+  if (game && steps.includes(make[0]) && mat >= 0) choose(-1); // with nothing in the hand yet
   steps.push({ say: game ? 'The rest is yours to find out. Have fun!' : 'Tap anybody, or anything, and it answers!', at: ball, last: 5000 });
   coach.start(steps, (learned) => { if (learned) learn({ build: known.build || game, look: true }); if (mat < 0 && !town.taps.length) choose(0); if (state === 'play') hint(HINTS[town.taps.length] ?? ''); });
 }
@@ -342,22 +355,37 @@ function cardLessons() {
   const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
     say: () => (back() ? say : 'Turn it over here to write on it!'), move: 'tap', at: () => (!back() ? on(95, 61) : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : on(76, 48)),
     done: () => { const v = $(id).value; if (v !== was) { was = v; typed = performance.now(); } return !!v.trim() && (!mine() || (!touch && performance.now() - typed > 1800)); } }; };
-  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [68, 21]), line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
-  if (steps.length) coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' }); // the note about the stamp takes it from there
+  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), { ...line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), also: () => { const r = $('write').querySelector('.seal').getBoundingClientRect(); return face === 'back' ? [r.left + r.width * 0.2, r.bottom - r.height * 0.1] : null; } }, line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
+  steps.push({ say: () => (face === 'back' ? 'Stamp it here and share it!' : 'Turn it over here to stamp it!'), move: 'tap', at: () => (face === 'back' ? into('postage', [0.08, 0.6]) : on(95, 61)), note: () => (face === 'back' ? on(67, 29) : on(76, 48)), done: () => !!posted || $('write').classList.contains('landing') });
+  coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
 for (const how of ['keydown', 'pointerdown']) addEventListener(how, () => document.body.classList.toggle('keys', how === 'keydown'), true);
+// W A S D along the ground, E and C up and down, Q and Z in and out: for as long as they are held. By where they are on the keyboard, whatever is printed on them.
+const PITCH = [0.08, 0.95], LEAN = { KeyW: [0, 1, 0, 0], KeyS: [0, -1, 0, 0], KeyA: [-1, 0, 0, 0], KeyD: [1, 0, 0, 0], KeyE: [0, 0, 1, 0], KeyC: [0, 0, -1, 0], KeyQ: [0, 0, 0, 1], KeyZ: [0, 0, 0, -1] }, pushed = new Set();
+addEventListener('keyup', (e) => pushed.delete(e.code)); addEventListener('blur', () => pushed.clear());
+function lean(dt) {
+  if (view.seek) { const k = 1 - Math.exp(-dt * 6); if (fingers.size || pushed.size || view.want < 1.05) view.seek = null; else aimAt(view.at.map((v, i) => v + (view.seek[i] - v) * k)); } // keeping up with the plot the arrows have moved to
+  if (!pushed.size) return; if (held || ['shaken', 'moment'].includes(state)) { pushed.clear(); return; }
+  const [x, y, up, near] = [0, 1, 2, 3].map((i) => [...pushed].reduce((t, k) => t + LEAN[k][i], 0)); view.free = true;
+  if (x || y) { if (view.want < 1.3) view.want = Math.min(nearest(), 1.3); const c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dt * 9 / Math.sqrt(view.zoom) / (x && y ? 1.4 : 1); aimAt([view.at[0] + (x * c - y * s) * v, view.at[1] - (x * s + y * c) * v]); coach.did('move', dt * 200); } // there is nowhere to go from all the way out, so step closer first
+  if (up) view.pitch = Math.min(PITCH[1], Math.max(PITCH[0], view.pitch + up * dt * 0.8)); if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
+}
 addEventListener('keydown', (e) => {
-  if (state !== 'play' || document.querySelector('dialog[open]') || e.ctrlKey && e.key !== 'z' || e.metaKey && e.key !== 'z') return;
-  if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'z') { $('undo').click(); return; }
+  const combo = e.ctrlKey || e.metaKey, typing = e.target.closest?.('input, textarea'); if (typing || e.altKey) return;
+  if (e.key.toLowerCase() === 'b' && !combo && !e.repeat) { if (held === 'binder') down(); else if (!held && (state === 'play' || state === 'finale' || gift && state === 'title')) pick('binder'); return; }
+  if (held === 'binder' && !e.defaultPrevented) binder.key(e); if (held) return; if (!combo && LEAN[e.code]) { pushed.add(e.code); return; }
+  if (state !== 'play' || combo && e.key !== 'z') return;
+  if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'Backspace' || combo) { e.preventDefault(); $('undo').click(); return; }
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (document.activeElement?.closest('#tray') && dir) { choose((mat + (dir[0] + dir[1] + 5)) % 5); document.querySelector(`[data-m="${mat}"]`).focus(); e.preventDefault(); return; }
   if (dir) {
-    e.preventDefault(); if (cursor < 0) { aim(town.grid.reduce((b, g, i) => (Math.hypot(...g.c) < Math.hypot(...town.grid[b].c) ? i : b), 0)); return; }
+    e.preventDefault(); if (cursor < 0) { aim(town.grid.reduce((b, g, i) => (Math.hypot(...g.c) < Math.hypot(...town.grid[b].c) ? i : b), 0)); reach(cursor); return; }
     const c = Math.cos(view.yaw), s = Math.sin(view.yaw), wx = dir[0] * c + dir[1] * s, wz = -dir[0] * s + dir[1] * c, from = town.grid[cursor].c; let best = [-1, 1e9];
-    town.grid.forEach((g, i) => { const dx = g.c[0] - from[0], dz = g.c[1] - from[1], f = dx * wx + dz * wz, o = Math.abs(dx * wz - dz * wx); if (i !== cursor && f > 0.4 && o < f * 1.3 && f + o * 1.6 < best[1]) best = [i, f + o * 1.6]; }); if (best[0] >= 0) aim(best[0]);
+    town.grid.forEach((g, i) => { const dx = g.c[0] - from[0], dz = g.c[1] - from[1], f = dx * wx + dz * wz, o = Math.abs(dx * wz - dz * wx); if (i !== cursor && f > 0.4 && o < f * 1.3 && f + o * 1.6 < best[1]) best = [i, f + o * 1.6]; }); if (best[0] >= 0) reach(best[0]);
   } else if ((e.key === 'Enter' || e.key === ' ') && !document.activeElement?.closest('button')) { e.preventDefault(); if (mat < 0) world.poke(Math.max(0, cursor)); else build(cursor); aim(cursor); }
 });
+addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && e.detail && !b.closest('dialog')) b.blur(); }); // or the space bar would press it again
 document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.m)));
 $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
 function begin() { song.wake(); start(); }
@@ -373,7 +401,7 @@ function ask() { $('listen').hidden = !phone || !world.table.level || (song.awak
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, (e) => { if (e.target.closest?.('#listen') && k !== 'pointerdown') aloud(); if (!song.awake()) song.wake(); }, { capture: true, passive: true });
 $('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
 song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }; if (loud) aloud(); ask();
-$('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
+$('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); if (e.target.closest('.small')) readdress(); else reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
 for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
@@ -385,6 +413,7 @@ if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.req
 // ---------- ears ----------
 let cam = null, listen = 0;
 const near = (x, z) => { const k = world.k, d = Math.hypot(x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]); return Math.min(1, Math.max(0, (36 - d) / 22)) ** 1.4; };
+world.boom = () => play('firework', 0.45);
 world.hear = (kind, x, z, loud = 1) => { if (!cam) return; const k = world.k, v = [x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]], pan = v.reduce((t, n, i) => t + n * cam.R[i], 0) / Math.hypot(...v) * 2.4; play(kind, Math.max(near(x, z) * Math.min(1, loud), loud > 1.1 ? 0.3 * loud : 0), pan); };
 function ears(dt) { // what never stops: water, fire, voices, wind, and the carol singers
   if ((listen -= dt) > 0 || !cam) return; listen = 0.25; const { grid, cells, land } = town, close = (list) => Math.max(0, ...list.map((i) => near(...grid[i].c))), kinds = (...k) => grid.map((_, i) => i).filter((i) => k.includes(cells[i]?.kind));
@@ -395,7 +424,7 @@ function ears(dt) { // what never stops: water, fire, voices, wind, and the caro
 // ---------- the loop ----------
 let last = performance.now(), slow = 0, frames = 0;
 function step(dt) {
-  conduct();
+  conduct(); lean(dt); if (moment) marvel(dt);
   const light = state === 'title' ? 1 : state === 'finale' || state === 'card' ? 1 : (town.day / DAYS) ** 0.9;
   if (state === 'title' && !still && !fingers.size) view.yaw += dt * 0.07; if (state === 'finale' && !still && !fingers.size) view.yaw += dt * 0.09; if (state === 'replay' && !fingers.size) view.yaw += dt * 0.12;
   if (!fingers.size) { view.yaw += view.spin * dt; view.spin *= Math.exp(-dt * 3.5); }

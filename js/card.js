@@ -116,7 +116,8 @@ const M = 96, SPLIT = 1040, ROOM = SPLIT - M - 70, AWAY = W - M - SPLIT - 70, ru
 export function hand(card, c = ruler()) {
   let msg = 74, lines; do { msg -= 2; c.font = `400 ${msg}px ${HAND}`; lines = wrap(c, card.msg || DEFAULT_MSG, ROOM); } while (lines.length * msg * 1.42 > 680 && msg > 26);
   const one = (text, size, max) => { c.font = `400 ${size}px ${HAND}`; return Math.min(size, Math.max(16, (size * max) / (c.measureText(text).width || 1))); };
-  return { msg, lines, from: one(card.from || '', 82, ROOM), to: one(card.to || '', 78, AWAY - 8) };
+  let way = 52, place; do { way -= 2; c.font = `400 ${way}px ${HAND}`; place = wrap(c, card.way || DEFAULT_WAY, AWAY - 8); } while (place.length > 2 && way > 20);
+  return { msg, lines, way, place: place.slice(0, 2), from: one(card.from || '', 82, ROOM), to: one(card.to || '', 78, AWAY - 8) };
 }
 // Blank, for writing on, or as it arrives: written, stamped and postmarked.
 export function drawBack(cv, town, card, stamps, blankCard = false) {
@@ -126,12 +127,11 @@ export function drawBack(cv, town, card, stamps, blankCard = false) {
   if (!blankCard) {
     const { msg: size, lines, from, to } = hand(card, c); c.font = `400 ${size}px ${HAND}`; c.fillStyle = INK; c.textAlign = 'left';
     lines.forEach((l, i) => c.fillText(l, M, 170 + size * 1.25 + i * size * 1.42));
-    if (card.from) words(c, card.from, M + 10, 968, from, RED, { align: 'left', font: HAND, weight: 400 });
+    if (card.from) words(c, card.from, M + 10, 968, from, INK, { align: 'left', font: HAND, weight: 400 });
     words(c, card.to || 'You', split + 78, 726, to, INK, { align: 'left', font: HAND, weight: 400 });
   }
   const x = split + 70, ww = W - M - x;
-  words(c, 'wherever you are tonight', x + 8, 838, 50, INK, { align: 'left', font: HAND, weight: 400, max: ww });
-  words(c, 'by sleigh', x + 8, 950, 50, INK, { align: 'left', font: HAND, weight: 400, max: ww });
+  if (!blankCard) { const { way, place } = hand(card, c); place.forEach((l, i) => words(c, l, x + 8, 838 + i * 112, way, INK, { align: 'left', font: HAND, weight: 400, max: ww })); }
   c.strokeStyle = '#b9b09b'; for (const y of [750, 862, 974]) { c.beginPath(); c.moveTo(x, y); c.lineTo(W - M, y); c.stroke(); }
   if (!blankCard && stamps[0]) drawStamp(c, stamps[0].pic, W - M - 268, 84, 268, 340, 'NOËL 24', 0.02);
   if (!blankCard) postmark(c, W - M - 312, 350, 104, town.name);
@@ -145,6 +145,10 @@ export function drawBack(cv, town, card, stamps, blankCard = false) {
 }
 
 // Something to write, for those who never know what to write.
+// Where it is going, if you would rather not say: anywhere a sleigh can find.
+export const DEFAULT_WAY = 'wherever you are tonight\nby sleigh';
+export const ways = (town) => [DEFAULT_WAY, 'the warm end of the sofa\nby reindeer', 'the house with the lights on\ndown the chimney, please', 'somewhere under a blanket\nby very small train', 'the kitchen, near the biscuits\nby snowball', `two hills over from ${town.name}\nby ski`,
+  'the chair by the window\nby robin', 'wherever the kettle is\nurgent', 'your pillow\nbefore midnight', 'the far side of the snow\nby owl, signed for', 'the top of the stairs\nmind the presents', 'exactly where you are\nno rush', 'the last mince pie\nby hand'];
 export function ideas(town) {
   const { name, population: souls, look } = town, has = (...ids) => ids.some((id) => look.wonders.has(id));
   return [

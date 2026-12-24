@@ -1,3 +1,4 @@
+import { DEFAULT_WAY, ways } from '../js/card.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream } from '../js/town.js';
@@ -184,4 +185,21 @@ test('the third edition: a mountain or none, a river or none, and every one of t
     assert.ok(full.done); assert.equal(back.edition, 3); assert.equal(again.name, full.name); assert.deepEqual(again.cells, full.cells); assert.deepEqual([...again.found], [...full.found]);
   }
   assert.deepEqual(Object.keys(forms).sort(), ['00', '01', '10', '11']); assert.ok(Math.min(...Object.values(forms)) > 20, JSON.stringify(forms));
+});
+
+test('the fourth edition: the third, spread out as far as the glass, and older links are left as they were', () => {
+  for (let seed = 0; seed < 60; seed++) {
+    const old = new Town(seed, [], 3), town = new Town(seed, [], 4); assert.deepEqual(town.grid, old.grid); assert.deepEqual(town.land.kind, old.land.kind); assert.equal(old.scale, 0.71);
+    const reach = Math.max(...town.grid.flatMap((g) => g.poly.map((p) => Math.hypot(...p)))) * town.scale; assert.ok(reach > 8.5 && reach < 8.95, `seed ${seed}: ${reach}`);
+    for (const t of [old, town]) if (t.land.river) assert.ok(Math.abs(Math.hypot(...t.land.river.at(t.land.river.L)) * t.scale - 8.804) < 0.02);
+    if (seed % 6) continue; for (const e of [3, 4]) for (const run of dream(seed, e).look.lines) { assert.ok(run.pts.flat().every(Number.isFinite)); run.span.forEach((v, i) => assert.ok(v.to > v.from && (!i || Math.abs(v.from - run.span[i - 1].to) < 0.01), `seed ${seed}: the line is in one piece`)); assert.ok(run.span.at(-1).to <= run.L + 0.01); }
+    const full = dream(seed, 4), back = decode(encode(full, { to: '', from: '', msg: '' })), again = new Town(back.seed, back.taps, back.edition, back.called); assert.equal(back.edition, 4); assert.deepEqual(again.cells, full.cells); assert.equal(again.scale, 0.87);
+  }
+  assert.match(encode(dream(3, 3), { to: '', from: '', msg: '' }), /^#v=/);
+});
+
+test('the address on the card is yours to write, and the usual one costs the link nothing', () => {
+  const town = dream(7, 4), card = { to: 'Mum', from: 'Sam', msg: 'Hello', pic: 0 }, plain = encode(town, card);
+  assert.equal(encode(town, { ...card, way: DEFAULT_WAY }), plain); assert.equal(decode(plain).card.way, undefined);
+  for (const way of [...ways(town).slice(1), 'x'.repeat(90)]) { const back = decode(encode(town, { ...card, way })).card; assert.equal(back.way, way.slice(0, 60)); assert.equal(back.pic, 0); assert.equal(back.to, 'Mum'); assert.ok(ways(town).every((w) => w.length <= 60)); }
 });

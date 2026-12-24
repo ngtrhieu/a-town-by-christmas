@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="title" data-tone="dark">
-<canvas id="globe" tabindex="0" aria-label="A snow globe. Use the arrow keys to choose a plot, 1 to 5 to choose what to build, and Enter to build it."></canvas>
+<canvas id="globe" tabindex="0" aria-label="A snow globe. Use the arrow keys to choose a plot, 1 to 5 to choose what to build, Space to build it and Backspace to take it back."></canvas>
 
 <svg hidden aria-hidden="true">
   <symbol id="i-house" viewBox="0 0 48 48"><path fill="#c5382c" d="M9 22h30v20H9z"/><path fill="#5a3b36" d="M24 6 4 24l3 3L24 12l17 15 3-3z"/><path fill="#fff" d="M24 5 9 18.500c5-1 6 2 9 0s4 1 7 0 5 2 8 0 4 0 6 0z"/><path fill="#fff0da" d="M20 30h8v12h-8z"/><path fill="#ffc46b" d="M12 27h5v6h-5zM31 27h5v6h-5z"/></symbol>
@@ -75,6 +75,7 @@
 
 <div id="coach" hidden>
   <svg aria-hidden="true"><path class="halo"/><path pathLength="1"/></svg>
+  <i class="spot" aria-hidden="true"></i><i class="spot" aria-hidden="true"></i>
   <p role="status"></p>
   <button type="button"><small></small> Skip</button>
 </div>
@@ -99,11 +100,12 @@
       <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
       <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
       <input id="to" maxlength="40" aria-label="To" placeholder="Who is it for?" spellcheck="false">
+      <textarea id="way" rows="2" maxlength="60" aria-label="Address" spellcheck="false"></textarea>
       <button type="button" id="postage" aria-label="Post it: make a link to send"><canvas></canvas></button>
       <canvas id="mark" aria-hidden="true"></canvas>
       <p id="pencil" role="status"></p>
-      <div id="nudge" aria-hidden="true"><svg viewBox="0 0 100 60"><path pathLength="1" d="M14 56C10 26 40 8 84 20"/><path pathLength="1" d="M68 6 86 20 66 32"/></svg><span>Tap here to stamp it and send it!</span></div>
       <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
+      <button type="button" class="seal small" aria-label="Send it somewhere else"><svg><use href="#i-die"/></svg></button>
       <button type="button" class="corner fore" aria-label="Turn the card over to the picture"></button>
     </form>
   </div></div>
