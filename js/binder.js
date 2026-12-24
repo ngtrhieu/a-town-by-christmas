@@ -2,6 +2,7 @@
 // by its curled corner, or follows your finger, and bends as paper does. A stamp can be taken out and looked at.
 // A tap on the table puts it all down.
 import { t, typeface } from './words.js';
+import { Pinch } from './pinch.js';
 const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const STRIPS = 12, swing = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) * 180; };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,12 +13,15 @@ export class Binder {
     this.root = root; this.at = 0; this.book = root.querySelector('#book'); this.no = root.querySelector('#leafno'); this.left = root.querySelector('#left'); this.right = root.querySelector('#right'); this.busy = false;
     this.on = null; this.held = null; this.book.addEventListener('focusin', (e) => { const li = e.target.closest('li'); if (li) this.on = +li.dataset.k; });
     this.book.addEventListener('click', (e) => { const c = e.target.closest('.corner'), got = e.target.closest('li.got'); if (this.dragged) { this.dragged = false; return; } if (c) this.go(+c.dataset.d); else if (got) this.hold(+got.dataset.k); else if (e.target.closest('.page') && this.step === 2) this.go(e.target.closest('#left') ? -1 : 1); });
+    this.zoom = new Pinch(root, { most: 3, thing: () => (this.held && !this.held.going ? this.held.stamp : null), show: (el, z, x, y, b, now) => { // only a stamp that was taken out comes closer: the book stays as it is
+      el.style.transition = z === 1 && !now && !calm() ? 'scale .25s, translate .25s' : 'none'; el.style.scale = z === 1 ? '' : z; el.style.translate = z === 1 ? '' : `${x}px ${y}px`; el.parentNode?.classList.toggle('close', z > 1); } });
     this.key = (e) => { // left and right go from stamp to stamp, and over the page after the last; Space takes one out, and puts it back
       const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], leaf = { PageDown: 1, PageUp: -1 }[e.key];
       if ([' ', 'Enter'].includes(e.key)) { if (!this.held && e.target.closest?.('button')) return; e.preventDefault(); if (e.repeat) return; if (this.held) this.drop(); else if (this.on !== null) this.hold(this.on); }
       else if (d || leaf) { e.preventDefault(); if (d) this.move(d); else this.go(leaf); }
     };
-    this.book.addEventListener('pointerdown', (e) => { this.dragged = false; if (e.isPrimary && !e.button && !this.busy && !this.closed && e.target.closest('.page')) this.grip = { x: e.clientX, y: e.clientY, id: e.pointerId, d: 0 }; });
+    this.book.addEventListener('pointerdown', (e) => { if (!e.isPrimary) { const g = this.grip; this.grip = null; if (g?.d && g.free) this.settle(g.d, g.f, false); this.dragged = true; return; } this.dragged = false; // a second finger lets go of the page
+      if (e.isPrimary && !e.button && !this.busy && !this.closed && e.target.closest('.page')) this.grip = { x: e.clientX, y: e.clientY, id: e.pointerId, d: 0 }; });
     addEventListener('pointermove', (e) => this.pull(e)); for (const end of ['pointerup', 'pointercancel']) addEventListener(end, (e) => this.release(e));
   }
   get step() { return matchMedia('(max-width: 760px), (max-aspect-ratio: 1)').matches ? 1 : 2; }
@@ -44,7 +48,7 @@ export class Binder {
   }
   drop(now) { // back where it came from
     const h = this.held; if (!h || (h.going && !now)) return; const li = this.spot(h.k), end = () => { if (this.held !== h) return; this.held = null; h.el.remove(); this.book.inert = false; this.gap(); if (!this.closed) this.spot(h.k)?.focus({ preventScroll: true }); };
-    h.going = true; if (now || calm() || !li) { end(); return; } this.onpick?.(false); h.el.classList.add('going'); const f = this.fly(li, -1); f.onfinish = f.oncancel = end;
+    this.zoom.reset(true); h.going = true; if (now || calm() || !li) { end(); return; } this.onpick?.(false); h.el.classList.add('going'); const f = this.fly(li, -1); f.onfinish = f.oncancel = end;
   }
   fly(li, way) {
     const a = li.firstChild.getBoundingClientRect(), { stamp } = this.held, b = stamp.getBoundingClientRect(), there = { transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px) scale(${a.height / b.height})` }, here = { transform: 'none' };

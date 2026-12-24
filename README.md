@@ -63,6 +63,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Read the card, open the binder | tap them | `P` and `B` |
 | Go from stamp to stamp in the binder | point at one | left and right arrows, and on over the page after the last |
 | Take a stamp out, put it back | tap it, tap again | Space |
+| Look closer at the card, or at a stamp you took out | two fingers; one finger moves it, a tap puts it back | |
 | Turn a page of the binder | its curled corner, or swipe | Page Up and Page Down |
 | Close the binder | tap the table | `B` or Escape |
 | Write on the card, stamp it | tap the line, tap the stamp | Tab from one to the next, Space or Enter to press |
@@ -111,6 +112,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |
 | `js/song.js`, `js/sounds.js` | the carol and its instruments, and every other noise |
 | `js/photo.js` | where to stand to photograph a wonder, with nothing in front of it |
+| `js/pinch.js` | two fingers on the postcard or on a stamp |
 | `js/card.js`, `js/letters.js`, `js/binder.js`, `js/link.js` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh

@@ -1,5 +1,6 @@
 import { Renderer, camera, rayOf, FOV } from './render.js';
 import { Photographer } from './photo.js';
+import { Pinch } from './pinch.js';
 import { World } from './world.js';
 import { sideMid } from './land.js';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
@@ -249,7 +250,7 @@ let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListene
 addEventListener('mousedown', (e) => { if (pressed < lifted) e.preventDefault(); }, true); // nor take the keyboard away again
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); if ($('naming').open) $('called').focus(); } }, true);
 function down() {
-  const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
+  const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { loupe.reset(true); document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
   dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); unpack(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
@@ -311,7 +312,7 @@ function ink() { // what is written, and how small it has to be to fit
   brush(message)?.then((more) => more && held === 'card' && !gift && ink());
 }
 function turn(next) {
-  const over = next !== face; if (over) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; put($('front'), 'Greetings from {town}', { town: whose().name }, 'alt');
+  const over = next !== face; if (over) { play('page', 0.6); loupe.reset(); } const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; put($('front'), 'Greetings from {town}', { town: whose().name }, 'alt');
   gfx.draw(world.scene({ yaw: eye().yaw }), eye()); // the pictures were taken on the visible canvas, so put the view back
   const back = next === 'back'; $('leaf').classList.toggle('over', back); $('picture').inert = back; $('write').inert = !back; if (was && over && held === 'card') $(back ? 'write' : 'picture').focus({ preventScroll: true }); // Tab goes on from the top of this side
 }
@@ -517,10 +518,16 @@ for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) ad
 $('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
 song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }; if (loud) aloud(); ask();
 $('leaf').onclick = (e) => { if (e.target.closest('.tick')) { document.activeElement?.blur(); delete $('card').dataset.near; } else if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); if (e.target.closest('.small')) readdress(); else reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
+// Two fingers bring the card closer, by making it larger rather than stretching it, so that the writing stays sharp. Not while somebody is writing: it is close already.
+const loupe = new Pinch($('card'), { thing: () => ($('card').dataset.near || $('card').classList.contains('down') ? null : $('flip')), show: (el, z, x, y, b, now) => {
+  const s = el.style, whole = z === 1; if (whole && !now && !still) { const was = el.getBoundingClientRect(); el.animate([{ translate: `${was.x + was.width / 2 - b.x}px ${was.y + was.height / 2 - b.y}px`, scale: was.width / b.w }, { translate: '0 0', scale: 1 }], { duration: 280, easing: 'ease-out' }); }
+  s.transition = whole ? '' : 'none'; s.width = whole ? '' : `${b.w * z}px`; s.margin = whole ? '' : `${-b.h * (z - 1) / 2}px ${-b.w * (z - 1) / 2}px`; s.translate = whole ? '' : `${x}px ${y}px`; $('card').classList.toggle('close', !whole);
+} });
+for (const k of ['gesturestart', 'touchmove']) document.addEventListener(k, (e) => { if (held && (k !== 'touchmove' || e.touches.length > 1) && e.cancelable) e.preventDefault(); }, { passive: false }); // or else Safari zooms the whole page
 // The keyboard may push the page up without telling the page so: what is left to see begins `seen` from the top.
 const peep = () => { const v = globalThis.visualViewport; if (v && v.scale < 1.01) $('card').style.setProperty('--seen', `${v.offsetTop}px`); }; for (const k of ['resize', 'scroll']) globalThis.visualViewport?.addEventListener(k, peep);
 $('card').addEventListener('mousedown', (e) => { if (e.target.closest('.tools')) e.preventDefault(); }); // the die and the tick leave the keyboard where it is
-$('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.closest('#write input, #write textarea, .tools')) delete $('card').dataset.near; });
+$('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) { loupe.reset(true); $('card').dataset.near = e.target.id; } }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.closest('#write input, #write textarea, .tools')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
 $('naming').onclick = (e) => { if (e.target === $('naming') && pressedOn === e.target) $('naming').close(); }; $('naming').firstElementChild.onsubmit = (e) => { e.preventDefault(); $('naming').close(); };
 for (const d of [$('card'), $('binder')]) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }

@@ -105,7 +105,8 @@ dialog::backdrop { background: #071513b8; }
 .corner::before { background: linear-gradient(135deg, #0000 50%, #c9b98f 50%); } .corner::after { background: linear-gradient(135deg, #cdbd95 6%, #fffaf0 30%, #eadfc4 50%, #0000 50.5%); border-radius: 5px 0 0; filter: drop-shadow(-2px -2px 2px #0003); }
 .corner:hover, .keys .corner:focus-visible { --c: 52px; } .corner:focus-visible { outline: 3px solid var(--red); outline-offset: -4px; } @keyframes curl { 40% { width: 54px; height: 54px; } } .fresh .corner.fore::before, .fresh .corner.fore::after { animation: curl 1s 1s 2; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#card { overflow: clip; }
+#card { overflow: clip; } #card, #binder { touch-action: none; } #write textarea { touch-action: pan-y; } /* two fingers are for the card, and not for the page around it */
+#card.close .aside, .loupe .about { transition: opacity .2s; } #card.close .aside, .loupe.close .about { opacity: 0; } .loupe.close .stamp { z-index: 1; }
 #flip { width: min(94vw, calc((100dvh - 64px) * 1.5), 1060px); aspect-ratio: 3 / 2; perspective: 2200px; container-type: inline-size; }
 #leaf { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.3,.9,.3,1); } .down #leaf { transition-duration: .38s; }
 #leaf.over { transform: rotateY(180deg); }
