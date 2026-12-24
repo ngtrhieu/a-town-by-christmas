@@ -72,30 +72,31 @@ const OUT = {
     }
   },
   lodge(m, ctx) {
-    const { r, n } = ctx; let k;
+    const { r, n, q } = ctx; let k;
     m.at(0, 0, 0, () => {
       k = chalet(m, ctx, 1.1, 0.85, n, pick(r, ['#9a5a34', '#a8683c', '#8a4f30']));
-      [RED, '#5f8bb0', '#e2a13f'].forEach((c, i) => skis(m, -0.4 + i * 0.16, 0.72, 0, c)); m.at(0.62, 0, 0.6, () => person(m, r), { ry: 0.5 });
+      const lean = pick(q, [-0.4, -0.52, 0.02]), hues = [RED, '#5f8bb0', '#e2a13f', '#2f7f7b', '#8a4d7a'], from = Math.floor(q() * 5); for (let i = 0; i < 2 + Math.floor(q() * 3); i++) skis(m, lean + i * 0.15, 0.72, 0, hues[(from + i) % 5]); m.at(0.62, 0, 0.6, () => person(m, r), { ry: 0.5 });
+      if (q() < 0.5) { m.at(-0.66, 0, 0.5, () => { m.bar([0, 0, 0], [0, 0.55, 0], 0.03, WOOD, MAT.bare); for (const [y, c, s] of [[0.42, '#5f8bb0', 1], [0.3, RED, -1]]) { m.box(s * 0.06, y, 0.02, 0.22, 0.08, 0.02, c, MAT.bare); m.tri([s * 0.17, y, 0.03], [s * 0.17, y + 0.08, 0.03], [s * 0.23, y + 0.04, 0.03], c, MAT.bare); } }); } else flag(m, 0.5, k.top - 0.25, 0.3, 0.4, pick(q, hues));
       conifer(m, r, -0.72, -0.35, 1.1); conifer(m, r, 0.76, -0.2, 0.9);
     }, { ry: ctx.down });
     const s = Math.sin(ctx.down), c = Math.cos(ctx.down); chimney(m, ctx, 0.3 * c, k.H + 0.12, -0.3 * s, 0.5); ctx.light(s * 0.6, c * 0.6, '#ffac55', 2, 1.1); ctx.top = k.top;
   },
   hotel(m, ctx) {
-    const { r } = ctx; let k;
+    const { r, q } = ctx, [wall, cone] = pick(q, [['#efe0c0', '#3f8274'], ['#e8c9b8', '#7b3a33'], ['#dfe3dc', '#3f63a8']]); let k;
     m.at(0, 0, -0.05, () => {
-      k = chalet(m, ctx, 1.25, 0.82, 4, '#efe0c0');
-      for (const s of [-1, 1]) m.at(s * 0.74, 0, 0.12, () => { m.cyl(0, -0.2, 0, 0.27, 0.25, 2.95, 12, '#efe0c0', MAT.bare); for (let i = 0; i < 5; i++) for (const a of [0, s * 1.2]) m.at(Math.sin(a) * 0.255, 0.4 + i * 0.5, Math.cos(a) * 0.255, () => windowAt(m, r, 0.12, 0.24, { cross: false }), { ry: a }); m.cyl(0, 2.75, 0, 0.36, 0, 0.85, 12, '#3f8274', MAT.metal); flag(m, 0, 3.5, 0, 0.4, s > 0 ? RED : GOLD); });
+      k = chalet(m, ctx, 1.25, 0.82, 4, wall);
+      for (const s of [-1, 1]) m.at(s * 0.74, 0, 0.12, () => { m.cyl(0, -0.2, 0, 0.27, 0.25, 2.95, 12, wall, MAT.bare); for (let i = 0; i < 5; i++) for (const a of [0, s * 1.2]) m.at(Math.sin(a) * 0.255, 0.4 + i * 0.5, Math.cos(a) * 0.255, () => windowAt(m, r, 0.12, 0.24, { cross: false }), { ry: a }); m.cyl(0, 2.75, 0, 0.36, 0, 0.85, 12, cone, MAT.metal); flag(m, 0, 3.5, 0, 0.4, s > 0 ? RED : GOLD); });
       garland(m, r, [-0.74, 2.6, 0.42], [0.74, 2.6, 0.42], 0.35, 0.13); for (const x of [-0.35, 0.35]) lampStoneAt(m, ctx, x, 0.78);
     }, { ry: ctx.down });
     const s = Math.sin(ctx.down), c = Math.cos(ctx.down); ctx.light(s * 0.7, c * 0.7, '#ffb45e', 2.6, 1.7); ctx.light(0, 0, '#ffb45e', 2.2, 0.8); ctx.smoke(0.2, k.top, 0, 'smoke'); ctx.top = 3.7;
   },
   observatory(m, ctx) {
-    const { r } = ctx;
+    const { r, q } = ctx, dome = pick(q, ['#8fb7ad', '#d9a25f', '#7f93c4']);
     m.cyl(0, -0.2, 0, 0.8, 0.78, 0.3, 20, STONE); m.cyl(0, 0.1, 0, 0.56, 0.54, 0.95, 20, '#efe6d6', MAT.bare); m.cyl(0, 1.0, 0, 0.62, 0.62, 0.09, 20, GOLD, MAT.metal);
     m.at(0, 0.1, 0, () => { m.at(0, 0, 0.54, () => doorAt(m, r, '#2d5a80')); for (const a of [1.1, 2.1, 3.1, 4.1, 5.1]) m.at(Math.sin(a) * 0.55, 0.5, Math.cos(a) * 0.55, () => windowAt(m, r, 0.15, 0.3, { arch: true, cross: false, glow: 0 }), { ry: a }); }, { ry: ctx.down });
     ctx.part((b) => { // a dome with a slot in it, and the telescope looking out
       const k = 0.3, R = 0.58, arc = [...Array(8)].map((_, i) => { const a = (i / 7) * Math.PI / 2; return [Math.cos(a) * R, Math.sin(a) * R]; });
-      b.lathe(arc, 26, '#8fb7ad', MAT.metal, 0, { from: Math.PI / 2 + k, to: Math.PI / 2 + TAU - k }); b.ball(0, 0, 0, R * 0.93, '#ffc46b', MAT.window, 0.1, 16);
+      b.lathe(arc, 26, dome, MAT.metal, 0, { from: Math.PI / 2 + k, to: Math.PI / 2 + TAU - k }); b.ball(0, 0, 0, R * 0.93, '#ffc46b', MAT.window, 0.1, 16);
       b.at(0, 0.18, 0, () => { b.cyl(0, 0, 0, 0.13, 0.13, 0.72, 12, '#f3ead9', MAT.metal); b.cyl(0, 0.72, 0, 0.16, 0.16, 0.12, 12, GOLD, MAT.metal); b.cyl(0, 0.845, 0, 0.12, 0.12, 0.01, 12, '#9be1ff', MAT.bulb); }, { rx: 0.85 });
     }, (t) => trs(0, 1.08, 0, ctx.down + Math.sin(t * 0.13) * 1.6));
     conifer(m, r, -0.75, 0.3, 0.8); ctx.light(0, 0, '#ffd08a', 2.4, 1); ctx.top = 1.9;
@@ -106,11 +107,11 @@ const OUT = {
     rock(m, r, 0.6, -0.5, 0.25, 0.4, ctx.ground(0.6, -0.5)); ctx.top = 2 + n * 0.3;
   },
   yeti(m, ctx) {
-    const { r } = ctx, fur = '#e4f0fa', skin = '#7fa3c4', tuft = (b, x, y, z, R, n) => { for (let i = 0; i < n; i++) { const u = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - u * u), d = [q * Math.cos(a), u, q * Math.sin(a)]; b.tri([x + d[0] * R * 0.96 + 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 0.96 - 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 1.16, y + d[1] * R * 1.1 - 0.13, z + d[2] * R * 1.16], fur, MAT.bare); } };
+    const { r, q } = ctx, scarf = pick(q, [GREEN, RED, '#e2a13f', '#5f6fb0']), fur = '#e4f0fa', skin = '#7fa3c4', tuft = (b, x, y, z, R, n) => { for (let i = 0; i < n; i++) { const u = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - u * u), d = [q * Math.cos(a), u, q * Math.sin(a)]; b.tri([x + d[0] * R * 0.96 + 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 0.96 - 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 1.16, y + d[1] * R * 1.1 - 0.13, z + d[2] * R * 1.16], fur, MAT.bare); } };
     ctx.part((b) => {
       b.ball(0, 0.75, 0, 0.5, fur, MAT.bare, 0, 14, 1.15); tuft(b, 0, 0.75, 0, 0.53, 70); b.ball(0, 1.42, 0.03, 0.33, fur, MAT.bare, 0, 12); tuft(b, 0, 1.44, 0, 0.33, 40);
       b.ball(0, 1.4, 0.2, 0.21, skin, MAT.bare, 0, 10, 0.95); for (const s of [-1, 1]) { b.ball(s * 0.08, 1.46, 0.385, 0.04, TRIM, MAT.bare, 0, 7); b.gem(s * 0.08, 1.46, 0.425, 0.02, DARK, MAT.bare); b.ball(s * 0.2, 0.1, 0.1, 0.19, fur, MAT.bare, 0, 9, 0.7); b.box(s * 0.2, 0, 0.27, 0.2, 0.07, 0.14, skin, MAT.bare); b.gem(s * 0.04, 1.31, 0.4, 0.02, TRIM, MAT.bare); }
-      b.at(0, 1.13, 0, () => b.lathe([[0.36, 0], [0.4, 0.06], [0.31, 0.14]], 16, GREEN, MAT.bare)); b.box(0.2, 0.72, 0.46, 0.14, 0.42, 0.05, GREEN, MAT.bare);
+      b.at(0, 1.13, 0, () => b.lathe([[0.36, 0], [0.4, 0.06], [0.31, 0.14]], 16, scarf, MAT.bare)); b.box(0.2, 0.72, 0.46, 0.14, 0.42, 0.05, scarf, MAT.bare);
       b.bar([-0.42, 0.98, 0.05], [-0.62, 0.55, 0.25], 0.2, fur, MAT.bare); b.ball(-0.62, 0.5, 0.27, 0.12, skin, MAT.bare, 0, 8); b.cyl(-0.62, 0.52, 0.4, 0.07, 0.07, 0.13, 9, RED, MAT.bare);
     }, (t) => trs(0, 0, 0, ctx.down + Math.sin(t * 0.4) * 0.3, 0, Math.sin(t * 1.6) * 0.04));
     ctx.part((b) => { b.bar([0, 0, 0], [0.3, 0.45, 0.05], 0.2, fur, MAT.bare); b.ball(0.32, 0.52, 0.06, 0.13, skin, MAT.bare, 0, 8); }, (t) => ({ in: trs(0, 0, 0, ctx.down + Math.sin(t * 0.4) * 0.3), m: trs(0.4, 1.02, 0, 0, 0, Math.sin(t * 5) * 0.28 * (Math.sin(t * 0.6) > 0 ? 1 : 0.15)) }));
@@ -121,20 +122,20 @@ const OUT = {
     const { r } = ctx;
     m.at(0, 0, 0, () => {
       for (const s of [-1, 1]) { m.cyl(s * 0.42, 0, 0.35, 0.05, 0.04, 1.0, 7, WOOD, MAT.bare); m.ball(s * 0.42, 1.03, 0.35, 0.06, RED, MAT.bare, 0, 7); }
-      m.box(0, 0.8, 0.35, 0.86, 0.2, 0.04, RED, MAT.bare); for (let i = 0; i < 5; i++) m.gem(-0.3 + i * 0.15, 0.9, 0.38, 0.032, '#ffe2a0', MAT.bulb, 0.2 + i * 0.1);
+      const sign = pick(ctx.q, [RED, GREEN, '#2d5a80', '#8a4d7a']); m.box(0, 0.8, 0.35, 0.86, 0.2, 0.04, sign, MAT.bare); for (let i = 0; i < 5; i++) m.gem(-0.3 + i * 0.15, 0.9, 0.38, 0.032, '#ffe2a0', MAT.bulb, 0.2 + i * 0.1);
       for (let i = 0; i < 3; i++) m.at(-0.55, 0.05 + i * 0.09, -0.35, () => { for (const s of [-0.09, 0.09]) m.bar([s, 0, -0.25], [s, 0, 0.25], 0.03, WOOD); m.box(0, 0.02, 0, 0.24, 0.03, 0.44, BULBS[i], MAT.bare); });
       for (const [x, z] of [[0.45, -0.3], [0.2, -0.15]]) m.at(x, 0, z, () => person(m, r)); conifer(m, r, 0.7, -0.6, 1); lampPost(m, ctx, -0.65, 0.2, 0.9);
     }, { ry: ctx.aim.ry }); ctx.top = 1.1;
   },
   skijump(m, ctx) {
-    const { r } = ctx, prof = JUMP;
+    const { r, q } = ctx, prof = JUMP, cabin = pick(q, ['#5f8bb0', '#c96a3b', '#8ca678']), trim = pick(q, [RED, '#2d5a80', GOLD]);
     m.at(0, 0, 0, () => {
       for (let i = 0; i < prof.length - 1; i++) {
         const [z0, y0] = prof[i], [z1, y1] = prof[i + 1]; m.quad([-0.2, y0, z0], [0.2, y0, z0], [0.2, y1, z1], [-0.2, y1, z1], SNOW, MAT.cap, 0.01);
-        for (const s of [-1, 1]) { m.bar([s * 0.21, y0 + 0.03, z0], [s * 0.21, y1 + 0.03, z1], 0.05, RED, MAT.bare); m.bar([s * 0.2, y0 - 0.02, z0], [s * 0.24, -0.1, z0], 0.045, WOOD, MAT.bare); if (i % 2 === 0 && y0 > 0.4) m.bar([s * 0.2, y0 - 0.02, z0], [s * 0.23, 0.05, z1], 0.028, WOOD, MAT.bare); }
+        for (const s of [-1, 1]) { m.bar([s * 0.21, y0 + 0.03, z0], [s * 0.21, y1 + 0.03, z1], 0.05, trim, MAT.bare); m.bar([s * 0.2, y0 - 0.02, z0], [s * 0.24, -0.1, z0], 0.045, WOOD, MAT.bare); if (i % 2 === 0 && y0 > 0.4) m.bar([s * 0.2, y0 - 0.02, z0], [s * 0.23, 0.05, z1], 0.028, WOOD, MAT.bare); }
         if (y0 > 0.5) m.bar([-0.22, y0 * 0.5, z0], [0.22, y0 * 0.5, z0], 0.03, WOOD, MAT.bare);
       }
-      m.at(0, prof[0][1], prof[0][0] - 0.18, () => { m.box(0, -0.04, 0, 0.56, 0.05, 0.4, WOOD); box(m, r, 0.48, 0.32, 0, 0.38, '#5f8bb0', { glow: 0 }); gable(m, r, [[-0.24, 0.16], [0.24, 0.16], [0.24, -0.16], [-0.24, -0.16]], 0.38, { col: ROOFS[1], wall: '#5f8bb0', pitch: 0.5, over: 0.07, snow: 0.1 }); for (const s of [-1, 1]) { flag(m, s * 0.27, 0.35, 0, 0.5, s > 0 ? RED : GOLD); m.bar([s * 0.22, 0, -0.1], [s * 0.3, -prof[0][1] - 0.1, -0.12], 0.05, WOOD, MAT.bare); } });
+      m.at(0, prof[0][1], prof[0][0] - 0.18, () => { m.box(0, -0.04, 0, 0.56, 0.05, 0.4, WOOD); box(m, r, 0.48, 0.32, 0, 0.38, cabin, { glow: 0 }); gable(m, r, [[-0.24, 0.16], [0.24, 0.16], [0.24, -0.16], [-0.24, -0.16]], 0.38, { col: ROOFS[1], wall: cabin, pitch: 0.5, over: 0.07, snow: 0.1 }); for (const s of [-1, 1]) { flag(m, s * 0.27, 0.35, 0, 0.5, s > 0 ? RED : GOLD); m.bar([s * 0.22, 0, -0.1], [s * 0.3, -prof[0][1] - 0.1, -0.12], 0.05, WOOD, MAT.bare); } });
       eaveBulbs(m, r, [-0.25, prof.at(-1)[0]], [0.25, prof.at(-1)[0]], prof.at(-1)[1] - 0.05, 0.1);
     }, { ry: ctx.aim.ry }); ctx.light(0, 0, '#ffd08a', 2, 0.8); ctx.top = 2.8;
   },
@@ -152,17 +153,17 @@ const OUT = {
     m.at(a.x, 0, a.z, () => {
       box(m, r, 0.86, 0.56, -0.3, 0.55, STONE, { win: 0 }); for (let k = 0; k < n; k++) box(m, r, 0.86, 0.56, 0.25 + k * 0.6, 0.6, wall);
       const P = [[-0.43, 0.28], [0.43, 0.28], [0.43, -0.28], [-0.43, -0.28]], g = gable(m, r, P, H - 0.1 + 0.02, { col: pick(r, ROOFS), wall, along: 1, pitch: 0.75, over: 0.1, snow: 0.16 }); eaveBulbs(m, r, g.E[1], g.E[2], g.eave); eaveBulbs(m, r, g.E[0], g.E[3], g.eave);
-      m.at(-0.12, 0.0, -0.28, () => doorAt(m, r, RED), { ry: Math.PI }); m.bar([0, 0.18, 0.2], [0, 0.18, 0.56], 0.07, WOOD, MAT.bare);
+      m.at(pick(ctx.q, [-0.12, 0.16, -0.2]), 0.0, -0.28, () => doorAt(m, r, pick(ctx.q, [RED, GREEN, '#2d5a80']), { lit: 1 }), { ry: Math.PI }); m.bar([0, 0.18, 0.2], [0, 0.18, 0.56], 0.07, WOOD, MAT.bare);
     }, { ry: a.ry });
     ctx.part((b) => { const R = 0.43; for (const z of [-0.08, 0.08]) for (let i = 0; i < 14; i++) { const p = (i / 14) * TAU, q = ((i + 1) / 14) * TAU; b.bar([Math.cos(p) * R, Math.sin(p) * R, z], [Math.cos(q) * R, Math.sin(q) * R, z], 0.045, '#8a5a38', MAT.bare); if (i % 2 === 0) b.bar([0, 0, z], [Math.cos(p) * R, Math.sin(p) * R, z], 0.03, WOOD, MAT.bare); } for (let i = 0; i < 14; i++) b.at(0, 0, 0, () => b.box(R, -0.02, 0, 0.14, 0.035, 0.2, '#a9744a', MAT.bare), { rz: (i / 14) * TAU }); }, (t) => ({ in: in_, m: trs(0, 0.18, 0.45, 0, 0, t * 0.9) }));
     ctx.smoke(a.x, H + 0.55, a.z, 'smoke'); ctx.light(a.x, a.z, '#ffac55', 1.8, 1); ctx.top = H + 0.6;
   },
   houseboat(m, ctx) {
-    const { r } = ctx, c = along(ctx.flow, 0.5), rock_ = (t) => trs(c.x, WATER, c.z, c.ry, Math.sin(t * 0.9) * 0.02, Math.sin(t * 1.3) * 0.025);
+    const { r, q } = ctx, [hull, home] = pick(q, [['#2f6b4f', '#dc8a80'], ['#2d5a80', '#f1dcb8'], ['#a8362c', '#8ca678'], ['#5f4a80', '#e2a13f']]), c = along(ctx.flow, 0.5), rock_ = (t) => trs(c.x, WATER, c.z, c.ry, Math.sin(t * 0.9) * 0.02, Math.sin(t * 1.3) * 0.025);
     ctx.part((b) => {
       const ring = [...Array(18)].map((_, i) => { const a = (i / 18) * TAU; return [Math.cos(a) * 0.36, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6 * 0.88]; });
-      ring.forEach((p, i) => { const q = ring[(i + 1) % 18]; b.quad(V(p.map((v) => v * 0.88), -0.05), V(q.map((v) => v * 0.88), -0.05), V(q, 0.2), V(p, 0.2), '#2f6b4f', MAT.bare); b.bar(V(p, 0.2), V(q, 0.2), 0.05, GOLD, MAT.bare); }); b.poly(ring, 0.17, '#b98a58', MAT.bare);
-      b.at(0, 0.17, -0.12, () => { box(b, r, 0.46, 0.74, 0, 0.42, '#dc8a80', { glow: 0 }); b.box(0, 0.42, 0, 0.58, 0.05, 0.86, TRIM); b.snow([-0.29, 0.47, 0.43], [0.29, 0.47, 0.43], [0.29, 0.47, -0.43], [-0.29, 0.47, -0.43], 0.11); b.cyl(0.12, 0.45, -0.25, 0.04, 0.04, 0.32, 7, DARK, MAT.metal); });
+      ring.forEach((p, i) => { const q = ring[(i + 1) % 18]; b.quad(V(p.map((v) => v * 0.88), -0.05), V(q.map((v) => v * 0.88), -0.05), V(q, 0.2), V(p, 0.2), hull, MAT.bare); b.bar(V(p, 0.2), V(q, 0.2), 0.05, GOLD, MAT.bare); }); b.poly(ring, 0.17, '#b98a58', MAT.bare);
+      b.at(0, 0.17, -0.12, () => { box(b, r, 0.46, 0.74, 0, 0.42, home, { glow: 0 }); b.box(0, 0.42, 0, 0.58, 0.05, 0.86, TRIM); b.snow([-0.29, 0.47, 0.43], [0.29, 0.47, 0.43], [0.29, 0.47, -0.43], [-0.29, 0.47, -0.43], 0.11); b.cyl(0.12, 0.45, -0.25, 0.04, 0.04, 0.32, 7, DARK, MAT.metal); });
       for (let i = 0; i < 4; i++) { b.box(-0.18 + i * 0.12, 0.18, 0.42, 0.09, 0.08, 0.09, '#a9744a', MAT.bare); b.ball(-0.18 + i * 0.12, 0.31, 0.42, 0.06, i % 2 ? '#4f8f55' : '#ff8a3c', MAT.bare, 0, 6); }
       b.at(0, 0.17, 0.62, () => person(b, r)); garland(b, r, [0, 0.66, 0.32], [0, 0.45, 0.85], 0.05, 0.11); garland(b, r, [0, 0.66, -0.55], [0, 0.4, -0.85], 0.05, 0.11);
     }, rock_); ctx.light(c.x, c.z, '#ffac55', 1.8, 1); ctx.top = 0.9;
@@ -189,7 +190,7 @@ const OUT = {
         for (let k = 0; k < n; k++) { box(m, r, 0.86, 0.44, k * 0.62, 0.62, wall); m.box(0, k * 0.62 + 0.6, 0, 0.9, 0.05, 0.48, TRIM); }
         const P = [[-0.43, 0.22], [0.43, 0.22], [0.43, -0.22], [-0.43, -0.22]], g = gable(m, r, P, H, { col: ROOFS[1], wall, along: 1, pitch: 0.8, over: 0.1, snow: 0.14 }); eaveBulbs(m, r, g.E[1], g.E[2], g.eave, 0.16); eaveBulbs(m, r, g.E[0], g.E[3], g.eave, 0.16);
         m.at(0, H + 0.2, 0.2, () => { m.box(0, -0.16, 0, 0.36, 0.38, 0.1, TRIM, MAT.bare); m.at(0, 0.04, 0.05, () => { m.cyl(0, 0, 0, 0.14, 0.14, 0.03, 18, GOLD, MAT.metal); m.cyl(0, 0.02, 0, 0.115, 0.115, 0.02, 18, '#fff2cf', MAT.bulb, -1); }, { rx: Math.PI / 2 }); });
-        m.box(0, 0.5, 0.4, 1.2, 0.04, 0.4, GREEN, MAT.bare); m.snow([-0.6, 0.54, 0.6], [0.6, 0.54, 0.6], [0.6, 0.54, 0.22], [-0.6, 0.54, 0.22], 0.08, { g: 4 }); for (const x of [-0.55, 0, 0.55]) m.bar([x, 0, 0.56], [x, 0.5, 0.56], 0.035, TRIM, MAT.bare);
+        m.box(0, 0.5, 0.4, 1.2, 0.04, 0.4, pick(ctx.q, [GREEN, RED, '#2d5a80']), MAT.bare); m.snow([-0.6, 0.54, 0.6], [0.6, 0.54, 0.6], [0.6, 0.54, 0.22], [-0.6, 0.54, 0.22], 0.08, { g: 4 }); for (const x of [-0.55, 0, 0.55]) m.bar([x, 0, 0.56], [x, 0.5, 0.56], 0.035, TRIM, MAT.bare);
       });
       for (const x of [-0.42, 0.18, 0.4]) m.at(x, 0.12, 0.33 + r() * 0.06, () => person(m, r), { ry: r() - 0.5 }); m.at(0, 0.12, 0, () => present(m, r, -0.12, 0.34, 0.14));
     }, { ry: a.ry, s: a.k }); ctx.mark = [a.x + (a.c.x - a.x) * 0.38, a.z + (a.c.z - a.z) * 0.38]; ctx.light(a.c.x, a.c.z, '#ffb45e', 2.2, 1.4); ctx.top = (H + 0.7) * a.k;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, DAYS, SAMPLES, dream } from '../js/town.js';
+import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream } from '../js/town.js';
 import { encode, decode } from '../js/link.js';
 import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
 
@@ -160,4 +160,15 @@ test('whoever joins the song stops at the end of a phrase', () => {
   assert.equal(cutAfter(23.9), 24);
   assert.equal(cutAfter(24), 26);
   for (const c of ends) assert.equal(BARS[(c + BARS.length - 1) % BARS.length].chord[0], 48, `the line before bar ${c + 1} comes home to C`);
+});
+
+test('a second of the same kind becomes something that goes with the first', async () => {
+  const { MODELS } = await import('../js/models.js'); await import('../js/outdoors.js'); await import('../js/districts.js'); const { REACT } = await import('../js/life.js');
+  for (const [kind, others] of Object.entries(TOGETHER)) for (const look of [kind, ...others]) { assert.ok(MODELS[look], `${look} can be drawn`); assert.ok(REACT[look], `${look} answers a tap`); if (look !== kind) assert.ok(!WONDERS.some((w) => w.id === look), `${look} is not a stamp`); }
+  const t = new Town(3), flat = (i) => i >= 0 && t.land.kind[i] === 'flat', a = t.grid.findIndex((g, i) => flat(i) && g.near.filter(flat).length > 2), [b, c] = t.grid[a].near.filter(flat);
+  for (const cell of [b, a, c]) t.place(cell, 3);
+  assert.deepEqual([b, a, c].map((i) => t.look.looks[i]), ['lamp', 'fountain', 'bandstand'], 'the oldest stays a lamp'); assert.ok(t.found.has('fireworks'));
+  for (const cell of [a, b]) t.place(cell, 3);
+  assert.deepEqual([a, b, c].map((i) => t.look.looks[i]), ['carousel', 'ferris', 'lamp'], 'whoever became a carousel first is the carousel'); assert.equal(t.found.get('carousel'), a);
+  t.undo(); assert.deepEqual([a, b].map((i) => t.look.looks[i]), ['carousel', 'lamp']);
 });

@@ -41,6 +41,11 @@ export const REACT = {
   observatory: ['shiver', 'chime', 'stars'], yeti: ['hop', 'roar', 'snow'], skilift: ['wave', 'creak', 'snow'], cablecar: ['wave', 'creak', 'snow'], toboggan: ['shiver', 'whee', 'snow'], skijump: ['wave', 'cheer', 'snow'], crag: ['shiver', 'rumble', 'slide'],
   bridge: ['wave', 'creak', 'splash'], coveredbridge: ['wave', 'creak', 'splash'], lightbridge: ['wave', 'jingle', 'stars'], canal: ['none', 'crack', 'splash'], stream: ['none', 'splash', 'splash'], lanterns: ['shiver', 'chime', 'stars'], swanboat: ['shiver', 'honk', 'splash'], houseboat: ['wave', 'horn', 'splash'],
   pond: ['none', 'crack', 'snow'], hut: ['hop', 'splash', 'splash'], ship: ['wave', 'horn', 'snow'], castle: ['shiver', 'glass', 'stars'], aurora: ['shiver', 'chime', 'stars'], snowman: ['hop', 'laugh', 'snow'], lamp: ['wave', 'chime', 'spark'], balloon: ['wave', 'whoosh', 'spark'], bonfire: ['none', 'crackle', 'spark'], spring: ['none', 'splash', 'splash'], carousel: ['shiver', 'organ', 'stars'],
+  fountain: ['shiver', 'chime', 'splash'], bandstand: ['hop', 'organ', 'stars'], topiary: ['shiver', 'jingle', 'snow'], ferris: ['shiver', 'organ', 'stars'], helter: ['wave', 'whee', 'stars'], stalls: ['hop', 'cheer', 'stars'], swings: ['wave', 'whee', 'stars'],
+  bauble: ['wave', 'whoosh', 'spark'], launch: ['wave', 'whoosh', 'snow'], giftballoon: ['wave', 'whoosh', 'stars'], tents: ['wave', 'laugh', 'snow'], cookout: ['none', 'crackle', 'spark'], bathhouse: ['hop', 'bell', 'splash'], monkeys: ['none', 'splash', 'splash'],
+  gifts: ['hop', 'jingle', 'stars'], treelot: ['lean', 'jingle', 'snow'], nutcrackers: ['hop', 'clank', 'stars'], snowfamily: ['hop', 'laugh', 'snow'], snowwip: ['none', 'laugh', 'snow'], lookout: ['lean', 'laugh', 'snow'], firs: ['lean', 'hoot', 'snow'],
+  townhall: ['hop', 'cheer', 'stars'], library: ['hop', 'doorbell', 'snow'], nativity: ['shiver', 'chime', 'stars'], school: ['hop', 'bell', 'snow'], keeper: ['hop', 'doorbell', 'smoke'], orangery: ['shiver', 'glass', 'stars'], garden: ['none', 'rustle', 'snow'], huskies: ['none', 'laugh', 'snow'], iceslide: ['shiver', 'honk', 'snow'],
+  fishers: ['none', 'splash', 'splash'], skiff: ['wave', 'splash', 'splash'], harbour: ['wave', 'creak', 'splash'], sloop: ['wave', 'horn', 'snow'], icegate: ['shiver', 'glass', 'stars'], icegarden: ['shiver', 'chime', 'stars'], trilithon: ['shiver', 'chime', 'stars'], spa: ['none', 'splash', 'splash'], stargazers: ['none', 'chime', 'stars'], yetikids: ['hop', 'laugh', 'snow'],
   rail: ['shiver', 'clank', 'snow'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], empty: ['none', 'thup', 'snow'],
 };
 const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', train: 'whistle', swan: 'honk', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
@@ -82,8 +87,8 @@ export class Life {
     // In at one door and out at another.
     open.filter((i) => home(i) >= 2 && !taken.has(i)).slice(0, 5).forEach((i) => { taken.add(i); const s = [0, 1, 2, 3].filter((k) => HOMES.has(kind(grid[i].near[k]))); add(`doors${i}:${s}`, () => this.doors(i, s)); });
     // Round and round the tree.
-    if (homes.length) where('pine', 'snowman', 'treehouse').filter((i) => land.kind[i] === 'flat').slice(0, 4).forEach((i) => add(`chase${i}`, () => this.chase(i)));
-    where('xmastree').slice(0, 3).forEach((i) => add(`dance${i}`, () => this.dance(i)));
+    if (homes.length) where('pine', 'snowman', 'treehouse').filter((i) => land.kind[i] === 'flat' && looks[i] === kind(i)).slice(0, 4).forEach((i) => add(`chase${i}`, () => this.chase(i)));
+    where('xmastree').filter((i) => looks[i] === 'xmastree').slice(0, 3).forEach((i) => add(`dance${i}`, () => this.dance(i)));
     where('chapel', 'clocktower', 'hotel').concat(all.filter((i) => looks[i] === 'market')).slice(0, 3).forEach((i) => { const s = [0, 1, 2, 3].find((k) => grid[i].near[k] >= 0 && open.includes(grid[i].near[k])); if (s !== undefined) add(`carol${i}`, () => this.carols(i, s)); });
     if (town.dayOf('lamp') && open.length) add('lighter', () => this.lighter());
     // The wild ones want trees, and the thicker the better.

@@ -123,7 +123,7 @@ const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little
 const HINTS = {
   0: 'Tap the snow to build. Two things go up each day.', 1: 'Try building on top of something. Light on a pine is a Christmas tree.', 3: 'The mountain and the river turn everything into something else.',
   5: 'A loop of track brings a train. So does track from edge to mountain.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
-  20: 'Not the right name? Tap the plate on the stand.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
+  20: 'Not the right name? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
 function build(cell) {
   if (state !== 'play' || cell < 0 || town.done) return;

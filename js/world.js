@@ -2,6 +2,7 @@
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
 import { tracks } from './outdoors.js';
+import './districts.js';
 import { Life, REACT, RUNS, piste } from './life.js';
 import { line, sideMid, WATERLINE } from './land.js';
 import { HOMES, WATER } from './town.js';
@@ -163,7 +164,7 @@ export class World {
     const open = [0, 1, 2, 3].filter((k) => sides[k].road), wet = [0, 1, 2, 3].filter((k) => sides[k].water || (look === 'lighthouse' && WATER.has(sides[k].kind)));
     const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9, y: base, poke: -9, boost: 0 };
     const ctx = {
-      r, n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], spring: i === land.source, ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE, free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r), back: peak ? ((g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1]) > 0 : false, down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
+      r, q: rng(this.town.seed * 389 + i * 7919 + 17), n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], spring: i === land.source, ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE, free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r), back: peak ? ((g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1]) > 0 : false, down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
       light: (x, z, col, rad, k, fire = false) => plot.lights.push({ x: x * SIZE, z: z * SIZE, col: rgb(col), rad: rad * SIZE, k, fire, ph: r() * 9 }),
       smoke: (x, y, z, kind) => plot.smokes.push({ x: x * SIZE, y: y * SIZE, z: z * SIZE, kind, wait: r() }),
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
@@ -173,7 +174,7 @@ export class World {
     plot.top = ctx.top * SIZE; plot.mesh = b.d.length ? this.gfx.mesh(b.data) : null;
     // Somewhere for a bird to sit: the highest thing there is, and only as high as it really is.
     // Not in the smoke, though, and never anywhere near a fire.
-    plot.hot = ['bonfire', 'balloon'].includes(look); const smoky = (k) => plot.smokes.some((s) => Math.hypot(b.d[k] * SIZE - s.x, b.d[k + 2] * SIZE - s.z) < 0.45);
+    plot.hot = ['bonfire', 'balloon', 'bauble', 'giftballoon', 'cookout'].includes(look); const smoky = (k) => plot.smokes.some((s) => Math.hypot(b.d[k] * SIZE - s.x, b.d[k + 2] * SIZE - s.z) < 0.45);
     let best = -1; if (!plot.hot) for (let k = 0; k < b.d.length; k += 11) if (!smoky(k) && b.d[k + 9] !== MAT.beam && b.d[k + 9] !== MAT.glass && (best < 0 || b.d[k + 1] + (b.d[k + 9] === MAT.cap ? b.d[k + 10] : 0) > b.d[best + 1] + (b.d[best + 9] === MAT.cap ? b.d[best + 10] : 0) + 1e-4)) best = k;
     const edge = near(g.poly)[0].map((v) => v * 0.8 * SIZE); plot.perch = best >= 0 && b.d[best + 1] > 0.1 ? [b.d[best] * SIZE, b.d[best + 1] * SIZE - 0.04, b.d[best + 2] * SIZE, b.d[best + 9] === MAT.cap ? b.d[best + 10] * SIZE : 0] : [edge[0], land.at(g.c[0] + edge[0], g.c[1] + edge[1]) - base, edge[1]];
     return plot;

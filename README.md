@@ -33,6 +33,8 @@ There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
 ![People, a ski lift, a snowman and a train, close up](docs/close.jpg)
 
+Two of the same side by side make a place of it: lamps become a park, carousels a fair, clock towers a square with a town hall and a library. And no two houses, trees or snowmen are quite alike.
+
 What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Shake the globe and everybody falls over.
 
 ## On the table
@@ -81,7 +83,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | --- | --- |
 | `js/town.js` | the rules, the 48 wonders, the town's name |
 | `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
-| `js/mesh.js`, `js/models.js`, `js/outdoors.js` | a small modelling kit, and everything built with it |
+| `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
 | `js/life.js` | who lives there and what they get up to |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |

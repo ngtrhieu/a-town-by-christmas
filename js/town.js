@@ -91,6 +91,17 @@ export const WONDERS = [
 ].map(([id, name, hint]) => ({ id, name, hint }));
 export const wonder = (id) => WONDERS.find((w) => w.id === id);
 
+// What grows beside a second, third or fourth of the same kind. Drawn in districts.js.
+export const TOGETHER = {
+  lamp: ['fountain', 'bandstand', 'topiary'], carousel: ['ferris', 'helter', 'stalls', 'swings'], balloon: ['bauble', 'launch', 'giftballoon'], bonfire: ['tents', 'cookout'], spring: ['bathhouse', 'monkeys'],
+  xmastree: ['gifts', 'treelot', 'nutcrackers'], snowman: ['snowfamily', 'snowwip'], treehouse: ['lookout'], fir: ['firs'],
+  clocktower: ['townhall', 'library'], chapel: ['nativity', 'school'], lighthouse: ['keeper'], glasshouse: ['orangery', 'garden'], igloo: ['huskies', 'iceslide'],
+  hut: ['fishers', 'skiff'], ship: ['harbour', 'sloop'], castle: ['icegate', 'icegarden'], aurora: ['trilithon'],
+  hotel: ['spa'], observatory: ['stargazers'], yeti: ['yetikids'],
+};
+
+const ONE = new Set(['clocktower', 'chapel', 'lighthouse', 'castle', 'aurora', 'hotel', 'observatory', 'yeti']); // a group has only one of these
+
 export class Town {
   constructor(seed, taps = [], edition = 2, called = null) {
     this.seed = seed & 0xffff; this.edition = edition;
@@ -104,7 +115,7 @@ export class Town {
   }
 
   reset() {
-    this.cells = this.grid.map(() => null);
+    this.cells = this.grid.map(() => null); this.since = this.grid.map(() => 0); // when each plot became what it is
     this.taps = [];
     this.found = new Map(); // wonder id -> the plot it belongs to
     this.look = this.survey();
@@ -167,7 +178,7 @@ export class Town {
   place(cell, mat) {
     const next = this.done ? null : this.after(cell, mat);
     if (!next) return null;
-    next.day = this.taps.length + 1;
+    next.day = this.taps.length + 1; if (next.kind !== this.cells[cell]?.kind) this.since[cell] = next.day;
     this.cells[cell] = next;
     this.taps.push([cell, mat]);
     this.look = this.survey();
@@ -202,8 +213,13 @@ export class Town {
       if (cell.kind === 'chapel' && near.some((j) => WATER.has(kind(j)))) return 'lighthouse';
       return cell.kind === 'tunnel' ? 'crag' : cell.kind === 'trestle' ? 'stream' : cell.kind;
     });
+    // Several of one thing side by side: the oldest stays what it is, the others become what goes with it.
+    for (const kind in TOGETHER) {
+      const set = [kind, ...TOGETHER[kind]], alone = [...looks];
+      for (const peak of [false, true]) for (const group of this.groups((c, i) => alone[i] === kind && !c?.rail && land.kind[i] === (peak ? 'peak' : 'flat'), 2)) group.sort((a, b) => this.since[a] - this.since[b]).forEach((i, k) => { looks[i] = k && ONE.has(kind) ? set[1 + ((k - 1) % (set.length - 1))] : set[k % set.length]; });
+    }
     looks.forEach((look, i) => wonder(look) && !wonders.has(look) && wonders.set(look, i));
-    const penguins = looks.findIndex((look, i) => look === 'igloo' && grid[i].near.some((j) => WATER.has(kind(j))));
+    const penguins = looks.findIndex((_, i) => kind(i) === 'igloo' && grid[i].near.some((j) => WATER.has(kind(j))));
     if (penguins >= 0) wonders.set('penguins', penguins);
     const rinks = this.groups((c) => c?.kind === 'pond');
     const forests = this.groups((c) => TREES.has(c?.kind));
@@ -231,11 +247,11 @@ export class Town {
   groups(test, least = 3) {
     const seen = new Set(), out = [];
     this.cells.forEach((c, i) => {
-      if (seen.has(i) || !test(c)) return;
+      if (seen.has(i) || !test(c, i)) return;
       const group = [i];
       seen.add(i);
       for (const j of group) for (const k of this.grid[j].near) {
-        if (k >= 0 && !seen.has(k) && test(this.cells[k])) { seen.add(k); group.push(k); }
+        if (k >= 0 && !seen.has(k) && test(this.cells[k], k)) { seen.add(k); group.push(k); }
       }
       if (group.length >= least) out.push(group);
     });
