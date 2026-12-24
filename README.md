@@ -48,7 +48,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | |
 | Undo | the tray | `Z` |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
-| Sound: high, low, off | the switch on the stand | Tab to "sound" |
+| Sound: high, low, off | the switch with the sound waves on the stand | Tab to "sound" |
 | Read the card, open the binder | tap them | Tab to them |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
 | Close the binder | tap the table | Escape |

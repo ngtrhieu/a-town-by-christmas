@@ -4,9 +4,11 @@ import { MAT, trs, mul } from './mesh.js';
 import { drawWord } from './letters.js';
 
 const TOP = -3.78, ease = (t) => 1 - (1 - t) ** 3;
-export const PLATE = { a: 0.44, y: -1.26, r: 10.12 }, KNOB = { a: 0.66, y: -1.3, r: 10.1 };
+export const PLATE = { a: 0.44, y: -1.26, r: 10.12 }, KNOB = { a: 0.67, y: -1.3, r: 10.14 }, GROWN = 1.2;
 const SIZES = { card: [7.8, 5.2, 0.05], binder: [6.1, 8.84, 1.05] };
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export class Table {
   constructor(world) {
@@ -16,9 +18,13 @@ export class Table {
     const body = { card: (b) => { const [w, d] = SIZES.card; b.box(0, 0, 0, w, 0.05, d, '#fbf5e9', MAT.bare); sheet(b, w, d, 0.056); },
       binder: (b) => { const [w, d, h] = SIZES.binder; b.box(0, 0, 0, w, 0.14, d, '#1f5a50', MAT.bare); b.box(0.1, 0.14, 0, w - 0.45, h - 0.28, d - 0.35, '#efe4cb', MAT.bare); for (let i = 1; i < 6; i++) b.box(0.1, 0.14 + i * 0.13, 0, w - 0.43, 0.012, d - 0.33, '#c9b78f', MAT.bare); b.box(0, h - 0.14, 0, w, 0.14, d, '#1f5a50', MAT.bare); b.box(-w / 2 + 0.06, 0, 0, 0.22, h, d, '#17463e', MAT.bare); for (const z of [-2.4, 2.4]) b.box(-w / 2 - 0.02, 0.12, z, 0.16, h - 0.24, 0.3, '#d9a441', MAT.metal); sheet(b, w - 0.02, d - 0.02, h + 0.006); } };
     for (const k in SIZES) this.props[k] = { mesh: world.make(body[k]), shade: shade(...SIZES[k]), tex: gfx.paint(null, canvas(2, 2)), t: 0, want: 0, x: 0, z: 0, ry: 0, s: 1, nudge: -9, held: false };
-    this.plate = world.make((b) => { b.box(0, -0.72, -0.06, 1.25, 1.55, 0.12, '#d9a441', MAT.metal); b.box(0, -0.38, 0.05, 0.2, 0.62, 0.05, '#3a1512', MAT.bare); for (const [x, y] of [[-0.5, 0.72], [0.5, 0.72], [-0.5, -0.6], [0.5, -0.6]]) b.gem(x, y, 0.08, 0.05, '#7a4a1c', MAT.metal); });
+    this.plate = world.make((b) => { b.box(0, -0.72, -0.06, 1.25, 1.55, 0.12, '#d9a441', MAT.metal); b.box(0.3, -0.38, 0.05, 0.2, 0.74, 0.05, '#3a1512', MAT.bare); for (const [x, y] of [[-0.5, 0.72], [0.5, 0.72], [-0.5, -0.6], [0.5, -0.6]]) b.gem(x, y, 0.08, 0.05, '#7a4a1c', MAT.metal); });
     this.arm = world.make((b) => { b.bar([0, 0, 0], [0, 0.42, 0.42], 0.13, '#f3e2b8', MAT.metal); b.ball(0, 0.46, 0.46, 0.17, '#b8362b', MAT.bare, 0, 12); });
-    this.notes = [0, 1, 2].map((on) => world.make((b) => { const c = ['#4a2024', '#a8431c', '#ff8a4a'][on], m = on ? MAT.bulb : MAT.bare; b.ball(-0.1, 0.42, 0.07, 0.1, c, m, 0, 9, 0.8); b.bar([-0.015, 0.43, 0.08], [-0.015, 0.74, 0.08], 0.05, c, m); b.bar([-0.015, 0.74, 0.08], [0.15, 0.62, 0.08], 0.06, c, m); }));
+// A crotchet painted on the plate, crossed out when there is nothing to hear; and either side of it waves of sound, one lit for low and three for high.
+    const note = (b, c, m, [x, y, z], s, two, aux = 0) => b.at(x, y, z, () => { for (const o of two ? [-0.17, 0.17] : [0]) { b.ball(o - 0.07, 0, 0, 0.11, c, m, aux, 9, 0.8); b.bar([o + 0.015, 0.01, 0.01], [o + 0.015, 0.4, 0.01], 0.06, c, m, aux); } if (two) b.bar([-0.18, 0.4, 0.01], [0.21, 0.4, 0.01], 0.1, c, m, aux); else b.bar([0.015, 0.4, 0.01], [0.19, 0.25, 0.01], 0.08, c, m, aux); }, { s });
+    this.mark = [0, 1].map((on) => world.make((b) => { note(b, on ? '#8f1d1e' : '#6b4a26', MAT.bare, [-0.3, -0.18, 0.08], 1.45); if (!on) b.bar([-0.56, 0.42, 0.2], [0, -0.26, 0.2], 0.08, '#b8362b', MAT.bare); }));
+    this.waves = [0, 1, 2].map((k) => [0, 1].map((on) => world.make((b) => { const R = 0.92 + k * 0.3, n = 8, w = 0.62; for (const side of [-1, 1]) for (let i = 0; i < n; i++) { const [p, q] = [i, i + 1].map((j) => { const a = (j / n * 2 - 1) * w; return [side * Math.cos(a) * R, Math.sin(a) * R, 0]; }); b.bar(p, q, 0.1, on ? '#ffc766' : '#5a1416', on ? MAT.bulb : MAT.bare, on ? -1 : 0); } }))); // below nought: a bulb that does not dazzle
+    this.tunes = [0, 1].map((two) => world.make((b) => note(b, two ? '#c92a20' : '#f07a1e', MAT.bulb, [0, -0.2, 0], 1, two, -2))); this.air = []; this.next = 0;
     this.layout(true); this.cover('');
   }
   layout(wide, half = 24) { // either side of the globe if there is room, otherwise in front of it
@@ -35,19 +41,24 @@ export class Table {
   }
   update(dt) {
     this.lever += (this.level - 1 - this.lever) * (1 - Math.exp(-dt * 16));
+    if (this.level !== this.was) { if (this.was !== undefined && this.level && !calm) for (let i = 0; i < this.level * 2; i++) this.sing(-i * 0.13); this.was = this.level; } // turned up: a handful at once
+    this.air = this.air.filter((n) => (n.t += dt / 3.4) < 1); if (this.level && !calm && (this.next -= dt) < 0) { this.next = this.level > 1 ? 1.1 : 2.4; this.sing(); }
     for (const p of Object.values(this.props)) p.t = Math.max(0, Math.min(1, p.t + (p.want ? dt * 1.4 : -dt * 2)));
   }
+  sing(t = 0) { this.air.push({ t, two: Math.random() < 0.4 ? 1 : 0, ph: Math.random() * 6, out: 0.3 + Math.random() * 1.7, s: (this.level > 1 ? 2.7 : 2) * (0.85 + Math.random() * 0.3) }); } // a note floats up off the switch
   place(p) { const e = ease(p.t), n = this.w.time - p.nudge, k = n >= 0 && n < 1.6 ? Math.exp(-2.4 * n) : 0; return trs(p.x * (2 - e), TOP + Math.abs(Math.sin(n * 9)) * k * 1.1, p.z + (1 - e) * 16, p.ry + (1 - e) * 1.2 + Math.sin(n * 14) * k * 0.12, 0, 0, p.s); }
   items(room, still) {
-    const solid = [], clear = [], R = (m) => mul(room, m), { a, y, r } = KNOB, at = mul(trs(Math.sin(a) * r, y, Math.cos(a) * r, a), trs(0, 0, 0, 0, -0.34));
-    solid.push({ mesh: this.plate, m: R(at) }, { mesh: this.arm, m: R(mul(at, trs(0, -0.07, 0.02, 0, 0.78 - this.lever * 0.78))) }, { mesh: this.notes[this.level], m: R(at) });
+    const solid = [], clear = [], R = (m) => mul(room, m), { a, y, r } = KNOB, at = mul(trs(Math.sin(a) * r, y, Math.cos(a) * r, a), trs(0, 0, 0, 0, -0.34, 0, GROWN)), t = this.w.time;
+    solid.push({ mesh: this.plate, m: R(at) }, { mesh: this.arm, m: R(mul(at, trs(0.3, -0.02, 0.02, 0, 0.78 - this.lever * 0.78))) }, { mesh: this.mark[this.level ? 1 : 0], m: R(at) });
+    this.waves.forEach((w, k) => { const on = this.level > 1 || (this.level && !k) ? 1 : 0; solid.push({ mesh: w[on], m: R(mul(at, trs(0, 0.02, 0.06 + k * 0.02, 0, 0, 0, on && !still && !calm ? 1 + 0.07 * Math.max(0, Math.sin(t * 4.2 - k * 1.1)) : 1))) }); });
+    if (!still) for (const n of this.air) if (n.t > 0) { const u = n.t, size = n.s * Math.min(1, u * 6) * Math.min(1, (1 - u) * 4); solid.push({ mesh: this.tunes[n.two], m: R(trs(Math.sin(a) * (r + 0.8) + n.out * u + Math.sin(u * 7 + n.ph) * 0.3, y + 1.7 + u * 5, Math.cos(a) * (r + 0.8), 0.2, 0, Math.sin(u * 8 + n.ph) * 0.22, size)) }); }
     if (!still) for (const p of Object.values(this.props)) if (p.t > 0.01 && !p.held) { const m = this.place(p); solid.push({ mesh: p.mesh, m: R(m), tex: p.tex }); m[10] = TOP - 0.01; clear.push({ mesh: p.shade, m: R(m) }); }
     return { solid, clear };
   }
   // The corners of a thing, in the room, for finding it under a finger.
   corners(name) {
     if (name === 'plate') { const { a, r } = PLATE; return [[-a, -1.95], [a, -1.95], [a, -0.55], [-a, -0.55]].map(([q, y]) => [Math.sin(q) * r, y, Math.cos(q) * r]); }
-    if (name === 'switch') { const { a, r } = KNOB; return [[-0.09, -2.3], [0.09, -2.3], [0.09, -0.3], [-0.09, -0.3]].map(([q, y]) => [Math.sin(a + q) * r, y, Math.cos(a + q) * r]); }
+    if (name === 'switch') { const { a, r } = KNOB; return [[-0.18, -2.45], [0.18, -2.45], [0.18, -0.1], [-0.18, -0.1]].map(([q, y]) => [Math.sin(a + q) * r, y, Math.cos(a + q) * r]); }
     const p = this.props[name]; if (p.t < 0.6 || p.held) return null; const [w, d, h] = SIZES[name], m = this.place(p);
     return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, z]) => [0, 1, 2].map((k) => m[k] * x * w / 2 + m[3 + k] * h + m[6 + k] * z * d / 2 + m[9 + k]));
   }

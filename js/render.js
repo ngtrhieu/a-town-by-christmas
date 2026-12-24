@@ -111,7 +111,7 @@ void main(){
   if (uAurora>0. && N.y>.2) c += alb*mix(vec3(.05,.42,.27),vec3(.42,.14,.30),uHue)*uAurora*uNight*N.y*.35*inside*(.7+.3*sin(vP.x*.5+uTime*.6));
   // the water in the globe is very slightly milky
   float far = clamp((dot(vP-BC, normalize(uCam-BC))*-1.+6.)/20.,0.,1.); c = mix(c, mix(uSkyB,uSkyT,.35), far*.22*inside);
-  o = vec4(clamp(sane(c),0.,24.),1.);
+  o = vec4(clamp(sane(c),0.,24.), m==3&&vA<-1.5 ? 0. : 1.); // no alpha: this side of the glass
 }`;
 
 const FULL_VS = `${HEAD} out vec2 vUv; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
@@ -169,7 +169,7 @@ const GLASS_FS = `${HEAD}${COMMON}${RAYS} in vec2 vUv; out vec4 o; uniform sampl
 
 float pane(vec2 p, vec2 c, vec2 s){ vec2 d=abs(p-c)-s; return smoothstep(.02,-.02,max(d.x,d.y)); }
 void main(){
-  vec3 rd=ray(vUv); vec2 b=ball(uCam,rd); vec3 c=texture(uTex,vUv).rgb;
+  vec3 rd=ray(vUv); vec2 b=ball(uCam,rd); vec4 bare=texture(uTex,vUv); vec3 c=bare.rgb;
   if (b.x>0.) { vec3 p=uCam+rd*b.x; if (p.y>.02) {
     vec3 n=(p-BC)/BR; vec2 s=vec2(dot(n,uR),dot(n,uU)); float rim=clamp(length(s),0.,1.); vec3 v=-rd; float ndv=clamp(dot(n,v),0.,1.);
     float bend=pow(rim,12.)*.034; vec2 dir=-s*vec2(uTan.y/uTan.x,1.)*bend/uTan.y*.9; // refraction gathers at the edge
@@ -184,6 +184,7 @@ void main(){
     float win=pane(w,vec2(-.60,.50),vec2(.066,.085))+pane(w,vec2(-.445,.50),vec2(.066,.085))+pane(w,vec2(-.60,.305),vec2(.066,.085))+pane(w,vec2(-.445,.305),vec2(.066,.085));
     c+=win*mix(vec3(1.),uSkyB,.35)*mix(.30,.085,uNight)*(.6+.8*nr.y);
     float low=smoothstep(.93,.99,length(vec2(nr.x+.0,nr.y)))*smoothstep(.2,.9,nr.x)*smoothstep(.35,-.3,nr.y); c+=low*mix(uRoomT,vec3(1.,.75,.5),uNight)*.35*edge;
+    c=mix(bare.rgb,c,clamp(bare.a,0.,1.)); // whatever floats in front is not seen through it
   } }
   o=vec4(sane(c),1.);
 }`;
