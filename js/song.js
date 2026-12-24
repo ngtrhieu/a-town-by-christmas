@@ -23,34 +23,45 @@ const LEVELS = [0, 0.3, 0.8]; // off, low, high
 let ctx, out, wet, choir, volume = 2, off = 0, wait = null;
 export const studio = () => ctx && { ctx, out, wet };
 
+// Browsers start sound only from inside a tap, and Safari is strict about it. Until one has really started, `raw` waits
+// and `ctx` stays empty: the clock runs on, the band waits, and whatever was meant for this very moment is kept for half a second.
+let raw = null, soonest = [];
+export const awake = () => raw?.state === 'running';
+export const soon = (fn) => { if (ctx) fn(); else if (raw) soonest.push([performance.now(), fn]); };
+export const events = { wake: null };
 export function wake(own) { // `own` lets a test bring an offline context
-  // Shaking a phone does not count as permission to make noise; the next touch does.
-  if (!ctx && !own && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-  if (!ctx || own) {
-    ctx = own || new AudioContext();
-    out = ctx.createGain();
-    out.gain.value = LEVELS[volume];
-    const press = ctx.createDynamicsCompressor();
-    out.connect(press).connect(ctx.destination);
-    // The inside of a glass ball: a short, bright, synthetic reverb.
-    const len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = ir.getChannelData(ch);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
-    }
-    wet = ctx.createConvolver();
-    wet.buffer = ir;
-    const g = ctx.createGain();
-    g.gain.value = 0.32;
-    wet.connect(g).connect(out);
-    choir = ctx.createGain(); choir.gain.value = 0; choir.connect(out); choir.connect(wet);
-    off = own ? 0 : performance.now() / 1000 - ctx.currentTime;
-    if (wait) { const w = wait; band(w.at, w.level, w.cast); }
+  if (own) { build(own, true); return; }
+  if (!raw) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; raw = new AudioContext(); raw.onstatechange = up; }
+  if (raw.state !== 'running' && !document.hidden) raw.resume().then(up, () => {}); // an iPhone also calls it 'interrupted', after a phone call
+  up();
+}
+function up() {
+  if (awake() && !ctx) { build(raw); const now = performance.now(); for (const [t, fn] of soonest.splice(0)) if (now - t < 500) fn(); }
+  events.wake?.();
+}
+function build(c, own) {
+  ctx = c;
+  out = ctx.createGain();
+  out.gain.value = LEVELS[volume];
+  const press = ctx.createDynamicsCompressor();
+  out.connect(press).connect(ctx.destination);
+  // The inside of a glass ball: a short, bright, synthetic reverb.
+  const len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
   }
-  if (!own && ctx.state === 'suspended') ctx.resume();
+  wet = ctx.createConvolver();
+  wet.buffer = ir;
+  const g = ctx.createGain();
+  g.gain.value = 0.32;
+  wet.connect(g).connect(out);
+  choir = ctx.createGain(); choir.gain.value = 0; choir.connect(out); choir.connect(wet);
+  off = own ? 0 : performance.now() / 1000 - ctx.currentTime;
+  if (wait) { const w = wait; band(w.at, w.level, w.cast); }
 }
 export const setVolume = (v) => { volume = v; if (ctx) out.gain.setTargetAtTime(LEVELS[v], ctx.currentTime + 0.05, 0.05); };
-export const sleep = (away) => { if (ctx) away ? ctx.suspend() : ctx.resume(); }; // no music from a hidden tab
+export const sleep = (away) => { if (raw) (away ? raw.suspend() : raw.resume()).catch(() => {}); }; // no music from a hidden tab
 export const clock = () => (ctx ? ctx.currentTime + off : performance.now() / 1000); // does not jump when the sound wakes up
 
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -115,7 +126,7 @@ export function hush(fade = 1) {
   setTimeout(() => bus.disconnect(), (fade + 4) * 1000); run = null; clearInterval(timer);
 }
 // How loud the accompaniment is, and how loud the cast is on later rounds.
-export function swell(level, loud = 1) { if (run) { run.bed.gain.setTargetAtTime(level, ctx.currentTime, 0.8); run.loud = loud; } }
+export function swell(level, loud = 1) { if (wait) wait.level = level; if (run) { run.bed.gain.setTargetAtTime(level, ctx.currentTime, 0.8); run.loud = loud; } }
 
 // Write out every bar that starts soon. The margin is wide because drawing a postcard holds up the page.
 export function pump(ahead = 1.6) {

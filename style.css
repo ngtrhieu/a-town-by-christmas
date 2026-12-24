@@ -15,7 +15,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 
 main > section, #hud { position: fixed; opacity: 0; visibility: hidden; transition: opacity .7s, visibility .7s; }
-[data-state="title"] #title, [data-state="play"] #play, [data-state="play"] #hud, [data-state="replay"] #hud, [data-state="finale"] #hud, [data-state="finale"] #finale { opacity: 1; visibility: visible; }
+[data-state="title"] #title, [data-state="play"] #play, [data-state="play"] #hud, [data-state="replay"] #hud, [data-state="replay"] #watching, [data-state="finale"] #hud, [data-state="finale"] #finale { opacity: 1; visibility: visible; }
 
 #title, #finale { pointer-events: none; } :is(#title, #finale) :is(button, a) { pointer-events: auto; } /* what lies on the table can be touched through the words */
 [data-held] :is(#title, #play, #finale) { opacity: 0 !important; transition: opacity .3s; }
@@ -114,6 +114,10 @@ dialog::backdrop { background: #071513b8; }
 .received :is(#msg, #from, #to, #postage, #mark, #pencil, #nudge, .seal) { display: none; }
 .aside { position: absolute; bottom: 14px; padding: 10px 18px; background: var(--paper); color: var(--ink); } .aside:not(:focus-visible) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .gift #how { display: none; } .gift #motion { order: 3; background: none; box-shadow: none; font-size: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 4px; }
+#watching { left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); text-align: center; color: #fff3df; pointer-events: none; text-shadow: 0 1px 12px #06100f; } #watching button { pointer-events: auto; }
+body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #watching button, body:not([data-state="finale"]) #finale button { pointer-events: none; } /* not while they fade */
+#listen { position: fixed; z-index: 2; left: 50%; translate: -50%; top: max(16px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px 8px 14px; background: var(--paper); color: var(--ink); font-size: 17px; white-space: nowrap; box-shadow: 0 3px 14px #0006; } #listen svg { width: 24px; height: 24px; color: var(--red); }
+[data-state="replay"] #listen { top: auto; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 56px); } body:not([data-state="title"], [data-state="replay"]) #listen, [data-held] #listen { display: none; }
 #cue { text-shadow: 0 1px 12px #06100f; text-wrap: balance; } [hidden] { display: none !important; }
 
 @media (max-width: 760px), (max-aspect-ratio: 1) {

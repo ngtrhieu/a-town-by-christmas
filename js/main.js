@@ -2,7 +2,7 @@ import { Renderer, camera, rayOf, FOV } from './render.js';
 import { World } from './world.js';
 import { Town, WONDERS, DAYS, SAMPLES, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
-import { play, murmur } from './sounds.js';
+import { play as sound, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
 import { drawFront, drawBack, drawStamp, postmark, hand, ideas, pictures, DEFAULT_MSG } from './card.js';
 import { drawWord } from './letters.js';
@@ -11,6 +11,7 @@ const { BARS } = song;
 
 
 const $ = (id) => document.getElementById(id);
+const play = (...a) => song.soon(() => sound(...a));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = $('globe');
 let gfx, world;
@@ -149,19 +150,24 @@ function finish(at) {
   $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Pick it up and write it.';
   go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1;
 }
-function shake(power = 1) { world.stir(power); song.whoosh(power); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
+function shake(power = 1) { world.stir(power); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
 // The town plays its own arrangement; each plot hops on the bar it was built.
 const cast = (t) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
 const LOUD = 1.15; // the accompaniment once the building is done
 function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, cast(town)); }
 // A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts with the first touch, since browsers allow no sound before that.
-let sung = false; function serenade() { if (gift && state === 'title' && !sung) { sung = true; perform(); } }
+let sung = false; function serenade(asked) { if ((gift || asked) && state === 'title' && !sung) { sung = true; perform(); } }
 function replay(g) { // a town that arrived by post builds itself in time with the music
   const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
   show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('cue').textContent = 'The postcard and the stamps are yours to keep.'; $('again').textContent = 'Watch it go up again'; } };
   song.band(show.at, 0.9, cast(whole));
+}
+let skipped = -1e4; // a second tap on Skip lands on whatever takes its place
+function skip() { // the rest of the days at once; the music carries on from where it was
+  if (state !== 'replay' || !show?.build) return; const { build: taps, bar, then } = show; show = null; skipped = performance.now();
+  taps.slice(bar).forEach((t) => town.place(...t)); world.show(town); song.swell(LOUD, 0.45); then();
 }
 function conduct() {
   if (!show) return; const t = song.clock(), taps = show.build || town.taps, n = DAYS * town.per;
@@ -215,8 +221,8 @@ function rename() {
   if (gift || !['play', 'finale'].includes(state)) { play('clank', 0.6); return; }
   town.rename(); world.name(town.name); play('clank', 0.8); play('chime', 0.4); tell(); if (state === 'finale') { $('bye').textContent = `Merry Christmas from ${town.name}`; fronts = {}; print(); }
 }
-function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); $('sound').textContent = `Sound: ${['off', 'low', 'high'][v]}`; } // high, low, off, and round again
-const use = { plate: rename, switch: () => volume(), card: () => pick('card'), binder: () => pick('binder') };
+function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); $('sound').textContent = `Sound: ${['off', 'low', 'high'][v]}`; song.events.wake?.(); } // high, low, off, and round again
+const use = { plate: rename, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
 
 // ---------- the postcard ----------
 let posted = '', turned = false;
@@ -316,10 +322,19 @@ $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.do
 function begin() { song.wake(); start(); }
 $('begin').onclick = begin;
 $('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : perform()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
-$('sound').onclick = () => volume();
+$('skip').onclick = skip;
+$('sound').onclick = () => { aloud(); volume(); };
+// Any touch at all may start the sound. An iPhone with its silent switch on still plays nothing, and does not say so,
+// so there is a button (and the lever on the stand) for asking out loud: that counts as media, which the switch leaves alone.
+const phone = matchMedia('(pointer: coarse)').matches, session = navigator.audioSession; let loud = store.get('loud', false);
+function aloud() { loud = true; store.set('loud', true); if (session) try { session.type = 'playback'; } catch { /* an older Safari */ } setTimeout(ask, 350); } // not while the tap is still on it
+function ask() { $('listen').hidden = !phone || !world.table.level || (song.awake() && (!session || loud)); $('listen').lastChild.textContent = song.awake() ? 'No sound? Tap here' : 'Turn on the sound'; }
+for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, (e) => { if (e.target.closest?.('#listen') && k !== 'pointerdown') aloud(); if (!song.awake()) song.wake(); }, { capture: true, passive: true });
+$('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
+song.events.wake = () => setTimeout(ask, 350); if (loud) aloud(); ask();
 $('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
-$('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => start();
+$('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
 for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
 let jolts = [], shook = 0; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
   const a = e.acceleration, now = performance.now(); if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
