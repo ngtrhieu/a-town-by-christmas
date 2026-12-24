@@ -60,7 +60,7 @@ export class Binder {
   }
 
   page(i) {
-    const p = make('div', 'page'); if (i < 0 || i >= this.pages) return p; const top = make('h3', '', i % 2 ? '' : this.title); top.style.fontFamily = typeface(this.title); p.append(top); const ol = make('ol');
+    const p = make('div', 'page'); if (i < 0 || i >= this.pages) return p; const top = make('h3', '', i % 2 && this.step === 2 ? '' : this.title); top.style.fontFamily = typeface(this.title); p.append(top); const ol = make('ol');
     this.list.slice(i * 6, i * 6 + 6).forEach((w, k) => { const li = make('li'), name = make('b'); li.dataset.k = i * 6 + k; li.tabIndex = w.pic ? 0 : -1; if (w.pic) { li.append(this.picture(w.pic)); li.setAttribute('role', 'button'); li.firstChild.style.rotate = `${Math.sin((i * 6 + k) * 7) * 2.6}deg`; } else li.append(make('i', '', '?')); li.className = `${w.pic ? 'got' : ''}${w.old ? ' old' : ''}`; name.textContent = w.pic ? w.name : ''; li.append(make('p', '', name, make('span', '', w.hint), ...(w.pic && w.when ? [make('time', '', w.when)] : []))); ol.append(li); });
     p.append(ol, make('span', 'folio', `${i + 1}`)); return p;
   }
