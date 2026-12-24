@@ -3,7 +3,7 @@ import { rng } from './grid.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const RIM = 12.4, WATERLINE = -0.2;
+export const RIM = 12.4, WATERLINE = -0.2, SUMMIT = 2.8;
 
 export const sideMid = (poly, i) => [(poly[i][0] + poly[(i + 1) % 4][0]) / 2, (poly[i][1] + poly[(i + 1) % 4][1]) / 2];
 export const centre = (poly) => [0, 1].map((k) => poly.reduce((s, p) => s + p[k], 0) / 4);
@@ -49,7 +49,7 @@ export function way(grid, from, to, cost) {
   return null;
 }
 
-export const flat = (grid) => ({ kind: grid.map(() => 'flat'), h: grid.map(() => 0), river: null, peaks: [], at: () => 0, valley: () => [0, 0] });
+export const flat = (grid) => ({ kind: grid.map(() => 'flat'), h: grid.map(() => 0), river: null, peaks: [], built: [], at: () => 0, valley: () => [0, 0] });
 
 export function makeLand(seed, grid) {
   const r = rng(seed * 613 + 29), kind = grid.map(() => 'flat'), h = grid.map(() => 0);
@@ -58,9 +58,7 @@ export function makeLand(seed, grid) {
   const a = -Math.PI / 2 + (r() - 0.5) * 1.5, top = [Math.cos(a) * 6.4, Math.sin(a) * 6.4], far = (i) => Math.hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
   const near = grid.map((_, i) => i).sort((p, q) => far(p) - far(q)).slice(0, 10), peaks = [near[0]];
   for (const i of peaks) for (const j of grid[i].near) if (near.includes(j) && !peaks.includes(j)) peaks.push(j);
-  const reach = Math.max(...peaks.map(far)) + 0.4;
-  peaks.forEach((i) => { kind[i] = 'peak'; h[i] = 1.2 + 2.5 * (1 - far(i) / reach) ** 1.15; });
-  peaks.sort((p, q) => h[q] - h[p]);
+  peaks.sort((p, q) => far(p) - far(q)); peaks.forEach((i) => { kind[i] = 'peak'; });
 
   // The river: out of the mountain's foot, across the town, away under the glass at the front.
   const foot = grid.map((_, i) => i).filter((i) => kind[i] === 'flat' && !grid[i].near.includes(-1) && grid[i].near.some((j) => kind[j] === 'peak')).sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c));
@@ -78,28 +76,35 @@ export function makeLand(seed, grid) {
   { const p = pts.at(-1), l = Math.hypot(...p); pts.push([p[0] / l * RIM, p[1] / l * RIM]); }
   const river = { cells, span, sides, ...line(pts) }, course = [...Array(91)].map((_, i) => river.at(river.L * i / 90));
 
-  // Every plot is a level terrace; the ground between them slopes from one to the next.
-  const pads = grid.map((g) => g.poly.map((p) => [g.c[0] + (p[0] - g.c[0]) * 0.74, g.c[1] + (p[1] - g.c[1]) * 0.74]));
-  const off = (pad, x, z) => {
-    let s = 0, inside = true, best = 1e9;
-    for (let i = 0; i < 4; i++) {
-      const [px, pz] = pad[i], [qx, qz] = pad[(i + 1) % 4], dx = qx - px, dz = qz - pz, c = Math.sign(dx * (z - pz) - dz * (x - px)), t = clamp(((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz));
-      if (s && c && c !== s) inside = false; s = c || s; best = Math.min(best, Math.hypot(x - px - dx * t, z - pz - dz * t));
-    }
-    return inside ? 0 : best;
-  };
+  // One long slope from the summit to wherever the mountain ends, gentle enough to ski down. Whatever is
+  // built on it gets a level place to stand, and the river leaves over a ledge.
+  const T = grid[peaks[0]].c, size = Math.max(...peaks.flatMap((i) => grid[i].poly.map((p) => Math.hypot(p[0] - T[0], p[1] - T[1]))));
+  const gap = (x, z, p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t); };
+  const inside = (poly, x, z) => { let s = 0; for (let i = 0; i < 4; i++) { const p = poly[i], q = poly[(i + 1) % 4], c = Math.sign((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])); if (s && c && c !== s) return false; s = c || s; } return true; };
+  const hem = peaks.flatMap((i) => grid[i].near.flatMap((j, e) => (j >= 0 && kind[j] === 'peak' ? [] : [[grid[i].poly[e], grid[i].poly[(e + 1) % 4]]])));
+  const cone = (x, z) => { let e = 9; for (const [p, q] of hem) e = Math.min(e, gap(x, z, p, q)); const d = Math.hypot(x - T[0], z - T[1]); return SUMMIT * (e / (e + d)) ** 1.08; };
+  const source = grid[cells[0]].near[spring], S = grid[source].poly, lipSide = grid[source].near.indexOf(cells[0]), lipAt = sideMid(S, lipSide), lipIn = sideIn(S, lipSide), ledge = Math.max(1.25, cone(...grid[source].c));
+  const shelf = (x, z) => { let o = 9; for (let i = 0; i < 4; i++) if (i !== lipSide) o = Math.min(o, gap(x, z, S[i], S[(i + 1) % 4])); return ledge * smooth(0, 0.6, o) * smooth(0.1, 0.4, (x - lipAt[0]) * lipIn[0] + (z - lipAt[1]) * lipIn[1]); };
+  peaks.forEach((i) => { h[i] = i === source ? ledge : cone(...grid[i].c); });
+  const pads = new Map(peaks.map((i) => [i, grid[i].poly.map((p) => [0, 1].map((k) => grid[i].c[k] + (p[k] - grid[i].c[k]) * 0.68))]));
+  const land = { kind, h, river, peaks, source, built: [], fall: { at: lipAt, in: lipIn, h: ledge } };
   const hill = (x, z) => {
-    if (Math.hypot(x - top[0], z - top[1]) > reach + 4) return 0;
-    let sum = 0, w = 0;
-    grid.forEach((g, i) => { if (Math.hypot(x - g.c[0], z - g.c[1]) > 4) return; const d = off(pads[i], x, z), k = 1 / (d * d + 0.0006) ** 1.4; sum += k * h[i]; w += k; });
-    return w ? (sum / w) * (1 - smooth(10.2, 12, Math.hypot(x, z))) : 0;
+    if (Math.hypot(x - T[0], z - T[1]) > size) return 0;
+    const i = peaks.find((j) => inside(grid[j].poly, x, z)); if (i === undefined) return 0;
+    let up = cone(x, z); if (i === source) up = Math.max(up, shelf(x, z)); if (!land.built.includes(i)) return up;
+    const pad = pads.get(i), d = inside(pad, x, z) ? 0 : Math.min(...pad.map((p, k) => gap(x, z, p, pad[(k + 1) % 4]))); return up + (h[i] - up) * (1 - smooth(0, 0.34, d));
   };
-  const at = (x, z) => { let d = 9; for (const p of course) d = Math.min(d, Math.hypot(x - p[0], z - p[1])); const up = hill(x, z); return up - 0.55 * (1 - smooth(0.34, 0.86, d)) * (1 - clamp(up * 2.5)); };
+  land.at = (x, z) => { let d = 9; for (const p of course) d = Math.min(d, Math.hypot(x - p[0], z - p[1])); const up = hill(x, z); return up - 0.55 * (1 - smooth(0.34, 0.86, d)) * (1 - clamp(up * 2.5)); };
 
   // Corners where only level plots meet: somewhere for a ski run to end.
   const corners = new Map();
   grid.forEach((g, i) => g.poly.forEach((p) => { const k = p.map((v) => v.toFixed(3)).join(); const e = corners.get(k) || { p, ok: true }; e.ok &&= kind[i] === 'flat'; corners.set(k, e); }));
   const landings = [...corners.values()].filter((e) => e.ok && Math.hypot(...e.p) < 9).map((e) => e.p);
-  const valley = (i, want = 3.4) => { const c = grid[i].c; return landings.reduce((b, p) => { const s = Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - want) + Math.hypot(...p) * 0.12; return !b || s < b[0] ? [s, p] : b; }, null)[1]; };
-  return { kind, h, river, peaks, at, valley };
+  const wet = (p) => course.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.75), known = new Map();
+  land.valley = (i, want = 3.4) => { // about so far away, and not through the river
+    const c = grid[i].c, key = `${i}:${want}`; if (known.has(key)) return known.get(key); let best = null;
+    for (const p of landings) { let s = Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - want) + Math.hypot(...p) * 0.12; for (let k = 1; k <= 10; k++) if (wet([c[0] + (p[0] - c[0]) * k / 10, c[1] + (p[1] - c[1]) * k / 10])) s += 0.8; if (!best || s < best[0]) best = [s, p]; }
+    known.set(key, best[1]); return best[1];
+  };
+  return land;
 }

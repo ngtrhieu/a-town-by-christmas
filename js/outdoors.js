@@ -46,12 +46,15 @@ function chalet(m, ctx, w, d, floors, wall) {
 
 const OUT = {
   // ---------- the mountain ----------
-  crag(m, ctx) {
-    const { r } = ctx, tall = ctx.first ? 1.9 : 0.5 + r() * 0.9;
-    rock(m, r, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3, ctx.first ? 1.12 : 0.5 + r() * 0.25, tall);
-    if (ctx.first) { rock(m, r, 0.55, 0.3, 0.5, 1.3); rock(m, r, -0.5, -0.25, 0.55, 1.6); }
-    else for (let i = 0; i < 4; i++) { const a = r() * TAU, d = 0.55 + r() * 0.25; if (i < 2) conifer(m, r, Math.cos(a) * d, Math.sin(a) * d, 0.5 + r() * 0.7, { tint: 0.3 }); else rock(m, r, Math.cos(a) * d, Math.sin(a) * d, 0.2, 0.25 + r() * 0.2); }
-    ctx.top = tall * 0.6;
+  crag(m, ctx) { // rock at the summit and round the back; open snow down the front, and nothing at all on a ski run
+    const { r } = ctx, on = (x, z, fn, room) => ctx.free(x, z, room) && fn(ctx.ground(x, z)); ctx.top = 0.2;
+    if (ctx.first) { rock(m, r, 0, 0, 1.12, 1.95, -0.8); rock(m, r, 0.52, 0.28, 0.5, 1.0, ctx.ground(0.52, 0.28) - 0.25); rock(m, r, -0.48, -0.25, 0.55, 1.2, ctx.ground(-0.48, -0.25) - 0.25); ctx.top = 1.2; return; }
+    if (ctx.spring) return;
+    const spin = r() * TAU, n = ctx.back ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = spin + (i / n) * TAU, d = 0.45 + r() * 0.3, x = Math.cos(a) * d, z = Math.sin(a) * d, big = r(), tint = r();
+      if (i < (ctx.back ? 2 : 1)) on(x, z, (y) => rock(m, r, x, z, (ctx.back ? 0.36 : 0.2) + big * 0.14, (ctx.back ? 0.6 : 0.25) + big * 0.35, y - 0.05), 0.75); else on(x, z, (y) => conifer(m, r, x, z, 0.55 + tint * 0.7, { tint: 0.3, y: y - 0.04 }), 0.6);
+    }
   },
   lodge(m, ctx) {
     const { r, n } = ctx; let k;
@@ -84,8 +87,8 @@ const OUT = {
   },
   alpine(m, ctx) {
     const { r, n } = ctx, k = 3 + n * 2, spin = r() * TAU;
-    for (let i = 0; i < k; i++) { const a = spin + (i / k) * TAU, d = i ? 0.35 + r() * 0.4 : 0.05; conifer(m, r, Math.cos(a) * d, Math.sin(a) * d, (i ? 1.0 : 1.7) + r() * 0.5 + n * 0.3, { tint: 0.4 }); }
-    rock(m, r, 0.6, -0.5, 0.25, 0.4); ctx.top = 2 + n * 0.3;
+    for (let i = 0; i < k; i++) { const a = spin + (i / k) * TAU, d = i ? 0.35 + r() * 0.4 : 0.05; conifer(m, r, Math.cos(a) * d, Math.sin(a) * d, (i ? 1.0 : 1.7) + r() * 0.5 + n * 0.3, { tint: 0.4, y: ctx.ground(Math.cos(a) * d, Math.sin(a) * d) - 0.03 }); }
+    rock(m, r, 0.6, -0.5, 0.25, 0.4, ctx.ground(0.6, -0.5)); ctx.top = 2 + n * 0.3;
   },
   yeti(m, ctx) {
     const { r } = ctx, fur = '#e4f0fa', skin = '#7fa3c4', tuft = (b, x, y, z, R, n) => { for (let i = 0; i < n; i++) { const u = r() * 2 - 1, a = r() * TAU, q = Math.sqrt(1 - u * u), d = [q * Math.cos(a), u, q * Math.sin(a)]; b.tri([x + d[0] * R * 0.96 + 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 0.96 - 0.06, y + d[1] * R * 0.96, z + d[2] * R * 0.96], [x + d[0] * R * 1.16, y + d[1] * R * 1.1 - 0.13, z + d[2] * R * 1.16], fur, MAT.bare); } };
@@ -127,7 +130,6 @@ const OUT = {
   stream(m, ctx) {
     const { r } = ctx, P = ctx.flow;
     for (let i = 0; i < 6; i++) { const a = aside(ctx, P, (r() < 0.5 ? 0.62 : -0.62), 0.1 + r() * 0.8), k = r(); if (k < 0.45) m.ball(a.x, -0.08, a.z, 0.09 + r() * 0.1, mix(STONE, '#5d6068', r()), 0, 0, 7, 0.7); else if (k < 0.7) for (let j = 0; j < 4; j++) { const x = a.x + (r() - 0.5) * 0.2, z = a.z + (r() - 0.5) * 0.2; m.bar([x, -0.1, z], [x + r() * 0.05, 0.22 + r() * 0.2, z], 0.018, '#a98b52', MAT.bare); m.ball(x + 0.02, 0.36, z, 0.026, '#6b4a2c', MAT.bare, 0, 5, 2); } }
-    if (r() < 0.6) { const c = along(P, r()), k = 0.12 + r() * 0.12; m.at(c.x, WATER + 0.01, c.z, () => m.cyl(0, 0, 0, k, k * 0.9, 0.05, 7, '#dff1ff', MAT.ice, 0.1), { ry: r() * 3 }); }
     if (r() < 0.5) { const a = aside(ctx, P, 0.78, r()); conifer(m, r, a.x, a.z, 0.5 + r() * 0.5); } ctx.top = 0.05;
   },
   watermill(m, ctx) {

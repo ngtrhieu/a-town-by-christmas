@@ -25,7 +25,7 @@ Materials change each other, and order matters: a light on a pine is a Christmas
 | Light | a lamp | a ski lift | floating lanterns |
 | Track | a railway | a tunnel | a railway bridge |
 
-**Trains** run once the track makes a loop or reaches the edge of the globe. If the line just stops, the train stops too, and goes back the way it came. Lines may cross.
+**The train** comes once the track makes a loop, or runs from one edge of the globe to another. There is only one, it takes the longest way round it can find, and it never backs up. Track that leads nowhere waits. Lines may cross.
 
 There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
@@ -46,6 +46,8 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Rename the town | tap the nameplate | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand | Tab to "sound" |
 | Read the card, open the binder | tap them | Tab to them |
+| Turn a page of the binder | its curled corner, or swipe | left and right arrows |
+| Close the binder | the ribbon, or the table | Escape |
 
 ## The postcard
 

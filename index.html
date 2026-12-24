@@ -71,8 +71,12 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="binder" aria-label="Stamp binder">
-  <div id="book"></div>
-  <div class="row"><button id="prev" class="quiet">Back</button><span id="leafno" role="status"></span><button id="next" class="quiet">Next page</button><button class="primary down-again">Put it down</button></div>
+  <div id="book">
+    <div class="board"><div id="right"></div></div>
+    <button id="ribbon" type="button" aria-label="Close the binder and put it down"><span>close</span></button>
+    <div class="board flap"><div id="left"></div><div id="cover" aria-hidden="true"><b></b></div></div>
+  </div>
+  <p id="leafno" class="unseen" role="status"></p>
 </dialog>
 
 <dialog id="card" aria-label="Your postcard">

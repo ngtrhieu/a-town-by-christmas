@@ -21,7 +21,7 @@ try { gfx = new Renderer(canvas); world = new World(gfx); } catch (e) {
 let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'globe', message = { to: '', from: '', msg: '' }, pics = {}, fronts = {}, held = null;
 const view = { yaw: 0.5, pitch: 0.3, zoom: 1, want: 1, at: [0, 0], spin: 0, sx: 0, sy: 0, fit: 1, jolt: 0, joltV: 0 };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('atbc.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('atbc.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const album = store.get('album', {});
+const album = store.get('album', {}); for (const id in album) if (!wonder(id)) delete album[id];
 
 // ---------- the eye ----------
 const wide = () => innerWidth > 760 && innerWidth > innerHeight;
@@ -77,7 +77,7 @@ function portrait(id, w = 220, h = 280) { // a stamp-sized picture of one wonder
   if (['skilift', 'cablecar', 'toboggan', 'skijump'].includes(id)) { dist *= 1.7; target = target.map((v, i) => (i === 1 ? v * 0.8 : v * 0.86)); }
   if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11 * k; if (id === 'crossing' || id === 'trestle' || id === 'tunnel') pitch = 0.6;
   if (HIGH[id]) { target = [0, 6.4, 0]; dist = 27; pitch = 0.1; }
-  if (['railway', 'twotrains', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = id === 'twotrains' ? world.life.trains[1] : world.life.trains.find((t) => id === 'railway' || t.route.express), t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, 0.7 * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
+  if (['railway', 'roundtrip', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = world.life.trains[0], t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, 0.7 * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
   if (id === 'sleigh') { const t = world.actors.find((a) => a.kind === 'sleigh'); if (t) { const m = t.move(world.time); target = [m[9] * k, (m[10] + 0.3) * k, m[11] * k]; dist = 9 * k; yaw = Math.atan2(m[9], m[11]); } }
   const born = plot.born; plot.born = -9;
   const pic = shot({ w, h, yaw, pitch, dist, target, glass: false, bright: 1 }); plot.born = born; Object.assign(world, { sleighBorn, railBorn });
@@ -121,7 +121,7 @@ let cursor = -1;
 const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
 const HINTS = {
   0: 'Tap the snow to build. Two things go up each day.', 1: 'Try building on top of something. Light on a pine is a Christmas tree.', 3: 'The mountain and the river turn everything into something else.',
-  5: 'Lay track from the edge of the world, or in a loop, and a train will come.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
+  5: 'Lay track from one edge to another, or in a loop, and the train will come.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
   20: 'Not the right name? Tap the plate on the stand.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
 function build(cell) {
@@ -188,21 +188,21 @@ function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts.globe) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
   if (what === 'card') openCard(); else openBinder(); dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
-  const r = box.getBoundingClientRect(), c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
-  box.style.setProperty('--dx', `${c[0] - r.left - r.width / 2}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', w / r.width); if (world.table.props[what]) world.table.props[what].held = true;
+  box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
+  const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { $('book').classList.add('shut', 'fresh'); setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
 // On a phone the tap that picks something up arrives a second time, as a click on whatever has just opened under the finger.
 let lifted = -1, pressed = 0; addEventListener('pointerdown', () => (pressed = performance.now()), true);
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function down() {
-  const what = held; if (!what) return; const dlg = $(what); if (what === 'card' && !gift && face !== 'back') world.table.picture(fronts[face]); play('page', 0.9);
-  dlg.classList.add('down'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); }, still ? 0 : 380);
+  const what = held; if (!what || $(what).classList.contains('down')) return; const dlg = $(what); if (what === 'card' && !gift && face !== 'back') world.table.picture(fronts[face]); play('page', 0.9);
+  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() {
   const came = !!gift; $('card').classList.toggle('received', came); view.want = 1;
   $('to').value = message.to; $('from').value = message.from; $('msg').value = message.msg; $('msg').placeholder = DEFAULT_MSG; $('note').textContent = NOTE; ink(); turn('globe'); if (came) setTimeout(() => held === 'card' && face === 'globe' && turn('back'), 1900);
 }
-const NOTE = $('note').textContent, binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
+const NOTE = $('note').textContent, binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9); binder.onclose = down;
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
   const list = WONDERS.map((w) => ({ ...w, pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); binder.open(list, gift ? `Stamps from ${sent.name}` : `Stamps of ${town.name}`);

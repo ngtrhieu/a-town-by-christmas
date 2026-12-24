@@ -68,7 +68,16 @@ void main(){
   }
   if (m==5 || m==13) {
     vec2 q = vP.xz; float cr = smoothstep(.05,.0,abs(noise(q*2.6)-.5))*.35 + smoothstep(.02,.0,abs(noise(q.yx*5.+3.)-.5))*.25;
-    if (m==13) { N = normalize(N+vec3(sin(q.x*14.+uTime*1.7),0.,cos(q.y*13.-uTime*1.4))*.09); refl=.45; }
+    if (m==13 && vA>.5) { // a river: x along, y across, z how white. Two speeds, blended, so that nothing shears
+      float s=vC.x, a=vC.y, w=vC.z, t=uTime;
+      float slow=noise(vec2(a*3.2+sin(s*1.3)*.4, s*1.5-t*.95)), quick=noise(vec2(a*8.+slow*1.5, s*3.2-t*2.1)), fine=noise(vec2(a*17., s*6.5-t*3.1));
+      float line=smoothstep(.60,.80,quick*.65+slow*.35)*.55 + smoothstep(.70,.88,fine)*.3 + smoothstep(.40,.60,abs(a)+(quick-.5)*.18)*.5;
+      float rush=.45*noise(vec2(a*15., s*2.6-t*4.6))+.55*noise(vec2(a*31.+4., s*4.4-t*7.2));
+      float foam=mix(clamp(line,0.,1.)*.62, .28+.95*smoothstep(.25,.7,rush), smoothstep(.62,1.,w)); foam=clamp(foam+smoothstep(.1,.55,w)*(1.-smoothstep(.6,1.,w))*smoothstep(.42,.62,quick)*.8,0.,1.);
+      alb = mix(mix(vec3(.012,.10,.17),vec3(.04,.26,.36),slow), vec3(.80,.90,.96), foam); emit += alb*uNight*(.05+.16*foam);
+      N = normalize(N+vec3(slow-.5,0.,quick-.5)*.5*(1.-w*.6)); refl=mix(.34,.04,foam);
+    }
+    else if (m==13) { N = normalize(N+vec3(sin(q.x*14.+uTime*1.7),0.,cos(q.y*13.-uTime*1.4))*.09); refl=.45; }
     else { alb = mix(alb,vec3(.95,.98,1.),cr*step(.9,abs(N.y))); refl=.3; emit += vC*vA*(.12+uNight*.85); }
     spec=.9; shine=90.;
   }

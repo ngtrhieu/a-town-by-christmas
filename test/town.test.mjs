@@ -43,7 +43,8 @@ test('every wonder can be built', () => {
   for (const m of ALL) put([mid, T], [mid, m]);
   for (const m of [P, I, L]) put([mid, m], [a, m], [b, m]);
   put([mid, H], [mid, L], [a, I]); put([mid, H], [mid, I], [a, I]); put([a, H], [b, H], [c, H]); put([up, T], [wet, T], [mid, T], [mid, T]);
-  put(...[mid, ...grid[mid].near].map((i) => [i, T])); keep(dream(1));
+  put(...[mid, ...grid[mid].near].map((i) => [i, T])); for (let s = 0; s < 6; s++) keep(dream(s));
+  for (const e of near(mid)) for (const f of near(mid)) { const g = e !== f && grid[e].near.find((i) => i !== mid && grid[f].near.includes(i) && flat.includes(i)); if (g) put([mid, T], [e, T], [g, T], [f, T]); }
   const rim = flat.filter((i) => grid[i].near.includes(-1)), one = rim[0], two = rim.find((i) => i !== one && !grid[i].near.includes(one)); put([one, T], [two, T]);
   assert.deepEqual(WONDERS.map((w) => w.id).filter((id) => !seen.has(id)), []); assert.equal(new Set(WONDERS.map((w) => w.id)).size, WONDERS.length);
 });
@@ -56,13 +57,14 @@ test('materials combine by order, and the land has its say', () => {
   assert.equal(make('peak', L, L), 'cablecar'); assert.equal(make('peak', H, H, H), 'hotel'); assert.equal(make('river', P, P), 'coveredbridge'); assert.equal(make('flat', T, H), 'station'); assert.equal(make('flat', H, T), 'station');
 });
 
-test('a train needs a loop, or a way in from outside', () => {
+test('one train, and only on a loop or right across the globe', () => {
   for (let seed = 0; seed < 40; seed++) {
     const { grid, land } = new Town(seed), flat = plots(new Town(seed), 'flat'), inside = flat.filter((i) => !grid[i].near.includes(-1)), rim = flat.find((i) => grid[i].near.includes(-1) && grid[i].near.some((j) => inside.includes(j)));
     assert.equal(lay(new Town(seed), [inside[0]]).length, 0, 'a scrap of track in the middle of nowhere');
-    const [line] = lay(new Town(seed), [rim, grid[rim].near.find((j) => inside.includes(j))]); assert.equal(line.end, 'stop', 'in from the edge, then back again'); assert.equal(line.loop, false);
+    assert.equal(lay(new Town(seed), [rim, grid[rim].near.find((j) => inside.includes(j))]).length, 0, 'in from the edge, and no way out');
+    const across = dream(seed).look.lines; assert.ok(across.length <= 1); if (across[0] && !across[0].loop) for (const end of [0, across[0].L]) assert.ok(Math.hypot(...across[0].at(end)) > 8.5, `seed ${seed}: a line that ends in the middle of town`);
     let ring = null; for (const a of inside) for (const b of grid[a].near) for (const c of grid[b]?.near ?? []) for (const d of grid[c]?.near ?? []) if (!ring && new Set([a, b, c, d]).size === 4 && [b, c, d].every((i) => inside.includes(i)) && grid[d].near.includes(a)) ring = [a, b, c, d];
-    if (ring) { const [loop] = lay(new Town(seed), ring); assert.equal(loop.loop, true); assert.equal(loop.cells.length, 4); }
+    if (ring) { const [loop] = lay(new Town(seed), ring); assert.equal(loop.loop, true); assert.equal(loop.cells.length, 4); assert.equal(new Set([...ring, rim]).size > 4 ? lay(new Town(seed), [...ring, rim]).length : 1, 1, 'never a second train'); }
     assert.ok(land);
   }
 });
@@ -70,7 +72,7 @@ test('a train needs a loop, or a way in from outside', () => {
 test('trains stay on the ground plan, whatever is laid', () => {
   for (let seed = 0; seed < 25; seed++) {
     const town = new Town(seed), n = town.grid.length; for (let i = 0; i < 40; i++) town.place((seed * 7 + i * 31) % n, T);
-    for (const line of town.look.lines) for (let s = 0; s <= line.L; s += 0.5) { const p = line.at(s); assert.ok(p.every(Number.isFinite) && Math.hypot(...p) < 12.6, `seed ${seed}: ${p}`); }
+    assert.ok(town.look.lines.length <= 1); for (const line of town.look.lines) for (let s = 0; s <= line.L; s += 0.5) { const p = line.at(s); assert.ok(p.every(Number.isFinite) && Math.hypot(...p) < 12.6, `seed ${seed}: ${p}`); }
     const used = town.look.lines.flatMap((l) => l.cells), crossings = new Set([...town.look.track].filter(([, t]) => t.sides.length === 4).map(([i]) => i)); used.forEach((c, i) => crossings.has(c) || assert.equal(used.indexOf(c), i, 'two trains never share a plain stretch'));
   }
 });

@@ -61,7 +61,7 @@ export const WONDERS = [
   ['skaters', 'The Skating Rink', 'Three ponds in a row are begging for it.'],
   ['reindeer', 'The Reindeer', 'They only trust a real forest: three plots of pine.'],
   ['market', 'The Christmas Market', 'Leave an empty plot with houses on three sides.'],
-  ['railway', 'The Railway', 'Lay track in a loop, or bring it in from the edge of the world.'],
+  ['railway', 'The Railway', 'Lay track in a loop, or from one edge of the world to another.'],
   ['fireworks', 'The Fireworks', 'Three lamps side by side. Stand back.'],
   ['sleigh', 'The Sleigh', 'Finish the twenty-fourth day.'],
   ['lodge', 'The Ski Lodge', 'A house with its feet in the mountain.'],
@@ -86,7 +86,7 @@ export const WONDERS = [
   ['tunnel', 'The Mountain Tunnel', 'The railway does not go round.'],
   ['trestle', 'The Railway Bridge', 'The railway does not get its feet wet.'],
   ['crossing', 'The Crossing', 'Two lines, one plot, four ways out.'],
-  ['twotrains', 'Two Trains', 'One railway is never enough.'],
+  ['roundtrip', 'The Round Trip', 'Bring the railway back to where it began.'],
   ['express', 'The Christmas Express', 'Lay track on track, in gold.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
 export const wonder = (id) => WONDERS.find((w) => w.id === id);
@@ -207,7 +207,7 @@ export class Town {
       first('tunnel', (c, k) => c.rail && land.kind[k] === 'peak'); first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
       first('express', (c) => c.rail === 2); first('crossing', (_, k) => track.get(k)?.sides.length === 4);
       if (lines[0]) wonders.set('railway', lines[0].cells[0]);
-      if (lines[1]) wonders.set('twotrains', lines[1].cells[0]);
+      if (lines[0]?.loop) wonders.set('roundtrip', lines[0].cells[0]);
     }
     const ark = cells.findIndex((c, i) => c?.kind === 'ship' && land.kind[i] === 'peak');
     if (ark >= 0) wonders.set('ark', ark);

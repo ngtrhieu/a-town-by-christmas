@@ -44,6 +44,18 @@ export const REACT = {
 };
 const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', train: 'whistle', swan: 'honk', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
 
+// Where people ski: from as high as they can get, past the door, and out on to the level.
+export const RUNS = { lodge: 3.4, hotel: 3.4, skilift: 4.4, cablecar: 6.4 };
+export function piste(town, i, want) {
+  const { grid, land, cells } = town, c = grid[i].c, p = land.valley(i, want), T = grid[land.peaks[0]].c, up = [T[0] - c[0], T[1] - c[1]], far = Math.hypot(...up), l = Math.hypot(p[0] - c[0], p[1] - c[1]), d = [(p[0] - c[0]) / l, (p[1] - c[1]) / l];
+  const busy = (x, z) => land.peaks.some((j) => j !== i && cells[j] && cells[j].kind !== 'tunnel' && Math.hypot(grid[j].c[0] - x, grid[j].c[1] - z) < 1.15);
+  const k = 1 - 1.3 / far, top = [c[0] + up[0] * k, c[1] + up[1] * k], high = far > 1.8 && ![0, 0.35, 0.7, 1].some((f) => busy(c[0] + up[0] * k * f, c[1] + up[1] * k * f));
+  const way = Math.sign(up[0] * d[1] - up[1] * d[0]) || 1, by = [c[0] - way * d[1] * 0.98, c[1] + way * d[0] * 0.98];
+  const knots = high ? [top, by, p] : [[c[0] + d[0] * 0.8, c[1] + d[1] * 0.8], p], P = [knots[0], ...knots, knots.at(-1)], out = [];
+  for (let q = 1; q < P.length - 2; q++) for (let e = 0; e < 8; e++) { const f = e / 8, [a, b, g, h] = [-1, 0, 1, 2].map((o) => P[q + o]); out.push([0, 1].map((v) => 0.5 * (2 * b[v] + (g[v] - a[v]) * f + (2 * a[v] - 5 * b[v] + 4 * g[v] - h[v]) * f * f + (3 * b[v] - a[v] - 3 * g[v] + h[v]) * f ** 3))); }
+  return [...out, p];
+}
+
 export class Life {
   constructor(world) { this.w = world; this.acts = new Map(); this.trains = []; this.balls = []; this.prints = []; this.fell = -99; }
   who(k) { return this.w.stock('p' + (k % 9), (b) => person(b, rng((k % 9) * 31 + 5))); }
@@ -81,13 +93,15 @@ export class Life {
     const wild = all.filter((i) => land.kind[i] === 'flat' && !cells[i]); if (wild.length) for (let k = 0; k < Math.min(6, where('pine', 'fir', 'alpine').length); k++) add(`rabbit${k}`, () => this.rabbit());
     if (town.taps.length) add('robin', () => this.robin());
     // The mountain.
-    where('skilift').forEach((i) => add(`lift${i}`, () => this.lift(i, 3.6, 8, false))); where('cablecar').forEach((i) => add(`cable${i}`, () => this.lift(i, 5.6, 4, true)));
-    where('lodge', 'hotel').filter((i) => land.kind[i] === 'peak').slice(0, 3).forEach((i) => add(`ski${i}`, () => this.skiers(i, 3.4, 3)));
-    where('toboggan').forEach((i) => add(`sled${i}`, () => this.sleds(i))); where('skijump').forEach((i) => add(`jump${i}`, () => this.jumpers(i)));
+    const up = grid.filter((_, i) => land.kind[i] === 'peak' && cells[i]).length; // whatever is built up there moves the snow about
+    where('skilift').forEach((i) => add(`lift${i}:${up}`, () => this.lift(i, 3.6, 8, false))); where('cablecar').forEach((i) => add(`cable${i}:${up}`, () => this.lift(i, 5.6, 4, true)));
+    where('lodge', 'hotel').filter((i) => land.kind[i] === 'peak').slice(0, 3).forEach((i) => add(`ski${i}:${up}`, () => this.skiers(i, RUNS.lodge, 3)));
+    where('toboggan').forEach((i) => add(`sled${i}:${up}`, () => this.sleds(i))); where('skijump').forEach((i) => add(`jump${i}:${up}`, () => this.jumpers(i)));
     // The river, between one frozen stretch and the next.
     if (land.river) {
       const { cells: path, span } = land.river, ice = path.filter((i) => FROZEN.has(kind(i))), after = (s) => Math.min(land.river.L - 0.9, ...ice.map((i) => span.get(i)[0]).filter((v) => v > s)), before = (s) => Math.max(0.7, ...ice.map((i) => span.get(i)[1]).filter((v) => v < s));
       path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') add(`swan${i}:${a.toFixed(1)}:${b.toFixed(1)}`, () => this.swans(a + 0.3, b - 0.3)); });
+      { let a = 0.9; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); } a = Math.max(a, to); } }
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
     }
     this.railway(town, lines);
@@ -165,7 +179,7 @@ export class Life {
     return { cast: [body, ...wings], tick: (dt, t) => { body.hide = this.w.dusk < 0.5; const a = t * 0.35 + group[0], d = 1.8 + Math.sin(t * 0.21) * 0.8; body.x = c[0] + Math.cos(a) * d; body.z = c[1] + Math.sin(a) * d; body.y = this.y(...c) + 4.2 + Math.sin(t * 0.5) * 0.5; body.ry = Math.atan2(-Math.sin(a), Math.cos(a)); body.rz = -0.25; if (!body.hide && (hoot -= dt) < 0) { hoot = 6 + R() * 9; this.say('hoot', body.x, body.z, 0.9); } } };
   }
   squirrel(i) {
-    const c = this.w.town.grid[i].c, base = this.w.town.land.h[i], h = { fir: 5.4, treehouse: 1.4 }[this.w.town.cells[i].kind] ?? 2.1, q = this.soul('squirrel', this.w.stock('squirrel', squirrel), ...c, { s: 1.25 }); let a = R() * TAU, y = 0, go = 0.5, rest = R() * 3;
+    const c = this.w.town.grid[i].c, base = this.w.town.land.h[i], top = this.w.plots[i].perch[1], h = this.w.town.cells[i].kind === 'treehouse' ? 1.4 : Math.max(0.4, top - 0.5), q = this.soul('squirrel', this.w.stock('squirrel', squirrel), ...c, { s: 1.25 }); let a = R() * TAU, y = 0, go = 0.5, rest = R() * 3;
     q.fright = () => { rest = 0; go = 1.6; };
     return { cast: [q], tick: (dt) => { if (rest > 0) { rest -= dt; return; } y += go * dt; a += dt * 2.4 * Math.sign(go); const top = h * 0.62; if (y > top || y < 0) { y = clamp(y, 0, top); go = -Math.sign(go) * (0.5 + R() * 0.5); rest = R() * 4; if (R() < 0.4) this.say('chitter', ...c, 0.5); } if (R() < dt * 0.5) rest = R() * 1.6; const d = h > 1.5 && h < 5 || h > 5 ? 0.3 * h * (1 - y / h) ** 0.9 * 0.86 + 0.08 : 0.28; q.x = c[0] + Math.cos(a) * d; q.z = c[1] + Math.sin(a) * d; q.y = base + y + 0.12; q.ry = Math.atan2(-Math.sin(a), Math.cos(a)); q.rx = go > 0 ? -0.6 : 0.6; } };
   }
@@ -182,7 +196,7 @@ export class Life {
   robin() { // always inspecting the newest thing in town
     const b = this.soul('robin', this.w.stock('robin', robin), 0, 0, { hide: true, s: 1.5 }); let cell = -1, from = null, u = 1, sing = 2;
     return { cast: [b], tick: (dt, t) => {
-      const { town, plots } = this.w, now = town.taps.at(-1)?.[0]; if (now === undefined) { b.hide = true; return; } const p = plots[now], goal = [p.c[0], p.y + Math.max(0.15, p.top) + 0.04, p.c[1]];
+      const { town, plots } = this.w, now = (town.taps.findLast(([c]) => !plots[c].hot) ?? town.taps.at(-1))?.[0]; if (now === undefined) { b.hide = true; return; } const p = plots[now], goal = [p.c[0] + p.perch[0], p.y + p.perch[1] + (p.perch[3] ?? 0) * this.w.settled, p.c[1] + p.perch[2]];
       if (now !== cell) { from = b.hide ? [goal[0] + 4, 7, goal[2] + 3] : [b.x, b.y, b.z]; cell = now; u = 0; b.hide = false; } if (b.hopAt === t) u = 0;
       u = Math.min(1, u + dt * 0.7); const e = u * u * (3 - 2 * u); [b.x, b.y, b.z] = [0, 1, 2].map((k) => from[k] + (goal[k] - from[k]) * e); b.y += Math.sin(e * Math.PI) * 1.2; if (u < 1) { b.ry = Math.atan2(goal[0] - from[0], goal[2] - from[2]); b.rz = Math.sin(t * 40) * 0.25; } else { b.rz = 0; b.ry += Math.sin(t * 0.9) > 0.97 ? dt * 6 : 0; b.rx = Math.max(0, Math.sin(t * 3)) * 0.25; if ((sing -= dt) < 0) { sing = 3 + R() * 6; this.say('chirp', b.x, b.z, 0.7); } }
     } };
@@ -195,8 +209,10 @@ export class Life {
   }
   ride(a, L, u, sway, dt = 0.02) { const [x, z] = L.at(u, sway), [x2, z2] = L.at(u + 0.03, sway), y = this.y(x, z), y2 = this.y(x2, z2), l = Math.hypot(x2 - x, z2 - z) || 1; a.x = x; a.z = z; a.y += (y - a.y) * (a.hide ? 1 : 0.35); a.ry = Math.atan2(x2 - x, z2 - z); a.rx += (clamp(Math.atan2(y - y2, l), -0.3, 0.8) - a.rx) * 0.2; }
   skiers(i, want, n) {
-    const L = this.slope(i, want), who = [...Array(n)].map((_, k) => this.soul('kid', this.w.stock('ski' + (k % 5), (b) => skier(b, rng(k * 13 + 2))), ...L.c, { folk: true, s: 0.85, u: k / n * 1.4, v: 0.13 + R() * 0.05, hide: true }));
-    return { cast: who, tick: (dt) => who.forEach((a, k) => { const was = a.u; a.u += dt * a.v; if (a.u > 1.4) { a.u = 0; a.v = 0.12 + R() * 0.07; a.hide = true; } if (a.u < 1) { this.ride(a, L, a.u, 0.35 + k * 0.1); a.hide = false; a.rz = Math.sin(a.u * Math.PI * 3) * 0.25; if (R() < dt * 5) this.w.dust(a.x, a.y, a.z, 1); if (was < 0.3 && a.u >= 0.3) this.say(R() < 0.4 ? 'whee' : 'swish', a.x, a.z, 0.7); } else a.hide = a.u > 1.15; }) };
+    const { town } = this.w, path = line(piste(town, i, want)), L = { c: path.pts[0], at: (u, sway) => { const s = clamp(u) * path.L, p = path.at(s), d = path.dir(clamp(s, 0.1, path.L - 0.1)), o = Math.sin(u * Math.PI * 5) * sway * Math.sin(clamp(u) * Math.PI); return [p[0] + d[1] * o, p[1] - d[0] * o]; } };
+    const mesh = this.w.make((b) => { for (let k = 0; k < 7; k++) { const u = 0.12 + k * 0.125, s = u * path.L, p = path.at(s), d = path.dir(clamp(s, 0.1, path.L - 0.1)), o = k % 2 ? 0.42 : -0.42, x = p[0] + d[1] * o, z = p[1] - d[0] * o, y = this.y(x, z), col = k % 2 ? '#c23a2e' : '#2f6fb0'; b.bar([x, y - 0.1, z], [x, y + 0.4, z], 0.025, TRIM, MAT.bare); b.quad([x, y + 0.4, z], [x, y + 0.24, z], [x - d[1] * o * 0.45, y + 0.26, z + d[0] * o * 0.45], [x - d[1] * o * 0.45, y + 0.38, z + d[0] * o * 0.45], col, MAT.bare); } }); // the gates
+    const who = [...Array(n)].map((_, k) => this.soul('kid', this.w.stock('ski' + (k % 5), (b) => skier(b, rng(k * 13 + 2))), ...L.c, { folk: true, s: 0.85, u: k / n * 1.4, v: 0.09 + R() * 0.03, hide: true }));
+    return { gone: () => this.w.gfx.free(mesh), cast: [{ kind: 'gates', mesh, move: () => trs(0, 0, 0) }, ...who], tick: (dt) => who.forEach((a, k) => { const was = a.u; a.u += dt * a.v; if (a.u > 1.4) { a.u = 0; a.v = 0.08 + R() * 0.05; a.hide = true; } if (a.u < 1) { this.ride(a, L, a.u, 0.3 + k * 0.05); a.hide = false; a.rz = Math.cos(a.u * Math.PI * 5) * 0.28; if (R() < dt * 5) this.w.dust(a.x, a.y, a.z, 1); if (was < 0.3 && a.u >= 0.3) this.say(R() < 0.4 ? 'whee' : 'swish', a.x, a.z, 0.7); } else a.hide = a.u > 1.15; }) };
   }
   lift(i, want, n, big) {
     const L = this.slope(i, want), top = [L.c[0] + Math.sin(L.ry) * 0.2 * SIZE, L.h + (LIFT - 0.08) * SIZE, L.c[1] + Math.cos(L.ry) * 0.2 * SIZE], foot = [L.p[0], 1.45, L.p[1]], side = [Math.cos(L.ry), -Math.sin(L.ry)];
@@ -206,8 +222,8 @@ export class Life {
       b.at(L.p[0], 0, L.p[1], () => { b.cyl(0, -0.05, 0, 0.13, 0.1, 0.12, 8, '#9a9690'); b.cyl(0, 0, 0, 0.055, 0.045, 1.45, 8, '#46505c', MAT.metal); b.bar([-0.34, 1.45, 0], [0.34, 1.45, 0], 0.07, '#46505c', MAT.metal); b.cyl(0, 1.36, 0, 0.24, 0.24, 0.045, 16, '#e9b44c', MAT.metal); b.gem(0, 1.58, 0, 0.055, '#ff4b38', MAT.bulb); }, { ry: L.ry });
     });
     const seats = [...Array(n)].map((_, k) => ({ kind: 'seat', mesh: this.w.stock((big ? 'gondola' : 'chair') + (k % 3), (b) => (big ? gondola : chair)(b, rng(k * 7 + 3))), move: (t) => { const u = (((t * (big ? 0.035 : 0.045) + k / n) % 1) + 1) % 1, down = u < 0.5, f = down ? u * 2 : 2 - u * 2, p = at(f, down ? 1 : -1); return trs(p[0], p[1], p[2], L.ry + (down ? 0 : Math.PI), 0, Math.sin(t * 1.3 + k) * 0.05, big ? 0.85 : 0.8); } }));
-    const runs = this.skiers(i, want + 0.8, big ? 4 : 3); let hum = 0;
-    return { cast: [{ kind: 'cable', mesh, move: () => trs(0, 0, 0) }, ...seats, ...runs.cast], gone: () => this.w.gfx.free(mesh), tick: (dt, t) => { runs.tick(dt, t); if ((hum -= dt) < 0) { hum = 1.4; this.say('creak', ...L.c, 0.22); } } };
+    const runs = this.skiers(i, big ? RUNS.cablecar : RUNS.skilift, big ? 4 : 3); let hum = 0;
+    return { cast: [{ kind: 'cable', mesh, move: () => trs(0, 0, 0) }, ...seats, ...runs.cast], gone: () => { this.w.gfx.free(mesh); runs.gone(); }, tick: (dt, t) => { runs.tick(dt, t); if ((hum -= dt) < 0) { hum = 1.4; this.say('creak', ...L.c, 0.22); } } };
   }
   sleds(i) {
     const L = this.slope(i, 3.4), mesh = this.w.make((b) => { // a chute with banks of ice
@@ -230,6 +246,7 @@ export class Life {
 
   // ---------- on the river ----------
   floats(a, b) { const { river } = this.w.town.land, span = Math.max(0.5, b - a), n = Math.max(2, Math.round(span / 0.62)), mesh = this.w.stock('lantern', (q) => lantern(q)); return { lights: (t, add) => { for (let k = 0; k < n; k += 2) { const p = river.at(a + ((t * 0.2 + k * span / n) % span)); add(p[0], p[1], 1.1, 0.5); } }, cast: [...Array(n)].map((_, k) => ({ kind: 'lantern', mesh, move: (t) => { const u = (t * 0.2 + k * span / n) % span, p = river.at(a + u), d = river.dir(a + u), o = Math.sin(k * 2.4 + t * 0.3) * 0.22; return trs(p[0] + d[1] * o, WATERLINE + 0.01, p[1] - d[0] * o, t * 0.3 + k, 0, Math.sin(t * 1.7 + k) * 0.06, 1.15 * clamp(u * 3) * clamp((span - u) * 3)); } })) }; }
+  floes(a, b) { const { river } = this.w.town.land, span = b - a, n = Math.max(1, Math.round(span / 1.9)); return { cast: [...Array(n)].map((_, k) => ({ kind: 'floe', mesh: this.w.stock('floe' + (k % 3), (q) => q.cyl(0, 0, 0, 0.11 + (k % 3) * 0.045, 0.1 + (k % 3) * 0.04, 0.045, 6 + (k % 3), '#dff1ff', MAT.ice, 0.1)), move: (t) => { const u = (t * 0.34 + k * span / n) % span, p = river.at(a + u), d = river.dir(a + u), o = Math.sin(k * 3.1 + u * 0.7) * 0.3; return trs(p[0] + d[1] * o, WATERLINE + 0.005 + Math.sin(t * 1.9 + k) * 0.008, p[1] - d[0] * o, t * 0.25 + k * 2, 0, 0, clamp(u * 3) * clamp((span - u) * 3)); } })) }; }
   swans(a, b) {
     const { river } = this.w.town.land, s = this.soul('swan', this.w.stock('swan', (q) => swan(q, rng(8))), 0, 0, { s: 1.05 }); let at = (a + b) / 2, way = 1, honk = 5;
     return { cast: [s], tick: (dt, t) => { if (b - a < 0.4) { at = (a + b) / 2; } else { at += dt * 0.3 * way; if (at > b) way = -1; if (at < a) way = 1; at = clamp(at, a - 0.1, b + 0.1); } const p = river.at(at), d = river.dir(at), w = Math.atan2(d[0] * way, d[1] * way); s.x = p[0]; s.z = p[1]; s.y = WATERLINE + Math.sin(t * 1.4) * 0.015; s.ry += Math.atan2(Math.sin(w - s.ry), Math.cos(w - s.ry)) * Math.min(1, dt * 2); if ((honk -= dt) < 0) { honk = 8 + R() * 9; this.say('honk', s.x, s.z, 0.4); } } };
@@ -244,28 +261,24 @@ export class Life {
     const old = this.trains; this.trains = lines.map((route) => {
       const was = old.find((t) => t.route.cells.some((c) => route.cells.includes(c))), n = clamp(Math.floor(Math.min(route.room - 0.7, route.L * 0.5 + 1) / 1.02), 0, 5), key = `${route.cells}|${route.loop}|${route.L.toFixed(2)}|${route.express}|${route.stops}`;
       if (was?.key === key) return was;
-      const t = { key, route, n, len: n * 1.02 + 0.6, s: route.loop ? 0 : -0.5, dir: 1, v: 0, wait: 0, hold: 0, chuff: 0, fresh: !was, on: new Set() };
+      const t = { key, route, n, len: n * 1.02 + 0.6, s: route.loop ? 0 : -0.5, v: 0, wait: 0, chuff: 0, fresh: !was };
       if (was) { const p = was.route.at(clamp(was.s, 0, was.route.L)); let best = [2, null]; for (let s = 0; s < route.L; s += 0.2) { const q = route.at(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best[0]) best = [d, s]; } if (best[1] !== null) t.s = best[1]; }
       t.cast = [...Array(n + 1)].map((_, i) => ({ kind: 'train', i, train: t, mesh: i === 0 ? this.w.stock(route.express ? 'gold' : 'engine', (b) => { wagon(b, rng(9), 0); if (route.express) { b.at(0, 0.44, 0.02, () => b.lathe([[0.205, -0.12], [0.205, 0.3]], 14, '#ffcf5a', MAT.metal), { rx: Math.PI / 2 }); b.star(0, 0.46, 0.66, 0.13, '#ffd35c', MAT.bulb); } }) : i % 3 === 2 ? this.w.stock('open' + (i % 2), (b) => carriage(b, rng(i + 40))) : this.w.stock('car' + (i % 3 ? (i > 3 ? 3 : 1) : 2), (b) => wagon(b, rng(i + 9), i % 3 ? (i > 3 ? 3 : 1) : 2)), move: () => this.car(t, i) }));
       return t;
     });
   }
-  car(t, i) {
-    const { route: r } = t, s = t.s - i * 1.02, k = r.loop ? 1 : clamp((s - 0.35) * 3) * (r.end === 'exit' ? clamp((r.L - 0.35 - s) * 3) : 1); if (k < 0.02) return null;
-    const q = r.loop ? s : clamp(s, 0, r.L), p = r.at(q), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); return trs(p[0], 0.06, p[1], Math.atan2(d[0], d[1]), 0, 0, 0.9 * k);
+  car(t, i) { // the engine always leads; out of sight beyond the glass and under the mountain
+    const { route: r } = t, s = t.s - i * 1.02, k = r.loop ? 1 : clamp((s - 0.35) * 3) * clamp((r.L - 0.35 - s) * 3); if (k < 0.02 || r.inside(r.loop ? ((s % r.L) + r.L) % r.L : s)) return null;
+    const p = r.at(r.loop ? s : clamp(s, 0, r.L)), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); return trs(p[0], 0.06, p[1], Math.atan2(d[0], d[1]), 0, 0, 0.9 * k);
   }
   drive(t, dt) {
-    const { route: r } = t; if (t.fresh) { t.fresh = false; const p = r.at(r.loop ? 0 : 1); this.say('whistle', p[0], p[1], 1.2); }
-    const front = t.dir > 0 ? t.s + 0.6 : t.s - t.len, hi = r.end === 'exit' ? r.L + t.len : r.L - 0.75;
-    t.on.clear(); for (const v of r.span) { const s = r.loop ? ((t.s % r.L) + r.L) % r.L : t.s; for (let q = s + 0.5; q > s - t.len; q -= 0.5) { const u = r.loop ? ((q % r.L) + r.L) % r.L : q; if (u >= v.from && u <= v.to) { t.on.add(v.cell); break; } } }
-    if (t.wait > 0) { t.wait -= dt; if (t.wait <= 0 && t.stopped) { t.stopped = false; this.say('whistle', ...r.at(clamp(t.s, 0, r.L)), 0.6); } return; }
-    // Give way at a crossing.
-    const busy = r.crossings.some((c) => { let gap = t.dir > 0 ? c.from - front : front - c.to; if (r.loop) gap = ((gap % r.L) + r.L) % r.L; return gap >= 0 && gap < 0.6 && !t.on.has(c.cell) && this.trains.some((o) => o !== t && o.on.has(c.cell)); });
-    if (busy && (t.hold += dt) < 7) { t.v *= Math.exp(-dt * 6); return; } if (!busy) t.hold = 0;
-    t.v += ((r.express ? 2 : 1.25) * (t.scare > 0 ? 1.8 : 1) - t.v) * (1 - Math.exp(-dt * 1.4)); t.scare = (t.scare ?? 0) - dt; const was = t.s; t.s += t.v * t.dir * dt;
-    for (const s of r.stops) { const a = r.loop ? ((was - s) % r.L + r.L) % r.L : 0, b = r.loop ? ((t.s - s) % r.L + r.L) % r.L : 0; if (r.loop ? a > r.L * 0.5 && b < r.L * 0.5 : (was - s) * (t.s - s) < 0) { t.wait = 3.4; t.v = 0; t.stopped = true; this.say('hiss', ...r.at(s), 0.9); this.called = { cell: r.span.find((v) => s - 1 >= v.from && s - 1 <= v.to)?.cell, at: this.w.time }; this.say('bell', ...r.at(s), 0.35); } }
-    if (!r.loop) { if (t.dir > 0 && t.s > hi) { t.s = hi; t.dir = -1; t.v = 0; t.wait = r.end === 'exit' ? 3 : 1.4; if (r.end !== 'exit') this.say('hiss', ...r.at(r.L - 0.5), 0.8); } if (t.dir < 0 && t.s < -0.5) { t.s = -0.5; t.dir = 1; t.v = 0; t.wait = 2.5; } }
-    if ((t.chuff -= dt * t.v) < 0) { t.chuff = 0.42; const m = this.car(t, 0); if (m && this.y(m[9], m[11]) < 0.4) { this.say('chuff', m[9], m[11], 0.8); const l = 2; this.w.sparks.push({ x: m[9] + m[6] * 0.42, y: 0.88, z: m[11] + m[8] * 0.42, vx: 0, vy: 0.8, vz: 0, g: 0, life: l, max: l, size: 0.18, grow: 0.36, col: null, a: 0.5, drag: 0.3 }); } }
+    const { route: r } = t, m = this.car(t, 0); if (t.fresh) { t.fresh = false; const p = r.at(r.loop ? 0 : 1); this.say('whistle', p[0], p[1], 1.2); }
+    if (m) this.w.plume(m, dt, t.v, (t.beat = (t.beat ?? 0) + dt * t.v));
+    if (t.wait > 0) { t.wait -= dt; if (t.wait <= 0) { if (m) this.w.jets(m); this.say('whistle', ...r.at(clamp(t.s, 0, r.L)), t.stopped ? 0.6 : 0.9); t.stopped = false; } return; }
+    t.v += ((r.express ? 2 : 1.25) * (t.scare > 0 ? 1.8 : 1) - t.v) * (1 - Math.exp(-dt * 1.4)); t.scare = (t.scare ?? 0) - dt; const was = t.s; t.s += t.v * dt;
+    for (const s of r.stops) { const a = r.loop ? ((was - s) % r.L + r.L) % r.L : 0, b = r.loop ? ((t.s - s) % r.L + r.L) % r.L : 0; if (r.loop ? a > r.L * 0.5 && b < r.L * 0.5 : was < s && t.s >= s) { t.wait = 3.4; t.v = 0; t.stopped = true; if (m) this.w.jets(m); this.say('hiss', ...r.at(s), 0.9); this.called = { cell: r.span.find((v) => s - 1 >= v.from && s - 1 <= v.to)?.cell, at: this.w.time }; this.say('bell', ...r.at(s), 0.35); } }
+    if (!r.loop && t.s > r.L + t.len) { t.s = -0.5; t.v = 0; t.wait = 2.5; } // round the outside of the world, and in again where it first came from
+    if ((t.chuff -= dt * t.v) < 0) { t.chuff = 0.42; if (m) this.say('chuff', m[9], m[11], 0.8); }
   }
   passengers(i) { // they wait, they board, others take their place
     const { w } = this, p = w.plots[i], on = [0, 1].map((k) => (p.mark ? p.mark[k] : p.c[k])), track = p.c, who = [0, 1, 2, 3].map((k) => { const x = on[0] + (R() - 0.5) * 0.7, z = on[1] + (R() - 0.5) * 0.7; return this.kid(k + i + 2, x, z, { s: 0.92, y: 0.14, base: [x, z], ry: toward([x, z], track), state: 0, f: 0 }); }); let seen = 0;

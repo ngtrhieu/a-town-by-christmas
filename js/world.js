@@ -2,7 +2,7 @@
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
 import { tracks } from './outdoors.js';
-import { Life, REACT } from './life.js';
+import { Life, REACT, RUNS, piste } from './life.js';
 import { line, WATERLINE } from './land.js';
 import { HOMES, WATER } from './town.js';
 import { rng } from './grid.js';
@@ -63,13 +63,19 @@ export class World {
       const mouth = land.river && land.river.at(land.river.L);
       for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; if (mouth && Math.hypot(Math.cos(a) * d - mouth[0] * K, Math.sin(a) * d - mouth[1] * K) < 0.9) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + r() * r() * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
     }) };
-    if (land.river) this.water = { mesh: this.make((b) => {
-      const { river } = land, n = 90, w = 0.8, at = (s, o) => { const p = river.at(s), d = river.dir(Math.max(0.05, Math.min(river.L - 0.05, s)), 0.05); return [p[0] + d[1] * o, WATERLINE, p[1] - d[0] * o]; }, up = [0, 1, 0];
-      for (let i = 0; i < n; i++) { const s = river.L * i / n, t = river.L * (i + 1) / n; b.quad(at(s, -w), at(t, -w), at(t, w), at(s, w), '#1f6f94', MAT.water, 0, [up, up, up, up]); }
-      const fall = land.h[grid[river.cells[0]].near.find((j) => land.kind[j] === 'peak')] * 0.8, q = river.at(0.62), d = river.dir(0.3), f = (u, o) => [q[0] - d[0] * (0.62 * (1 - u) + 0.1) + d[1] * o, WATERLINE + (fall - WATERLINE) * (1 - u) ** 0.7 + 0.08, q[1] - d[1] * (0.62 * (1 - u) + 0.1) - d[0] * o];
-      for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const [u, v] = [i / 7, (i + 1) / 7], [o, e] = [-0.26 + j * 0.13, -0.13 + j * 0.13]; b.quad(f(u, o), f(u, e), f(v, e), f(v, o), (i + j) % 3 ? '#bfe6fb' : '#eef8ff', MAT.ice, 0.3); }
-      for (let i = 0; i < 9; i++) { const o = -0.3 + i * 0.075, p = f(0.95, o); b.ball(p[0], WATERLINE + 0.02, p[2], 0.07 + (i % 3) * 0.02, '#ffffff', MAT.cap, 0, 7); }
-    }) };
+    if (land.river) this.water = { mesh: this.make((b) => { // colour carries how far along, how far across, and how white the water is
+      const { river, fall } = land, n = 90, w = 0.8, up = [0, 1, 0], at = (s, o) => { const p = river.at(s), d = river.dir(Math.max(0.05, Math.min(river.L - 0.05, s)), 0.05); return [p[0] + d[1] * o, WATERLINE, p[1] - d[0] * o]; };
+      const flow = (P, U, normals) => [[0, 1, 2], [0, 2, 3]].forEach((t) => t.forEach((k) => b.d.push(...P[k], ...normals[k], ...U[k], MAT.water, 1)));
+      const white = (s) => 0.55 * Math.max(0, 1 - Math.max(0, s - 0.5) / 1.5);
+      for (let i = 0; i < n; i++) for (const [o, e] of [[-w, 0], [0, w]]) { const s = river.L * i / n, t = river.L * (i + 1) / n; flow([at(s, o), at(t, o), at(t, e), at(s, e)], [[s, o, white(s)], [t, o, white(t)], [t, e, white(t)], [s, e, white(s)]], [up, up, up, up]); }
+      // Out from between the rocks, along the ledge, and over.
+      const along = [-fall.in[1], fall.in[0]], y0 = WATERLINE - 0.02, H = fall.h + 0.05 - y0, N = 16, half = (u) => 0.3 + 0.1 * u, v = (u, o) => { const e = u < 0.3 ? 0.95 - u / 0.3 * 0.6 : 0.35 - ((u - 0.3) / 0.7) * 0.72, q = u < 0.3 ? 0 : ((u - 0.3) / 0.7) ** 1.7; return [fall.at[0] + fall.in[0] * e + along[0] * o * half(u), y0 + H * (1 - q), fall.at[1] + fall.in[1] * e + along[1] * o * half(u)]; };
+      const nor = [-fall.in[0] * 0.8, 0.6, -fall.in[1] * 0.8];
+      for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const [u, t] = [i / N, (i + 1) / N], [o, e] = [-1 + j / 2, -0.5 + j / 2], uv = (u, o) => [u * 1.7, o * 0.4, u < 0.25 ? 0.75 : 1]; flow([v(u, o), v(u, e), v(t, e), v(t, o)], [uv(u, o), uv(u, e), uv(t, e), uv(t, o)], [nor, nor, nor, nor]); }
+      const stone = (e, o, R, y, k) => b.ball(fall.at[0] + fall.in[0] * e + along[0] * o, y, fall.at[1] + fall.in[1] * e + along[1] * o, R, k, 0, 0, 7, 0.85);
+      for (const m of [-1, 1]) { stone(0.32, m * 0.52, 0.24, fall.h - 0.02, '#77727a'); stone(0.12, m * 0.6, 0.26, fall.h * 0.55, '#6f6a72'); stone(-0.02, m * 0.62, 0.24, fall.h * 0.15, '#7d7880'); stone(0.8, m * 0.36, 0.2, fall.h + 0.02, '#837d85'); stone(-0.34, m * 0.56, 0.13, WATERLINE, '#6f6a72'); } stone(1.0, 0, 0.27, fall.h + 0.06, '#77727a');
+      this.spray = [fall.at[0] - fall.in[0] * 0.36, WATERLINE, fall.at[1] - fall.in[1] * 0.36, along];
+    }) }; else this.spray = null;
   }
   base() {
     this.stand = { mesh: this.make((b) => {
@@ -107,20 +113,21 @@ export class World {
 
   // ---------- the town ----------
   show(town, { pop = true } = {}) {
-    const fresh = this.town !== town; this.town = town;
-    if (fresh) { this.k = town.scale; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
-    const { looks, track } = town.look, { land } = town;
+    const fresh = this.town !== town; this.town = town; town.land.built = town.land.peaks.filter((i) => town.cells[i] && town.cells[i].kind !== 'tunnel'); const levelled = town.land.built.join();
+    if (fresh) { this.k = town.scale; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.levelled = levelled; this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
+    else if (levelled !== this.levelled) { this.levelled = levelled; this.terrain(town); this.outline(); }
+    const { looks, track } = town.look, { land } = town, lanes = land.built.filter((i) => RUNS[town.cells[i].kind] || ['toboggan', 'skijump'].includes(town.cells[i].kind)).map((i) => (RUNS[town.cells[i].kind] ? piste(town, i, RUNS[town.cells[i].kind]) : [...Array(12)].map((_, k) => { const c = town.grid[i].c, p = land.valley(i, 3.4); return [0, 1].map((v) => c[v] + (p[v] - c[v]) * k / 11); })));
     town.grid.forEach((g, i) => {
       const cell = town.cells[i], sides = g.near.map((j) => {
         const k = j < 0 ? null : town.cells[j]?.kind ?? null;
         return { kind: k, home: HOMES.has(k), wall: cell?.kind === 'house' && k === 'house' ? town.cells[j].n : 0, water: WATER.has(k) && WATER.has(cell?.kind), road: j >= 0 && !k && land.kind[j] === 'flat' };
       });
       const look = looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15) ? 'woods' : looks[i]; // the forest creeps in
-      const rails = track.get(i)?.pairs, sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails]);
+      const rails = track.get(i)?.pairs, clear = lanes.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9), sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails, clear.map((p) => p.map((v) => +v.toFixed(2)))]);
       if (this.plots[i]?.sig === sig) return;
       const old = this.plots[i], same = old && old.look === look && old.n === cell?.n;
       if (old) this.drop(old);
-      this.plots[i] = this.build(i, g, look, cell, sides, sig, rails);
+      this.plots[i] = this.build(i, g, look, cell, sides, sig, rails, clear);
       this.plots[i].born = !pop ? -9 : same ? old.born : this.time;
     });
     const key = JSON.stringify([...track].map(([i, t]) => [i, t.pairs, town.cells[i].rail]));
@@ -130,13 +137,13 @@ export class World {
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
   drop(p) { this.gfx.free(p.mesh); p.parts.forEach((q) => this.gfx.free(q.mesh)); }
-  build(i, g, look, cell, sides, sig, rails) {
-    const { land } = this.town, near = (pts) => pts.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]), down = land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4), aim = Math.atan2(down[0] - g.c[0], down[1] - g.c[1]);
+  build(i, g, look, cell, sides, sig, rails, clear = []) {
+    const { town } = this, { land } = town, near = (pts) => pts.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]), peak = land.kind[i] === 'peak', base = peak ? land.h[i] : 0, down = peak ? land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4) : [0, 0], aim = Math.atan2(down[0] - g.c[0], down[1] - g.c[1]);
     const r = rng(this.town.seed * 131 + i * 977 + (cell ? 7 : 3)), b = new Builder();
     const open = [0, 1, 2, 3].filter((k) => sides[k].road), wet = [0, 1, 2, 3].filter((k) => sides[k].water || (look === 'lighthouse' && WATER.has(sides[k].kind)));
-    const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9, y: land.kind[i] === 'peak' ? land.h[i] : 0, poke: -9, boost: 0 };
+    const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9, y: base, poke: -9, boost: 0 };
     const ctx = {
-      r, n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
+      r, n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], spring: i === land.source, ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE, free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r), back: peak ? ((g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1]) > 0 : false, down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
       light: (x, z, col, rad, k, fire = false) => plot.lights.push({ x: x * SIZE, z: z * SIZE, col: rgb(col), rad: rad * SIZE, k, fire, ph: r() * 9 }),
       smoke: (x, y, z, kind) => plot.smokes.push({ x: x * SIZE, y: y * SIZE, z: z * SIZE, kind, wait: r() }),
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
@@ -144,6 +151,11 @@ export class World {
     MODELS[look](b, ctx);
     if (ctx.mark) plot.mark = ctx.mark.map((v, k) => g.c[k] + v * SIZE);
     plot.top = ctx.top * SIZE; plot.mesh = b.d.length ? this.gfx.mesh(b.data) : null;
+    // Somewhere for a bird to sit: the highest thing there is, and only as high as it really is.
+    // Not in the smoke, though, and never anywhere near a fire.
+    plot.hot = ['bonfire', 'balloon'].includes(look); const smoky = (k) => plot.smokes.some((s) => Math.hypot(b.d[k] * SIZE - s.x, b.d[k + 2] * SIZE - s.z) < 0.45);
+    let best = -1; if (!plot.hot) for (let k = 0; k < b.d.length; k += 11) if (!smoky(k) && b.d[k + 9] !== MAT.beam && b.d[k + 9] !== MAT.glass && (best < 0 || b.d[k + 1] + (b.d[k + 9] === MAT.cap ? b.d[k + 10] : 0) > b.d[best + 1] + (b.d[best + 9] === MAT.cap ? b.d[best + 10] : 0) + 1e-4)) best = k;
+    const edge = near(g.poly)[0].map((v) => v * 0.8 * SIZE); plot.perch = best >= 0 && b.d[best + 1] > 0.1 ? [b.d[best] * SIZE, b.d[best + 1] * SIZE - 0.04, b.d[best + 2] * SIZE, b.d[best + 9] === MAT.cap ? b.d[best + 10] * SIZE : 0] : [edge[0], land.at(g.c[0] + edge[0], g.c[1] + edge[1]) - base, edge[1]];
     return plot;
   }
   outline() { // the plots, drawn as faint seams in the snow
@@ -154,7 +166,8 @@ export class World {
     const key = cell < 0 ? -1 : `${cell}${ok}${this.plots[cell]?.sig}`; if (key === this.pointKey) return; this.pointKey = key; this.hover = cell;
     this.gfx.free(this.cursor?.mesh); this.cursor = null; if (cell < 0) return;
     const g = this.town.grid[cell], col = ok ? '#ff5a3c' : '#6f7480';
-    this.cursor = { mesh: this.make((b) => g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4], f = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1] - g.c[1]) * k, e = this.town.land; return [x, (e.kind[cell] === 'peak' ? Math.max(e.h[cell], e.at(x, z)) : Math.max(0, e.at(x, z))) + 0.07, z]; }; b.quad(f(p, 0.98), f(q, 0.98), f(q, 0.88), f(p, 0.88), col, MAT.line, 1); b.quad(f(p, 0.88), f(q, 0.88), f(q, 0), f(p, 0), col, MAT.line, 0.13); })) };
+const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1] - g.c[1]) * k; return [x, Math.max(0, this.town.land.at(x, z)) + 0.07, z]; }, n = this.town.land.kind[cell] === 'peak' ? 6 : 1, rings = n > 1 ? [0.88, 0.7, 0.5, 0.25, 0] : [0.88, 0];
+    this.cursor = { mesh: this.make((b) => g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4]; for (let e = 0; e < n; e++) { const [u, v] = [e / n, (e + 1) / n].map((t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); b.quad(on(u, 0.98), on(v, 0.98), on(v, 0.88), on(u, 0.88), col, MAT.line, 1); for (let k = 1; k < rings.length; k++) b.quad(on(u, rings[k - 1]), on(v, rings[k - 1]), on(v, rings[k]), on(u, rings[k]), col, MAT.line, 0.13); } })) };
   }
 
   // ---------- inhabitants ----------
@@ -247,6 +260,13 @@ export class World {
     this.air = air; const want = 1 - clamp((air - DRIFT) / (FLAKES - DRIFT) * 1.15); this.settled += (want - this.settled) * (1 - Math.exp(-dt * (want < this.settled ? 5 : 1.2)));
   }
   dust(x, y, z, n) { for (let i = 0; i < n && this.sparks.length < 2400; i++) { const a = Math.random() * TAU, s = Math.random() * 0.8; this.sparks.push({ x, y: y + 0.05, z, vx: Math.cos(a) * s, vy: 0.4 + Math.random() * 1.1, vz: Math.sin(a) * s, g: -4, life: 0.6, max: 0.6, size: 0.07 + Math.random() * 0.09, col: [0.9, 0.93, 1], a: 0.75, drag: 1.5 }); } }
+  // Steam from the funnel: a fat puff at every beat of the wheels, and a wisp in between.
+  plume(m, dt, v = 1.25, beat = this.time * 1.25) {
+    const R = Math.random, x = m[9] + m[6] * 0.38, z = m[11] + m[8] * 0.38, y = m[10] + 0.8, puff = (size, life, a, up) => this.sparks.push({ x: x + (R() - 0.5) * 0.05, y, z: z + (R() - 0.5) * 0.05, vx: m[6] * v * 0.35 + (R() - 0.5) * 0.22, vy: up, vz: m[8] * v * 0.35 + (R() - 0.5) * 0.22, g: 0, life, max: life, size, grow: 0.3, col: null, quick: 25, tone: R() < 0.45 ? 0.5 + R() * 0.15 : 1.2 + R() * 0.4, a, drag: 1.5 });
+    const n = Math.floor(beat / 0.42); if (n !== this.beat && v > 0.1) { this.beat = n; for (let k = 0; k < 7; k++) puff(0.2 + R() * 0.2, 1.8 + R() * 1.3, 0.95, 0.8 + R() * 1.1); }
+    if (R() < dt * (v > 0.1 ? 14 : 6)) puff(0.18, 1.4 + R() * 0.8, 0.85, 0.7 + R() * 0.5);
+  }
+  jets(m) { for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const R = Math.random; this.sparks.push({ x: m[9] + m[6] * 0.4 + m[0] * s * 0.2, y: 0.2, z: m[11] + m[8] * 0.4 + m[2] * s * 0.2, vx: m[0] * s * (0.7 + R()), vy: 0.15 + R() * 0.4, vz: m[2] * s * (0.7 + R()), g: 0, life: 1.3, max: 1.3, size: 0.16, grow: 0.5, col: null, tone: 1.3, a: 0.75, drag: 1.8 }); } }
   steam(x, y, z) { for (let i = 0; i < 14; i++) this.sparks.push({ x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.9 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2, g: 0, life: 1.8, max: 1.8, size: 0.2, grow: 0.6, col: null, a: 0.5, drag: 1.1 }); }
   puff(cell, n = 34) { const [x, z] = this.town.grid[cell].c, py = this.plots[cell]?.y ?? 0; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1.2 + Math.random() * 1.8; this.sparks.push({ x: x + Math.cos(a) * 0.7, y: py + 0.1, z: z + Math.sin(a) * 0.7, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 2.2, vz: Math.sin(a) * s, g: -4, life: 0.9, max: 0.9, size: 0.2 + Math.random() * 0.3, col: [0.9, 0.93, 1], a: 0.65, drag: 1.5 }); } }
   burst(x, y, z, n, col, speed) { for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * TAU, q = Math.sqrt(1 - u * u), s = speed * (0.8 + Math.random() * 0.3), l = 0.9 + Math.random() * 0.8; this.sparks.push({ x, y, z, vx: Math.cos(a) * q * s, vy: u * s, vz: Math.sin(a) * q * s, g: -0.9, life: l, max: l, size: 0.13, col, a: 0, drag: 1.5 }); } }
@@ -280,7 +300,8 @@ export class World {
       else { const steam = s.kind === 'steam'; s.wait = steam ? 0.16 : 0.34; const l = steam ? 2 : 3.4; this.sparks.push({ x: x + (R() - 0.5) * (steam ? 0.7 : 0.05), y: p.y + s.y, z: z + (R() - 0.5) * (steam ? 0.7 : 0.05), vx: 0.1 + R() * 0.08, vy: steam ? 0.4 : 0.55, vz: 0.05, g: 0, life: l, max: l, size: steam ? 0.35 : 0.16, grow: steam ? 0.5 : 0.28, col: null, a: steam ? 0.3 : 0.42, drag: 0.1 }); }
     }
     const engine = this.actors.find((a) => a.kind === 'train');
-    if (engine && Math.random() < dt * 9) { const m = engine.move(this.time), l = 2.2; this.sparks.push({ x: m[9] + m[6] * 0.38, y: 0.98, z: m[11] + m[8] * 0.38, vx: 0, vy: 0.8, vz: 0, g: 0, life: l, max: l, size: 0.2, grow: 0.4, col: null, a: 0.5, drag: 0.3 }); }
+    if (engine) this.plume(engine.move(this.time), dt);
+    if (this.spray && this.sparks.length < 2000 && Math.random() < dt * 26) { const [x, y, z, w] = this.spray, R = Math.random, o = (R() - 0.5) * 0.8, mist = R() < 0.45, l = mist ? 1.5 : 0.6; this.sparks.push({ x: x + w[0] * o, y: y + 0.06, z: z + w[1] * o, vx: (R() - 0.5) * 0.7, vy: mist ? 0.35 : 0.9 + R() * 0.8, vz: (R() - 0.5) * 0.7, g: mist ? 0 : -4, life: l, max: l, size: mist ? 0.16 : 0.05 + R() * 0.05, grow: mist ? 0.3 : 0, col: mist ? null : [0.9, 0.96, 1], tone: 1.1, a: mist ? 0.3 : 0.75, drag: 0.6 }); }
     const sl = this.actors.find((a) => a.kind === 'sleigh');
     if (sl) for (let i = 0; i < 3; i++) { const m = sl.move(this.time), l = 1 + Math.random(); this.sparks.push({ x: m[9] + (Math.random() - 0.5) * 0.3, y: m[10] + (Math.random() - 0.5) * 0.2, z: m[11] + (Math.random() - 0.5) * 0.3, vx: 0, vy: -0.2, vz: 0, g: -0.35, life: l, max: l, size: 0.075, col: [3.2, 2, 0.7], a: 0, drag: 0.5 }); }
     if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) { this.nextFire = 0.9 + Math.random() * 1.6; const c = [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]][Math.floor(Math.random() * 5)]; this.burst(this.fireAt[0] * 0.6 + (Math.random() - 0.5) * 5, (7.6 + Math.random() * 3) / this.k, this.fireAt[1] * 0.6 + (Math.random() - 0.5) * 5, 90, c, 2.6 + Math.random()); }
@@ -321,7 +342,7 @@ export class World {
     const white = [0, 1, 2].map((i) => (L.ambS[i] + L.sunCol[i] * 0.42) * 0.95 + L.night * 0.16), add = (x, y, z, s, r, g, b, a) => { if (pts.n < pts.max) pts.data.set([x, y, z, s, r, g, b, a], pts.n++ * 8); };
     if (this.wind > 0.06) for (const c of this.clouds) { const a = c.a + t * c.w * 0.9, k = 0.27 * clamp(this.wind * 0.85), y = 0.6 + ((c.y + t * c.w) % 11), R = Math.min(c.d, Math.sqrt(Math.max(0, 50 - (y - 4) ** 2))); add(Math.cos(a) * R, y, Math.sin(a) * R, c.s, white[0] * k, white[1] * k, white[2] * k, k); }
     for (const p of this.life.prints) { const a = 0.3 * clamp(p.life / 3); add(p.x * K, p.y * K, p.z * K, 0.075 * K, white[0] * 0.45 * a, white[1] * 0.52 * a, white[2] * 0.7 * a, a); }
-    for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * 4)); if (s.a) { const c = s.col ? white : white.map((v) => v * 0.85), a = s.a * k; add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
+    for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * (s.quick ?? 4))); if (s.a) { const c = s.col ? white : white.map((v) => v * (s.tone ?? 0.85)), a = s.a * k; add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
     const { p, s, up } = this.f; for (let i = 0; i < FLAKES; i++) if (up[i]) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i], white[0], white[1], white[2], 0.92);
     const room = trs(0, 0, 0, yaw), on = this.table.items(room, still); clear.push(...on.clear);
     return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, fade: this.fade };

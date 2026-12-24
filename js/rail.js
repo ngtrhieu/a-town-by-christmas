@@ -1,5 +1,5 @@
 // Track. Neighbouring stretches join by themselves; a line that reaches the edge of the world runs
-// out through a tunnel. A train needs a loop to go round, or a way in from outside.
+// out through a tunnel. The train needs a loop to go round, or a way in and another way out.
 import { curve, line, sideMid, sideIn } from './land.js';
 
 export const PORTAL = 11.3;
@@ -20,52 +20,49 @@ export function tiles(town) {
   return out;
 }
 
-// Every run a train can make, longest first. Two lines may cross, but no two trains share a plot otherwise.
+// The one run the train makes: the longest loop, or the longest way in at one edge of the world and
+// out at another. Track that leads nowhere waits until it leads somewhere.
 export function routes(town, map = tiles(town)) {
-  const { grid } = town, used = new Set(), found = [];
-  const key = (cell, side) => (map.get(cell).sides.length === 4 ? `${cell}:${side % 2}` : `${cell}`);
-  let budget = 0;
-  const search = (cell, side, loop) => { // the longest way on from here
-    let best = null; const here = new Set(), steps = [];
+  const { grid } = town, key = (cell, side) => (map.get(cell).sides.length === 4 ? `${cell}:${side % 2}` : `${cell}`); let top = null;
+  const search = (cell, side, loop) => { // the longest way round, or through, from here
+    let best = null, budget = 2500; const here = new Set(), steps = [];
     const go = (c, s) => {
-      const k = key(c, s); if (budget-- < 0) return;
+      const k = key(c, s), t = map.get(c); if (budget-- < 0) return;
       here.add(k);
-      for (const pair of map.get(c).pairs) {
+      for (const pair of t.pairs) {
         if (!pair.includes(s)) continue;
-        const to = pair[0] === s ? pair[1] : pair[0], t = map.get(c); steps.push([c, s, to]);
-        const end = (kind) => { if (!best || steps.length > best.steps.length) best = { steps: [...steps], end: kind }; };
-        if (to === null) loop || end('stop');
-        else if (to === t.exit) loop || end('exit');
+        const to = pair[0] === s ? pair[1] : pair[0]; if (to === null) continue; steps.push([c, s, to]);
+        const done = () => { if (!best || steps.length > best.steps.length) best = { steps: [...steps], loop }; };
+        if (to === t.exit) loop || done();
         else {
-          const j = grid[c].near[to], back = grid[j].near.indexOf(c), q = key(j, back);
-          if (loop && j === cell && back === side) { if (steps.length > 2) end('loop'); } else if (!here.has(q) && !used.has(q)) go(j, back); else if (!loop) end('stop');
+          const j = grid[c].near[to], back = grid[j].near.indexOf(c);
+          if (loop && j === cell && back === side) { if (steps.length > 2) done(); } else if (!here.has(key(j, back))) go(j, back);
         }
         steps.pop();
       }
       here.delete(k);
     };
-    budget = 2500; go(cell, side); return best;
+    go(cell, side); return best;
   };
-  for (const loop of [true, false]) for (;;) {
-    let best = null;
-    for (const [i, t] of map) for (const s of loop ? t.sides : [t.exit]) {
-      if (s < 0 || s === t.exit === loop || used.has(key(i, s))) continue;
-      const got = search(i, s, loop); if (got && (!best || got.steps.length > best.steps.length)) best = got;
-    }
-    if (!best) break;
-    best.steps.forEach(([c, s]) => used.add(key(c, s))); found.push(survey(town, map, best, loop));
+  for (const loop of [true, false]) for (const [i, t] of map) for (const s of loop ? t.sides : [t.exit]) {
+    if (s < 0 || (s === t.exit) === loop) continue;
+    const got = search(i, s, loop); if (got && (!top || got.steps.length > top.steps.length)) top = got;
   }
-  return found;
+  return top ? [survey(town, map, top)] : [];
 }
 
-function survey(town, map, { steps, end }, loop) {
-  const { grid, cells } = town, pts = [], span = [];
+function survey(town, map, { steps, loop }) {
+  const { grid, cells, land } = town, pts = [], span = [];
   const beyond = (c, s) => { const m = sideMid(grid[c].poly, s), n = sideIn(grid[c].poly, s), k = PORTAL - Math.hypot(...m); return [m[0] - n[0] * k, m[1] - n[1] * k]; };
   if (!loop) pts.push(beyond(steps[0][0], steps[0][1]));
   for (const [c, s, to] of steps) { const at = pts.length > 1 ? line(pts).L : pts.length ? Math.hypot(...[0, 1].map((k) => pts[0][k] - sideMid(grid[c].poly, s)[k])) : 0; pts.push(...curve(grid[c].poly, s, to)); span.push({ cell: c, from: at, to: line(pts).L }); }
-  if (end === 'exit') pts.push(beyond(steps.at(-1)[0], steps.at(-1)[2]));
+  if (!loop) pts.push(beyond(steps.at(-1)[0], steps.at(-1)[2]));
   const path = line(pts, loop), stops = span.filter((v) => cells[v.cell].kind === 'station').map((v) => (v.from + v.to) / 2 + 1);
   // A train must not be so long that it runs into itself where its own line crosses.
   let room = loop ? path.L - 1 : 99; span.forEach((a, i) => span.forEach((b, j) => { if (j > i && a.cell === b.cell) room = Math.min(room, b.from - a.to, loop ? path.L - b.to + a.from : 99); }));
-  return { ...path, end, span, stops, room, crossings: span.filter((v) => map.get(v.cell).sides.length === 4), express: span.some((v) => cells[v.cell].rail === 2), cells: [...new Set(span.map((v) => v.cell))] };
+  const dark = []; // the stretches inside the mountain
+  for (const v of span) if (land.kind[v.cell] === 'peak') { if (dark.length && dark.at(-1)[1] > v.from - 0.01) dark.at(-1)[1] = v.to; else dark.push([v.from, v.to]); }
+  if (loop && dark.length > 1 && dark[0][0] < 0.01 && dark.at(-1)[1] > path.L - 0.01) dark.at(-1)[1] += dark.shift()[1];
+  const inside = (s) => dark.some(([a, b]) => (s > a + 0.4 && s < b - 0.4) || (loop && s + path.L > a + 0.4 && s + path.L < b - 0.4));
+  return { ...path, inside, span, stops, room, express: span.some((v) => cells[v.cell].rail === 2), cells: [...new Set(span.map((v) => v.cell))] };
 }
