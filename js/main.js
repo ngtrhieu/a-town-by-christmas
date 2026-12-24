@@ -462,10 +462,13 @@ $('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.targ
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
 for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
-let jolts = [], shook = 0; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
-  const a = e.acceleration, now = performance.now(); if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
+const how = document.querySelector('#how .coarse').firstChild; let jolts = [], shook = 0, feels = false; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
+  const a = e.acceleration, now = performance.now(); if (!feels && a?.x != null) { feels = true; put(how, 'Shake your phone, or drag hard back and forth, three times.'); } if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
 });
-if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { $('motion').hidden = false; $('motion').onclick = async () => { try { put($('motion'), (await DeviceMotionEvent.requestPermission()) === 'granted' ? 'Now shake it' : 'Drag it back and forth instead'); } catch { $('motion').hidden = true; } }; } // iPhones ask first
+if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { // iPhones feel no shaking until somebody has tapped and said yes, and nothing on the screen shows whether they have, so the tap shakes the globe itself and asks for the next time
+  $('motion').hidden = false; if (!gift) { $('begin').hidden = true; put(how, 'Tap the button, or drag hard back and forth, three times.'); }
+  $('motion').onclick = async () => { song.wake(); $('motion').disabled = true; try { await Promise.race([DeviceMotionEvent.requestPermission(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* then by hand only */ } $('motion').disabled = false; if (state === 'title') shaken(1.2); };
+}
 
 // ---------- ears ----------
 let cam = null, listen = 0;
