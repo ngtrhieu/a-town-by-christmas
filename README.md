@@ -36,7 +36,7 @@ Materials change each other, and order matters: a light on a pine is a Christmas
 | Ice | a frozen waterfall |
 | Light | the tunnel of lights, up in the air |
 
-There are 54 wonders to find. The stamp binder keeps a riddle for each.
+There are 54 wonders to find. The stamp binder keeps a riddle for each, and the day and time you collected it. Open a town somebody sent you and its stamps join your collection.
 
 ## Lean in
 
@@ -61,7 +61,9 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Roll another name | tap the nameplate, then the die | the die beside what you write |
 | Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
 | Read the card, open the binder | tap them | `P` and `B` |
-| Turn a page of the binder | its curled corner, or swipe | left and right arrows |
+| Go from stamp to stamp in the binder | point at one | left and right arrows, and on over the page after the last |
+| Take a stamp out, put it back | tap it, tap again | Space |
+| Turn a page of the binder | its curled corner, or swipe | Page Up and Page Down |
 | Close the binder | tap the table | `B` or Escape |
 | Write on the card, stamp it | tap the line, tap the stamp | Tab from one to the next, Space or Enter to press |
 | Another picture, something to write, or another address | the dice on the card | Tab to it |

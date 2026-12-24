@@ -25,8 +25,16 @@ try { gfx = new Renderer(canvas); world = new World(gfx); } catch (e) {
 
 let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'front', message = { to: '', from: '', msg: '', pic: 0 }, pics = {}, fronts = {}, held = null;
 const view = { yaw: 0.5, pitch: 0.3, zoom: 1, want: 1, at: [0, 0], spin: 0, sx: 0, sy: 0, fit: 1, jolt: 0, joltV: 0 };
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('atbc.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('atbc.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const album = store.get('album', {}); for (const id in album) if (!wonder(id)) delete album[id];
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('atbc.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('atbc.' + k, JSON.stringify(v)); return true; } catch { return false; /* private window, or full */ } } };
+const album = {}, dates = {}; // a picture of every stamp ever collected, and of each { at: when, or 0 if nobody wrote it down, town, by: whoever sent it }
+function recall() { for (const [k, all] of [['album', album], ['dates', dates]]) for (const [id, v] of Object.entries(store.get(k, {}))) if (wonder(id)) all[id] = v; } recall(); // another tab may have added some
+function collect(photos, from) { // photos: [[id, picture]]. Says which of them are new
+  recall(); const fresh = photos.filter(([id]) => !album[id]).map(([id]) => id), keep = (photo, size) => stampImage(photo, size).toDataURL('image/webp', 0.8);
+  for (const [id, photo] of photos) { // one from before there were dates gets a sharper picture, but nobody knows when it was found
+    if (dates[id]) continue; const small = keep(photo, 148), fine = small.startsWith('data:image/webp') ? keep(photo, 300) : small; dates[id] = album[id] ? { at: 0 } : { at: Date.now(), ...from }; album[id] = fine; if (!store.set('album', album)) { album[id] = small; store.set('album', album); }
+  }
+  store.set('dates', dates); return fresh;
+}
 
 // ---------- the eye ----------
 const wide = () => innerWidth > 760 && innerWidth > innerHeight;
@@ -105,7 +113,7 @@ function logo() {
 }
 const coach = new Coach($('coach'));
 const hint = (what) => put($('hint'), typeof what === 'function' ? what(town.land) : what);
-const count = () => world.table.cover(`${whose().found.size}`); // on the front of the binder: a gift comes with its own
+const count = () => world.table.cover(`${(gift && stamps.length) || whose().found.size}`); // on the front of the binder: a gift comes with its own
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
   put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
@@ -113,16 +121,20 @@ function tell() {
   count(); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
+const tally = () => ({ n: Object.keys(album).length, of: WONDERS.length });
+function toast(src, name, text) {
+  const el = document.createElement('div'), img = new Image(), txt = document.createElement('p'); el.className = 'found'; img.src = src; img.alt = '';
+  txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = name; txt.lastChild.textContent = text;
+  el.append(img, txt); $('toast').append(el); while ($('toast').children.length > 2) $('toast').firstChild.remove();
+  setTimeout(() => el.classList.add('gone'), 4200); setTimeout(() => el.remove(), 4800);
+}
+let arrived = null; // stamps that came by post and were not in the binder yet: said once there is nothing in front of the globe
+function receive() { const fresh = collect(stamps.map((s) => [s.id, s.pic]), { town: sent.name, by: message.from, post: 1 }); if (fresh.length) arrived = fresh; }
+function unpack() { if (!arrived) return; toast(album[arrived[0]], t('New stamps: {n}', { n: arrived.length }), t('Your binder has {n} of {of}', tally())); song.chime(); world.table.props.binder.nudge = world.time; arrived = null; }
 function found(ids) {
   ids.forEach((id, i) => {
-    const pic = stampImage(portrait(id), 148), first = !album[id], w = wonder(id);
-    if (first) { album[id] = pic.toDataURL('image/webp', 0.8); store.set('album', album); }
-    setTimeout(() => {
-      const el = document.createElement('div'), img = new Image(), txt = document.createElement('p'); el.className = 'found'; img.src = pic.toDataURL(); img.alt = '';
-      txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = t(w.name); txt.lastChild.textContent = first ? t('New in your binder: {n} of {of}', { n: Object.keys(album).length, of: WONDERS.length }) : t('You have built this before');
-      el.append(img, txt); $('toast').append(el); while ($('toast').children.length > 2) $('toast').firstChild.remove();
-      setTimeout(() => el.classList.add('gone'), 4200); setTimeout(() => el.remove(), 4800);
-    }, i * 500);
+    const photo = portrait(id, 260, 320), first = collect([[id, photo]], { town: town.name }).length > 0;
+    setTimeout(() => toast(stampImage(photo, 148).toDataURL(), t(wonder(id).name), first ? t('New in your binder: {n} of {of}', tally()) : t('You have built this before')), i * 500);
   });
   if (ids.length) { song.chime(); world.table.props.binder.nudge = world.time; }
 }
@@ -207,7 +219,7 @@ function print() {
   const { dusk, light, wind, sparks, settled, aurora, hue } = world; Object.assign(world, { dusk: 1, wind: 0, sparks: sparks.filter((s) => !s.a && !s.star), settled: 1 }); world.update(0.0001, 1); Object.assign(world, { aurora: world.wantAurora, hue: 0 });
   const order = ['hotel', 'carousel', 'balloon', 'cablecar', 'xmastree', 'market', 'lighthouse', 'ponte', 'ship', 'castle', 'chapel', 'railway'];
   stamps = [...town.found.keys()].filter((id) => town.look.wonders.has(id)).sort((a, b) => (order.indexOf(b) >= 0) - (order.indexOf(a) >= 0) || order.indexOf(a) - order.indexOf(b)).map((id) => ({ id, pic: portrait(id, 260, 320) }));
-  pics = Object.fromEntries(stamps.map((s) => [s.id, stampImage(s.pic, 168)])); fronts = {}; world.table.picture(front(message.pic)); world.table.cover(`${town.found.size}`);
+  pics = Object.fromEntries(stamps.map((s) => [s.id, stampImage(s.pic, 300)])); fronts = {}; world.table.picture(front(message.pic)); world.table.cover(`${town.found.size}`);
   Object.assign(world, { dusk, light, wind, sparks, settled, aurora, hue });
 }
 function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas'); drawFront(fronts[n], whose(), shot, n); } return fronts[n]; }
@@ -215,7 +227,7 @@ function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas
 function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts[message.pic]) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
-  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); dlg.append($('lang')); if (what === 'card') $('picture').focus({ preventScroll: true }); lifted = performance.now();
+  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); dlg.append($('lang')); $(what === 'card' ? 'picture' : 'book').focus({ preventScroll: true }); lifted = performance.now();
   box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
   const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
@@ -225,7 +237,7 @@ addEventListener('mousedown', (e) => { if (pressed < lifted) e.preventDefault();
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); if ($('naming').open) $('called').focus(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
+  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); unpack(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
   const came = !!gift; deal(); $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } backside(); if (!came) { ink(); post(posted); }
@@ -236,9 +248,14 @@ function backside() { // everything on it that is printed, which goes with the l
   const came = !!gift; $('way').placeholder = ways(town)[0]; $('msg').placeholder = OPENING[lang]; drawBack($('back'), whose(), message, stamps, !came); if (!came) postage();
   if (came) put($('back'), 'To {to}, {way}. {msg} {from}', { to: message.to || say('you'), way: (message.way || DEFAULT_WAY).replace('\n', ', '), msg: message.msg || DEFAULT_MSG, from: message.from }, 'aria-label'); else put($('back'), 'The back of the card', null, 'aria-label');
 }
-const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
+const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9); binder.onpick = (up) => play(up ? 'page' : 'click', 0.5);
+const when = (at) => new Intl.DateTimeFormat(navigator.languages?.find((l) => l.toLowerCase().startsWith(lang)) ?? LANGS[lang], { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+function provenance(id) { // what is written under a stamp, and what there is to read once it is in your hand
+  const d = dates[id]; if (!d?.at) return { when: '', notes: [t('Collected before the binder kept dates')] };
+  return { when: when(d.at), notes: [t('Collected {when}', { when: when(d.at) }), d.post ? (d.by ? t('Sent by {from}, from {town}', { from: d.by, town: d.town }) : t('Came by post from {town}', { town: d.town })) : t('Built in {town}', { town: d.town })] };
+}
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
-  const list = WONDERS.map((w) => ({ ...w, name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
+  recall(); const list = WONDERS.map((w) => ({ ...w, ...provenance(w.id), name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id, 260, 320), 300))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
 // The plate is for writing your own name on, and there is a die beside what you write.
@@ -542,9 +559,9 @@ tongue(lang);
 const fonts = Promise.all([fetchFont(), document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
   lettering();
-  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); receive(); count(); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, album, dates, get pics() { return pics; }, get show() { return show; }, resize };
