@@ -130,13 +130,13 @@ const HINTS = {
   5: ({ peaks }) => `A loop of track brings a train. So does track from edge to ${peaks.length ? 'mountain' : 'edge'}.`, 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
   20: 'Not the right name? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
-function build(cell) {
+function build(cell, what = mat) {
   if (state !== 'play' || cell < 0 || town.done) return;
-  const why = town.why(cell, mat), res = why ? null : town.place(cell, mat);
+  const why = town.why(cell, what), res = why ? null : town.place(cell, what);
   if (!res) { song.no(); world.poke(cell); (coach.on ? (t) => coach.note(t) : hint)(why ?? 'It does not want one of those. Try another spot, or another material.'); return; }
   if (town.taps.length > 7) coach.stop(true); // somebody busy building does not want to be stopped
   world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.taps.length] ?? '');
-  song.join(mat); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
+  song.join(what); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
   world.point(-1); found(res.fresh.filter((id) => id !== 'sleigh'));
   if (town.done) ring();
 }
@@ -210,7 +210,7 @@ function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas
 function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts[message.pic]) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
-  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
+  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); if (what === 'card') $('picture').focus({ preventScroll: true }); lifted = performance.now();
   box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
   const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
@@ -244,9 +244,9 @@ function ink() { // what is written, and how small it has to be to fit
   message = { ...message, to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim(), way: $('way').value.trim() || DEFAULT_WAY }; const size = hand(message); for (const k of ['to', 'from', 'msg', 'way']) $('write').style.setProperty(`--${k}`, size[k] / 18);
 }
 function turn(next) {
-  if (next !== face) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; $('front').alt = `Greetings from ${whose().name}`;
+  const over = next !== face; if (over) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; $('front').alt = `Greetings from ${whose().name}`;
   gfx.draw(world.scene({ yaw: eye().yaw }), eye()); // the pictures were taken on the visible canvas, so put the view back
-  const back = next === 'back'; $('leaf').classList.toggle('over', back); $('picture').inert = back; $('write').inert = !back; if (was && held === 'card') $(back ? 'write' : 'picture').querySelector('.corner').focus({ preventScroll: true });
+  const back = next === 'back'; $('leaf').classList.toggle('over', back); $('picture').inert = back; $('write').inert = !back; if (was && over && held === 'card') $(back ? 'write' : 'picture').focus({ preventScroll: true }); // Tab goes on from the top of this side
 }
 function postage() { // the stamp and its postmark lie on the card, so that one can be tapped and the other can land
   const s = $('postage').firstChild, m = $('mark'); s.width = 300; s.height = 372; if (stamps[0]) drawStamp(s.getContext('2d'), stamps[0].pic, 16, 16, 268, 340, 'NOËL 24'); m.width = 560; m.height = 260; postmark(m.getContext('2d'), 420, 130, 104, town.name);
@@ -363,8 +363,15 @@ function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing 
 for (const how of ['keydown', 'pointerdown']) addEventListener(how, () => document.body.classList.toggle('keys', how === 'keydown'), true);
 // W A S D along the ground, E and C up and down, Q and Z in and out: for as long as they are held. By where they are on the keyboard, whatever is printed on them.
 const PITCH = [0.08, 0.95], LEAN = { KeyW: [0, 1, 0, 0], KeyS: [0, -1, 0, 0], KeyA: [-1, 0, 0, 0], KeyD: [1, 0, 0, 0], KeyE: [0, 0, 1, 0], KeyC: [0, 0, -1, 0], KeyQ: [0, 0, 0, 1], KeyZ: [0, 0, 0, -1] }, pushed = new Set();
-addEventListener('keyup', (e) => pushed.delete(e.code)); addEventListener('blur', () => pushed.clear());
+addEventListener('keyup', (e) => { pushed.delete(e.code); if (e.code === 'KeyR') hurry = 0; }); addEventListener('blur', () => { pushed.clear(); hurry = 0; });
+// R: anything, anywhere it will go. Held down, the whole town goes up in a few seconds.
+let hurry = 0;
+function anything() {
+  coach.stop(true); const open = [0, 1, 2, 3, 4].map((m) => [m, town.grid.map((_, c) => c).filter((c) => !town.why(c, m) && town.offer(c, m))]).filter(([, cells]) => cells.length); if (!open.length) return;
+  const any = (list) => list[Math.floor(Math.random() * list.length)], [m, cells] = any(open); build(any(cells), m);
+}
 function lean(dt) {
+  if (hurry) { if (state !== 'play' || held) hurry = 0; else if (performance.now() > hurry) { hurry = performance.now() + 110; anything(); } }
   if (view.seek) { const k = 1 - Math.exp(-dt * 6); if (fingers.size || pushed.size || view.want < 1.05) view.seek = null; else aimAt(view.at.map((v, i) => v + (view.seek[i] - v) * k)); } // keeping up with the plot the arrows have moved to
   if (!pushed.size) return; if (held || ['shaken', 'moment'].includes(state)) { pushed.clear(); return; }
   const [x, y, up, near] = [0, 1, 2, 3].map((i) => [...pushed].reduce((t, k) => t + LEAN[k][i], 0)); view.free = true;
@@ -372,10 +379,14 @@ function lean(dt) {
   if (up) view.pitch = Math.min(PITCH[1], Math.max(PITCH[0], view.pitch + up * dt * 0.8)); if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
-  const combo = e.ctrlKey || e.metaKey, typing = e.target.closest?.('input, textarea'); if (typing || e.altKey) return;
+  if (e.key === 'Escape' && held) { e.preventDefault(); down(); return; } // the browser's own way out would leave it halfway to the table
+  const combo = e.ctrlKey || e.metaKey, typing = e.target.closest?.('input, textarea'); if (e.key === 'Enter' && !e.isComposing && ['to', 'from'].includes(e.target.id)) { e.preventDefault(); $(e.target.id === 'to' ? 'msg' : 'postage').focus({ preventScroll: true }); return; } if (typing || e.altKey) return;
   if (e.key.toLowerCase() === 'b' && !combo && !e.repeat) { if (held === 'binder') down(); else if (!held && (state === 'play' || state === 'finale' || gift && state === 'title')) pick('binder'); return; }
+  if (e.key.toLowerCase() === 'p' && !combo && !e.repeat) { if (held === 'card') down(); else if (!held && (state === 'finale' || gift && state === 'title')) pick('card'); return; }
+  if (held === 'card' && [' ', 'Enter'].includes(e.key) && !e.repeat && !e.target.closest('button')) { e.preventDefault(); turned = true; turn(face === 'back' ? 'front' : 'back'); return; }
   if (held === 'binder' && !e.defaultPrevented) binder.key(e); if (held) return; if (!combo && LEAN[e.code]) { pushed.add(e.code); return; }
   if (state !== 'play' || combo && e.key !== 'z') return;
+  if (e.code === 'KeyR') { if (!e.repeat) { hurry = performance.now() + 400; anything(); } return; }
   if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'Backspace' || combo) { e.preventDefault(); $('undo').click(); return; }
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (document.activeElement?.closest('#tray') && dir) { choose((mat + (dir[0] + dir[1] + 5)) % 5); document.querySelector(`[data-m="${mat}"]`).focus(); e.preventDefault(); return; }

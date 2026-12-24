@@ -94,18 +94,18 @@
 
 <dialog id="card" aria-label="Your postcard">
   <div id="flip"><div id="leaf">
-    <div id="picture" class="side"><img id="front" alt="" draggable="false"><button type="button" class="seal" aria-label="Another picture"><svg><use href="#i-die"/></svg></button><button type="button" class="corner fore" aria-label="Turn the card over to the message"></button></div>
-    <form id="write" class="side" autocomplete="off">
+    <div id="picture" class="side" tabindex="-1"><img id="front" alt="" draggable="false"><button type="button" class="seal" aria-label="Another picture"><svg><use href="#i-die"/></svg></button><button type="button" class="corner fore" aria-label="Turn the card over to the message"></button></div>
+    <form id="write" class="side" tabindex="-1" autocomplete="off">
       <canvas id="back" role="img"></canvas>
-      <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
-      <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
       <input id="to" maxlength="40" aria-label="To" placeholder="Who is it for?" spellcheck="false">
       <textarea id="way" rows="2" maxlength="60" aria-label="Address" spellcheck="false"></textarea>
+      <button type="button" class="seal small" aria-label="Send it somewhere else"><svg><use href="#i-die"/></svg></button>
+      <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
+      <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
+      <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
       <button type="button" id="postage" aria-label="Post it: make a link to send"><canvas></canvas></button>
       <canvas id="mark" aria-hidden="true"></canvas>
       <p id="pencil" role="status"></p>
-      <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
-      <button type="button" class="seal small" aria-label="Send it somewhere else"><svg><use href="#i-die"/></svg></button>
       <button type="button" class="corner fore" aria-label="Turn the card over to the picture"></button>
     </form>
   </div></div>

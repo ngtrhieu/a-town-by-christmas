@@ -47,14 +47,15 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Zoom | pinch, or scroll | `Q` and `Z` |
 | Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | `W` `A` `S` `D` |
 | Undo | the tray | Backspace |
+| Build anything, anywhere | | `R`; hold it to race through the whole town |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
-| Read the card, open the binder | tap them | Tab to them, or `B` for the binder |
+| Read the card, open the binder | tap them | `P` and `B` |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
 | Close the binder | tap the table | `B` or Escape |
-| Write on the card | tap the line | Tab |
+| Write on the card, stamp it | tap the line, tap the stamp | Tab from one to the next, Space or Enter to press |
 | Another picture, something to write, or another address | the dice on the card | Tab to it |
-| Turn the card over, put it down | its curled corner (one you were sent: anywhere on it), the table | Tab to it, Escape |
+| Turn the card over, put it down | its curled corner (one you were sent: anywhere on it), the table | Space, `P` or Escape |
 | Post it | the stamp | Tab to it |
 
 ## The postcard
