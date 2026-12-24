@@ -1,6 +1,6 @@
 // The stamp binder, open in your hands: six stamps to a page. There are no buttons beside it. A page turns
 // by its curled corner, or follows your finger, and bends as paper does. A tap on the table puts it down.
-import { t } from './words.js';
+import { t, typeface } from './words.js';
 const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const STRIPS = 12, swing = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) * 180; };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,7 +23,7 @@ export class Binder {
   }
 
   page(i) {
-    const p = make('div', 'page'); if (i < 0 || i >= this.pages) return p; p.append(make('h3', '', i % 2 ? '' : this.title)); const ol = make('ol');
+    const p = make('div', 'page'); if (i < 0 || i >= this.pages) return p; const top = make('h3', '', i % 2 ? '' : this.title); top.style.fontFamily = typeface(this.title); p.append(top); const ol = make('ol');
     this.list.slice(i * 6, i * 6 + 6).forEach((w, k) => { const li = make('li'), name = make('b'); if (w.pic) { const img = typeof w.pic === 'string' ? Object.assign(new Image(), { src: w.pic, alt: '', draggable: false }) : w.pic; if (img.tagName === 'CANVAS') { const c = make('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); li.append(c); } else li.append(img); li.firstChild.style.rotate = `${Math.sin((i * 6 + k) * 7) * 2.6}deg`; } else li.append(make('i', '', '?')); if (w.old) li.className = 'old'; name.textContent = w.pic ? w.name : ''; li.append(make('p', '', name, w.hint)); ol.append(li); });
     p.append(ol, make('span', 'folio', `${i + 1}`)); return p;
   }

@@ -103,9 +103,10 @@ export const TOGETHER = {
 const ONE = new Set(['clocktower', 'chapel', 'lighthouse', 'castle', 'aurora', 'hotel', 'observatory', 'yeti']); // a group has only one of these
 
 export class Town {
-  constructor(seed, taps = [], edition = 2, called = null) {
+  constructor(seed, taps = [], edition = 2, called = null, own = '') {
     this.seed = seed & 0xffff; this.edition = edition;
     this.called = called ?? Math.floor(rng(this.seed + 101)() * NAMES); // which of the names it goes by
+    this.own = edition > 1 ? own : ''; // unless somebody has written it one
     this.per = edition === 1 ? 1 : 2; // builds in a day
     this.scale = edition === 1 ? 1 : edition < 4 ? 0.71 : 0.87; // more plots in the same glass ball; since the fourth edition they reach the glass
     this.grid = edition === 1 ? makeGrid(this.seed) : makeGrid(this.seed, 3, 10);
@@ -264,9 +265,10 @@ export class Town {
   }
 
   // Every town has a name before it has a house. Somebody else can always think of a better one.
-  rename(x = Math.random()) { const was = this.called; this.called = Math.floor(x * NAMES); if (this.called === was) this.called = (was + 1) % NAMES; return this.name; }
-  get name() { return this.edition > 1 || this.day ? this.syllables.join('') : 'Nowhere yet'; }
-  get syllables() {
+  rename(x = Math.random()) { this.own = ''; const was = this.called; this.called = Math.floor(x * NAMES); if (this.called === was) this.called = (was + 1) % NAMES; return this.name; }
+  get name() { return this.own || (this.edition > 1 || this.day ? this.syllables.join('') : 'Nowhere yet'); }
+  get syllables() { // the name in two lines of about the same length, if it will go in two
+    if (this.own) { const w = this.own.split(' '), long = (i) => Math.max([...w.slice(0, i).join(' ')].length, [...w.slice(i).join(' ')].length); if (w.length < 2) return w; const i = w.slice(1).map((_, k) => k + 1).reduce((a, b) => (long(b) < long(a) ? b : a)); return [w.slice(0, i).join(' '), w.slice(i).join(' ')]; }
     if (this.edition > 1) return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
     // In the first edition it was named after what you gave it: most-used first, runner-up second.
     const count = [0, 0, 0, 0, 0];

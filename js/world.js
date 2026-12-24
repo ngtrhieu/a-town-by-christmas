@@ -1,4 +1,5 @@
 // Turns a town into something alive: meshes, light, weather, people, a train.
+import { signed, SIGN } from './words.js';
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
 import { tracks } from './outdoors.js';
@@ -127,8 +128,8 @@ export class World {
     c.fillStyle = g; c.fillRect(0, 0, 1024, 160); c.strokeStyle = '#7a4a1c'; c.lineWidth = 5; c.strokeRect(14, 14, 996, 132);
     for (const x of [38, 986]) { c.fillStyle = '#7a4a1c'; c.beginPath(); c.arc(x, 80, 9, 0, 7); c.fill(); }
     if (text) {
-      const word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text, 512, 46, 68, { fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: die ? 700 : 860, weight: 1.9 }) ?? {};
-      c.drawImage(word, die ? -58 : 0, 0); if (die) dice(c, 512 - 58 + w / 2 + 84, 80, 78);
+      const tall = signed(text) === SIGN.vi && /[\u00c0-\u1fff]/.test(text), word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text.toUpperCase(), 512, tall ? 58 : 46, tall ? 54 : 68, { font: signed(text), fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: die ? 700 : 860, weight: 1.9 }) ?? {};
+      c.drawImage(word, die ? -58 : 0, 0); this.die = 2; if (die) { dice(c, 512 - 58 + w / 2 + 84, 80, 78); this.die = (512 - 58 + w / 2 + 84 - 58) / 1024; } // where on the plate the die begins
     }
     this.gfx.setPlaque(cv);
   }

@@ -246,3 +246,18 @@ test('a link says which language to open in', async () => {
   for (const [l, code] of Object.entries(CODES)) assert.equal(asked(`?lang=${code}`), l);
   assert.equal(asked('?lang=vi'), 'vi'); assert.equal(asked('?a=1&lang=ZH-hans'), 'zh'); for (const none of ['', '?lang=', '?lang=fr', '?lang=constructor']) assert.equal(asked(none), undefined);
 });
+
+test('a town can go by a name of your own, in the link and on the card', async () => {
+  const { tidyName } = await import('../js/link.js');
+  const town = dream(391, 4), born = town.name, before = encode(town, {});
+  assert.ok(!before.includes('&n='), 'nothing extra in the link of a town that kept its name');
+  for (const name of ['Lan', "Mum's Town", 'Phố của Mẹ', '圣诞小镇', 'Ngôi làng của Đức', '🎄 Town 2026']) {
+    town.own = name; assert.equal(town.name, name); const back = decode(encode(town, { msg: 'Hi' })); assert.equal(back.own, name.normalize('NFC')); assert.equal(back.card.msg, 'Hi');
+    assert.equal(new Town(back.seed, back.taps, back.edition, back.called, back.own).name, name); assert.ok(town.syllables.length <= 2 && town.syllables.join(' ') === name);
+    for (const l of ['en', 'zh', 'vi']) for (const way of ways({ ...town, name: 'W'.repeat(20) }, l)) assert.ok([...way].length <= 60, way);
+  }
+  town.rename(0.4); assert.equal(town.own, ''); assert.notEqual(town.name, 'Lan'); assert.equal(decode(before).own, ''); assert.equal(new Town(391, [], 4, decode(before).called).name, born);
+  assert.equal(tidyName('  a \n\t b\u202e  '), 'a b'); assert.equal([...tidyName('x'.repeat(50))].length, 20); assert.equal(tidyName(null), '');
+  assert.equal(decode(before + '&n=!!').own, ''); assert.equal(decode(before + '&n=_w').own, ''); // spoiled names do not spoil the town
+  assert.equal(new Town(1, [], 1, null, 'Mine').own, '');
+});

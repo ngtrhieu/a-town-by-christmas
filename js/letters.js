@@ -7,14 +7,16 @@ const GLYPHS = {
   Q: [9.2, 'M4.6 0A4.6 5 0 1 0 4.6 10A4.6 5 0 1 0 4.6 0ZM5.6 7L9 10.4'], R: [6.7, 'M0 10V0H3.7A2.8 2.8 0 0 1 3.7 5.6H0M3.3 5.6L6.7 10'],
   S: [6.6, 'M6.3 1.7C5.5 .5 4.5 0 3.4 0C1.6 0 .4 1 .4 2.5C.4 5.7 6.6 4.2 6.6 7.4C6.6 9 5.3 10 3.4 10C1.9 10 .7 9.4 0 8.2'], T: [7, 'M0 0H7M3.5 0V10'], U: [7, 'M0 0V6.5A3.5 3.5 0 0 0 7 6.5V0'],
   V: [8, 'M0 0L4 10L8 0'], W: [12, 'M0 0L3 10L6 2L9 10L12 0'], X: [7, 'M0 0L7 10M7 0L0 10'], Y: [7.6, 'M0 0L3.8 5L7.6 0M3.8 5V10'], Z: [6.8, 'M0 0H6.6L0 10H6.8'],
+  "'": [0, 'M0 0V2.4'], '’': [0, 'M0 0V2.4'], '-': [3.2, 'M0 5.4H3.2'], '.': [0, 'M0 9.95V10'], '!': [0, 'M0 0V6.2M0 9.95V10'],
 };
 const GAP = 4.1, SPACE = 4.6;
 
 // Whatever the alphabet above cannot spell is set in a font, sized to stand as tall as the letters would.
 export function layout(text, font) {
-  if (font && /[^A-Z ]/.test(text.toUpperCase())) {
+  if (font && [...text.toUpperCase()].some((ch) => ch !== ' ' && !GLYPHS[ch])) {
     const c = canvas(1, 1).getContext('2d'); c.font = `800 100px ${font}`; const tall = c.measureText(/[\u2e80-\u9fff]/.test(text) ? text : 'H'), up = tall.actualBoundingBoxAscent, k = 10 / (up + (text > '\u2e80' ? tall.actualBoundingBoxDescent : 0));
-    return { text, font: (h) => `800 ${h * k * 10}px ${font}`, base: up * k / 10, glyphs: [], width: c.measureText(text).width * k };
+    let sofar = ''; const cells = [...text].map((ch) => { const x = c.measureText(sofar).width * k; sofar += ch; return { ch, x, w: c.measureText(sofar).width * k - x }; }).filter((q) => q.ch.trim());
+    return { text, font: (h) => `800 ${h * k * 10}px ${font}`, base: up * k / 10, rise: 0.4, glyphs: [], cells, width: c.measureText(text).width * k }; // capitals with accents on them stand taller
   }
   let x = 0; const out = [];
   for (const ch of text.toUpperCase()) { if (ch === ' ') { x += SPACE; continue; } const g = GLYPHS[ch]; if (!g) continue; out.push({ ch, x, w: g[0], path: new Path2D(g[1]) }); x += g[0] + GAP; }
@@ -34,12 +36,12 @@ export function strokeWord(c, word, x, y, h, width, style) {
 export function drawWord(c, text, cx, y, h, { fill = '#c5382c', shade = '#6f1a1c', edge = '#fff3df', snow = true, maxWidth = Infinity, weight = 2.7, font } = {}) {
   const word = layout(text, font);
   h = Math.min(h, (maxWidth / (word.width + 5)) * 10);
-  const k = h / 10, pad = h * 0.45, W = word.width * k + pad * 2, H = h + pad * 2.2, off = canvas(W, H), o = off.getContext('2d');
-  for (let i = 8; i >= 0; i--) strokeWord(o, word, pad + i * k * 0.075, pad + i * k * 0.13, h, weight + 1.15, i ? shade : edge);
-  strokeWord(o, word, pad, pad, h, weight, fill);
-  o.save(); o.globalAlpha = 0.3; strokeWord(o, word, pad - k * 0.35, pad - k * 0.4, h, weight * 0.14, '#fff'); o.restore();
+  const k = h / 10, pad = h * 0.45, rise = h * (word.rise ?? 0), W = word.width * k + pad * 2, H = h + pad * 2.2 + rise, off = canvas(W, H), o = off.getContext('2d');
+  for (let i = 8; i >= 0; i--) strokeWord(o, word, pad + i * k * 0.075, pad + rise + i * k * 0.13, h, weight + 1.15, i ? shade : edge);
+  strokeWord(o, word, pad, pad + rise, h, weight, fill);
+  o.save(); o.globalAlpha = 0.3; strokeWord(o, word, pad - k * 0.35, pad + rise - k * 0.4, h, weight * 0.14, '#fff'); o.restore();
   if (snow) snowOn(o, W, H, k);
-  c.drawImage(off, cx - W / 2, y - pad);
+  c.drawImage(off, cx - W / 2, y - pad - rise);
   return { w: W - pad * 2, h };
 }
 

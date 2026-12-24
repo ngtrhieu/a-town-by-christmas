@@ -48,7 +48,8 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | Shift and `W` `A` `S` `D` |
 | Undo | the tray | Backspace |
 | Build anything, anywhere | | `R`; hold it to race through the whole town |
-| Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
+| Name the town yourself | tap the letters on the nameplate and write | Tab to "rename" |
+| Roll another name | tap the die on the nameplate | the die beside what you write |
 | Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
 | Read the card, open the binder | tap them | `P` and `B` |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
@@ -74,7 +75,7 @@ Write in any language: Chinese and Vietnamese have handwriting too, fetched only
 
 The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. A shared link opens in the language it was sent in: `?lang=en`, `?lang=zh` or `?lang=vn`. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
 
-The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
+The whole town is 64 bytes, so it travels in the link after the `#` along with your message and any name you gave it, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 
 ## The town is the arrangement
 

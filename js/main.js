@@ -3,9 +3,9 @@ import { World } from './world.js';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
-import { encode, decode } from './link.js';
+import { encode, decode, tidyName } from './link.js';
 import { brush, drawFront, drawBack, drawStamp, postmark, hand, pictures } from './card.js';
-import { t, say, put, gather, speak, lang, missed, fetchFont, canned, ideas, ways, LANGS, LOGO, SIGN, CODES, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
+import { t, say, put, gather, speak, lang, missed, fetchFont, fetchName, canned, ideas, ways, LANGS, LOGO, SIGN, CODES, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
 import { Coach } from './coach.js';
@@ -105,7 +105,7 @@ const count = () => world.table.cover(`${whose().found.size}`); // on the front 
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
   put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
-  put($('place'), d ? '{town}, population {n}' : town.edition === 1 ? 'Nobody lives here yet' : 'Nobody lives in {town} yet', { town: town.name, n: town.population });
+  put($('place'), d ? '{town}, population {n}' : town.edition === 1 ? 'Nobody lives here yet' : 'Nobody lives in {town} yet', { town: town.name, n: town.population }, 'serif');
   count(); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
@@ -129,7 +129,7 @@ const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little
 const HINTS = {
   0: 'Tap the snow to build.', 1: 'Five things to build with, and nobody has tried all of it. Go on.', 3: ({ peaks, river }) => (peaks.length ? `The mountain ${river ? 'and the river turn' : 'turns'} everything into something else.` : river ? 'The river turns everything into something else.' : 'Level ground from side to side. Plenty of room for a railway.'),
   5: ({ peaks }) => `A loop of track brings a train. So does track from edge to ${peaks.length ? 'mountain' : 'edge'}.`, 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
-  20: 'Not the right name? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
+  20: 'Want your own name for the town? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
 function build(cell, what = mat) {
   if (state !== 'play' || cell < 0 || town.done) return;
@@ -174,7 +174,7 @@ function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 
 // A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts at once if the browser lets it, and otherwise with the first touch, whatever that lands on: the card is still up.
 let sung = false; function serenade(asked) { if ((gift || asked) && state === 'title' && !sung) { sung = true; perform(); } }
 function replay(g) { // a town that arrived by post builds itself in time with the music
-  const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2, true); go('replay'); view.want = 1;
+  const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called, g.own); shake(2, true); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
   show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); put($('bye'), message.from ? '{town}, with love from {from}' : 'Merry Christmas from {town}', { town: town.name, from: message.from }, 'serif'); put($('cue'), 'The postcard and the stamps are yours to keep.'); put($('again'), 'Watch it go up again'); } };
   song.band(show.at, 0.9, cast(whole));
@@ -196,7 +196,7 @@ function conduct() {
 // ---------- on the table ----------
 let sent = null; // the whole town that came by post, whatever stage of rebuilding this one is at
 const whose = () => (gift ? sent : town);
-const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called);
+const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own);
 // Photograph the finished town: the front of the card, and a stamp of every wonder. Always at night,
 // with the snow settled, whatever the weather is doing in there right now.
 function print() {
@@ -217,7 +217,8 @@ function pick(what) {
 }
 // On a phone the tap that picks something up arrives a second time, as a click on whatever has just opened under the finger.
 let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListener('pointerdown', (e) => { pressed = performance.now(); pressedOn = e.target; leaning = !!$('card').dataset.near && !wide(); }, true);
-addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+addEventListener('mousedown', (e) => { if (pressed < lifted) e.preventDefault(); }, true); // nor take the keyboard away again
+addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); if ($('naming').open) $('called').focus(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
   dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
@@ -236,12 +237,25 @@ function openBinder() { // yours has a riddle for every empty space; one that ca
   const list = WONDERS.map((w) => ({ ...w, name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
-function rename() {
-  if (gift || !['play', 'finale'].includes(state)) { play('clank', 0.6); return; }
-  town.rename(); world.name(town.name); play('clank', 0.8); play('chime', 0.4); tell(); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
+// The die on the plate throws another name, and the letters are for writing your own over.
+function plate(x, y) { const q = world.table.corners('plate').map((p) => seen(eye(), p)), [dx, dy] = [0, 1].map((k) => q[1][k] - q[0][k]); if (((x - q[0][0]) * dx + (y - q[0][1]) * dy) / (dx * dx + dy * dy) >= world.die) rename(); else naming(); }
+const fixed = () => gift || !['play', 'finale'].includes(state);
+function rename() { if (fixed()) { play('clank', 0.6); return; } town.rename(); renamed(); }
+function naming() {
+  if (fixed()) { play('clank', 0.6); return; } if (held || $('naming').open) return; const { own, called } = town, e = $('called'); world.point(-1);
+  const show = () => { world.name(town.name); lettering(false); }, born = () => new Town(town.seed, [], town.edition, town.called).name; let keep = true; play('clank', 0.6);
+  e.value = town.name; e.placeholder = born(); $('naming').showModal(); lifted = performance.now(); e.select();
+  e.oninput = () => { const name = tidyName(e.value); town.own = name === born() ? '' : name; show(); };
+  $('roll').onclick = () => { town.rename(); e.value = e.placeholder = town.name; play('chime', 0.4); show(); };
+  $('naming').oncancel = () => { keep = false; };
+  $('naming').onclose = () => { if (!keep) Object.assign(town, { own, called }); if (town.own !== own || town.called !== called) renamed(); else show(); };
+}
+function lettering(all = true) { const { name } = whose(); fetchName(name)?.then(() => { if (whose().name !== name) return; world.plaqueText = null; world.name(name); if (all) signs(); }); } // drawn again once there are letters for it
+function renamed() {
+  world.name(town.name); lettering(); play('clank', 0.8); play('chime', 0.4); tell(); if (posted) post(''); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
 }
 function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); put($('sound'), 'Sound: {v}', { v: say(['off', 'low', 'high'][v]) }); song.events.wake?.(); } // high, low, off, and round again
-const use = { plate: rename, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
+const use = { plate, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
 
 // ---------- in other words ----------
 // Everything printed changes with the language. What is written on the card does not, whether by hand or by the dice.
@@ -341,7 +355,7 @@ const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { under = null; world.point(-1); });
 // A tap: something on the table, or something to build, or somebody to say hello to.
 function press(e) {
-  const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](); return; } if (state === 'shaken') return;
+  const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](e.clientX, e.clientY); return; } if (state === 'shaken') return;
   const cell = plotAt(e); if (state === 'play' && mat >= 0 && cell >= 0 && (town.offer(cell, mat) || town.why(cell, mat) || !town.cells[cell])) { build(cell); return; }
   const cam = eye(), who = world.meet(cam.pos, rayOf(cam, ...at(e))); if (who) { world.life.touch(who); return; } if (cell < 0) return;
   if (state === 'play' && mat >= 0) build(cell); else world.poke(cell);
@@ -423,7 +437,7 @@ function lean(dt) {
   if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
-  if (e.isComposing || e.keyCode === 229) return; // these keys are choosing a Chinese character
+  if (e.isComposing || e.keyCode === 229 || $('naming').open) return; // these keys are choosing a Chinese character
   if (e.key === 'Escape' && held) { e.preventDefault(); down(); return; } // the browser's own way out would leave it halfway to the table
   const combo = e.ctrlKey || e.metaKey, typing = e.target.closest?.('input, textarea'); if (e.key === 'Enter' && ['to', 'from'].includes(e.target.id)) { e.preventDefault(); $(e.target.id === 'to' ? 'msg' : 'postage').focus({ preventScroll: true }); return; } if (typing || e.altKey) return;
   if (e.key.toLowerCase() === 'b' && !combo && !e.repeat) { if (held === 'binder') down(); else if (!held && (state === 'play' || state === 'finale' || gift && state === 'title')) pick('binder'); return; }
@@ -447,7 +461,7 @@ document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('c
 $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
 function begin() { song.wake(); start(); }
 $('begin').onclick = begin;
-$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : share()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
+$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = naming; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : share()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
 $('skip').onclick = skip;
 $('sound').onclick = () => { aloud(); volume(); };
 // Any touch at all may start the sound. An iPhone with its silent switch on still plays nothing, and does not say so,
@@ -461,7 +475,8 @@ song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }
 $('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); if (e.target.closest('.small')) readdress(); else reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
-for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
+$('naming').onclick = (e) => { if (e.target === $('naming') && pressedOn === e.target) $('naming').close(); }; $('naming').firstElementChild.onsubmit = (e) => { e.preventDefault(); $('naming').close(); };
+for (const d of [$('card'), $('binder')]) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
 const how = document.querySelector('#how .coarse').firstChild; let jolts = [], shook = 0, feels = false; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
   const a = e.acceleration, now = performance.now(); if (!feels && a?.x != null) { feels = true; put(how, 'Shake your phone, or drag hard back and forth, three times.'); } if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
 });
@@ -507,6 +522,7 @@ if (gift) { put($('begin'), 'Build another town'); $('watch').className = 'prima
 tongue(lang);
 const fonts = Promise.all([fetchFont(), document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
+  lettering();
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself

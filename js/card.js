@@ -1,7 +1,7 @@
 // The postcard: two fronts and a back, all made from the town that was actually built.
 import { drawWord, layout, strokeWord, snowOn } from './letters.js';
 import { WONDERS } from './town.js';
-import { t, lang, typeface, kai, KAI, TALLY, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
+import { t, lang, typeface, signed, SIGN, kai, KAI, TALLY, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 
 export const W = 1800, H = 1200;
 const HAND = '"Mynerve", "Segoe Print", "Bradley Hand", "LXGW WenKai TC", "Kaiti SC", "KaiTi", cursive';
@@ -37,7 +37,7 @@ export function drawFront(cv, town, shot, n) {
     else c.drawImage(shot({ w, h, yaw: 0, pitch: 0.36, dist: 53, target: [0, 3.9, 0], shift: [0, 0.13] }), B, B);
     const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, '#0000'); g.addColorStop(1, '#04100fcc'); c.fillStyle = g; c.fillRect(0, 0, W, H); if (cell >= 0) { const s = c.createLinearGradient(0, B, 0, 330); s.addColorStop(0, '#06141fd9'); s.addColorStop(0.5, '#06141f99'); s.addColorStop(1, '#06141f00'); c.fillStyle = s; c.fillRect(0, 0, W, 330); }
     words(c, t('Greetings from'), B + 56, B + 122, 80, '#fff3df', { align: 'left', font: HAND, weight: 400, tilt: -0.05 });
-    drawWord(c, town.name, W / 2, H - B - 258, 180, { maxWidth: w - 180 });
+    drawWord(c, town.name.toUpperCase(), W / 2, H - B - 258, 180, { maxWidth: w - 180, font: signed(town.name) });
   }
   c.restore();
   words(c, TALLY[lang].front(town.found.size, town.population), W / 2, H - 15, 25, '#6b7a74', { weight: 400 });
@@ -52,19 +52,20 @@ function bigLetters(c, town, shot, B, w, h) {
   let seed = town.seed; const rnd = () => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647;
   for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.25 + rnd() * 0.5})`; c.beginPath(); c.arc(rnd() * W, rnd() * H, 2 + rnd() * 6, 0, 7); c.fill(); }
   const spots = [...town.found].filter(([id]) => id !== 'sleigh').map(([, cell]) => cell), all = [...new Set([...spots, ...town.look.homes])];
-  const weight = 3.9, top = B + 196, room = h - 196 - 110; let n = 0;
-  town.syllables.forEach((text, line) => { // the names are two short words, so they stack
-    const word = layout(text), cap = Math.min(room / 2 - 96, ((w - 150) / (word.width + weight + 1.6)) * 10), k = cap / 10;
-    const pad = k * 4, ow = word.width * k + pad * 2, oh = cap + pad * 2, x0 = cx - ow / 2, y0 = top + (room / 2) * (line + 0.5) - oh / 2;
+  const han = signed(town.name) === SIGN.zh, half = Math.ceil([...town.name].length / 2), rows = han && town.syllables.length < 2 && half > 1 ? [[...town.name].slice(0, half).join(''), [...town.name].slice(half).join('')] : town.syllables; // so many strokes want large letters and thin lines
+  const weight = han ? 1.9 : 3.9, top = B + 196, room = h - 196 - 110; let n = 0;
+  rows.forEach((text, line, { length: lines }) => { // the names are two short words, so they stack
+    const word = layout(text.toUpperCase(), signed(town.name)), cap = Math.min((room / 2 - 96) * (word.rise && word.text < '\u2e80' ? 0.74 : 1), ((w - 150) / (word.width + weight + 1.6)) * 10), k = cap / 10;
+    const pad = k * 4, rise = cap * (word.rise ?? 0), ow = word.width * k + pad * 2, oh = cap + pad * 2 + rise, x0 = cx - ow / 2, y0 = top + (room / lines) * (line + 0.5) - oh / 2 - rise * 0.15;
     const shell = blank(ow, oh), s = shell.getContext('2d');
-    for (let i = 14; i >= 0; i--) strokeWord(s, word, pad + i * k * 0.07, pad + i * k * 0.07, cap, weight + 1.3, i ? '#7d1f1e' : '#fff3df');
-    strokeWord(s, word, pad, pad, cap, weight + 0.5, RED); snowOn(s, ow, oh, k * 0.8);
+    for (let i = 14; i >= 0; i--) strokeWord(s, word, pad + i * k * 0.07, pad + rise + i * k * 0.07, cap, weight + 1.3, i ? '#7d1f1e' : '#fff3df');
+    strokeWord(s, word, pad, pad + rise, cap, weight + 0.5, RED); snowOn(s, ow, oh, k * 0.8);
     c.drawImage(shell, x0, y0);
-    for (const g of word.glyphs) {
-      const gw = Math.ceil((g.w + weight + 0.4) * k), gh = Math.ceil(cap + (weight + 0.4) * k), cell = all[n % all.length], K = town.scale, [x, z] = town.grid[cell].c.map((v) => v * K), up = town.land.kind[cell] === 'peak' ? town.land.h[cell] * K : 0, tall = (town.look.looks[cell] === 'balloon' ? 3.2 : 1.7) * K;
+    for (const g of word.cells ?? word.glyphs) {
+      const gw = Math.ceil((g.w + weight + 0.4) * k), gh = Math.ceil(cap + rise + (word.cells ? 3 : 0) * k + (weight + 0.4) * k), cell = all[n % all.length], K = town.scale, [x, z] = town.grid[cell].c.map((v) => v * K), up = town.land.kind[cell] === 'peak' ? town.land.h[cell] * K : 0, tall = (town.look.looks[cell] === 'balloon' ? 3.2 : 1.7) * K;
       const pic = shot({ w: gw, h: gh, yaw: (up ? 0 : Math.atan2(x, z)) + (n++ % 2 ? 0.25 : -0.25), pitch: 0.34, dist: 13 * K, target: [x * 0.92, up + tall * 0.78, z * 0.92], glass: false, bright: 1 });
       const m = blank(gw, gh), q = m.getContext('2d'), half = (weight / 2 + 0.2) * k;
-      strokeWord(q, { glyphs: [{ ...g, x: 0 }] }, half, half, cap, weight, '#fff'); q.globalCompositeOperation = 'source-in'; q.drawImage(pic, 0, 0, gw, gh);
+      strokeWord(q, word.cells ? { ...word, text: g.ch } : { glyphs: [{ ...g, x: 0 }] }, half, half + rise, cap, weight, '#fff'); q.globalCompositeOperation = 'source-in'; q.drawImage(pic, 0, 0, gw, gh);
       c.drawImage(m, x0 + pad + g.x * k - half, y0 + pad - half);
     }
   });
@@ -117,7 +118,7 @@ export function postmark(c, x, y, r, name) {
   c.save(); c.translate(x, y); c.rotate(-0.16); c.globalAlpha = 0.74; c.strokeStyle = c.fillStyle = INK; c.lineWidth = 4;
   for (const q of [r, r * 0.64]) { c.beginPath(); c.arc(0, 0, q, 0, 7); c.stroke(); }
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${r * 0.33}px ${typeface('')}`; c.fillText(t('24 DEC'), 0, -r * 0.14); c.fillText(String(new Date().getFullYear()), 0, r * 0.22);
-  c.font = `700 ${r * 0.21}px ${typeface('')}`; const s = [...name.toUpperCase()], step = Math.min(0.27, 5 / s.length);
+  c.font = `700 ${r * 0.21}px ${typeface(name)}`; const s = [...name.toUpperCase()], step = Math.min(0.27, 5 / s.length);
   s.forEach((ch, i) => { c.save(); c.rotate((i - (s.length - 1) / 2) * step); c.fillText(ch, 0, -r * 0.82); c.restore(); });
   for (let k = 0; k < 5; k++) { c.beginPath(); for (let i = 0; i <= 230; i += 6) c.lineTo(-r - 8 - i, -r * 0.62 + k * r * 0.31 + Math.sin(i / 17) * 8); c.stroke(); }
   c.restore();

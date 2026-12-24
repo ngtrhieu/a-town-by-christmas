@@ -94,6 +94,14 @@
   <button type="button" class="aside down-again">Put the binder down</button>
 </dialog>
 
+<dialog id="naming" aria-label="Rename the town">
+  <form autocomplete="off">
+    <input id="called" maxlength="20" aria-label="Name of the town" spellcheck="false" enterkeyhint="done">
+    <button type="button" id="roll" aria-label="Another name"><svg><use href="#i-die"/></svg></button>
+    <button id="engrave">Done</button>
+  </form>
+</dialog>
+
 <dialog id="card" aria-label="Your postcard">
   <div id="flip"><div id="leaf">
     <div id="picture" class="side" tabindex="-1"><img id="front" alt="" draggable="false"><button type="button" class="seal" aria-label="Another picture"><svg><use href="#i-die"/></svg></button><button type="button" class="corner fore" aria-label="Turn the card over to the message"></button></div>

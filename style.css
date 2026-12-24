@@ -57,6 +57,12 @@ nav { display: grid; gap: 6px; justify-items: end; } nav button { position: abso
 
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--paper); margin: auto; border-radius: 20px; }
 dialog::backdrop { background: #071513b8; }
+#naming { margin: auto auto max(24px, 9vh); width: min(92vw, 520px); padding: 0; border-radius: 10px; background: linear-gradient(#f0cf86, #d8a64c 50%, #b98232); box-shadow: 0 14px 44px #000a, inset 0 0 0 7px #d8a64c, inset 0 0 0 9px #7a4a1c; } #naming::backdrop { background: #07151333; }
+#naming form { display: flex; align-items: center; gap: 8px; padding: 20px 22px; } #naming button { color: #5a2410; min-height: 48px; border-radius: 8px; } #naming button:hover { background: #fff3; } #naming :focus-visible { outline-color: #5a2410; }
+#called { flex: 1; min-width: 0; height: 52px; padding: 0 10px; border: 0; border-radius: 8px; background: #fff3; color: #5a2410; font: inherit; font-weight: 700; font-size: clamp(19px, 5.4vw, 27px); text-transform: uppercase; text-align: center; text-shadow: 0 1px #f7dfa6; } #called::placeholder { color: #5a241099; }
+#roll { width: 48px; padding: 4px; } #roll svg { width: 40px; height: 40px; display: block; } #engrave { padding: 0 14px; font-weight: 700; font-size: 18px; }
+@media (max-width: 460px) { #naming { width: 95vw; } #naming form { gap: 3px; padding: 18px 14px; } #called { font-size: 19px; padding: 0 4px; } #roll { width: 42px; } #roll svg { width: 34px; height: 34px; } #engrave { padding: 0 8px; } }
+@media (pointer: coarse) { #naming { margin: 74px auto auto; } } /* the keyboard comes up from below */
 #card, #binder { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background: none; color: #fff3df; padding: 16px; overflow: hidden auto; }
 #card::backdrop, #binder::backdrop { background: #0a1f1ca8; transition: opacity .35s; animation: dim .5s; } @keyframes dim { from { opacity: 0; } }
 #card[open], #binder[open] { display: grid; align-content: safe center; justify-items: center; gap: 18px; }
