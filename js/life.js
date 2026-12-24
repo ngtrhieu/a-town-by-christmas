@@ -114,7 +114,7 @@ export class Life {
     // The river, between one frozen stretch and the next.
     if (land.river) {
       const { cells: path, span } = land.river, ice = path.filter((i) => FROZEN.has(kind(i))), after = (s) => Math.min(land.river.L - 0.9, ...ice.map((i) => span.get(i)[0]).filter((v) => v > s)), before = (s) => Math.max(0.7, ...ice.map((i) => span.get(i)[1]).filter((v) => v < s));
-      const low = path.filter((i) => (cells[i]?.rail && !town.look.track.get(i).high?.every((h) => h[0])) || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
+      const low = path.filter((i) => (cells[i]?.rail && !town.look.track.get(i).high?.every((h) => Math.min(h[0], h[2]) > 0.8)) || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
       path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') { const c = up_(s, a), d = down(s, b); add(`swan${i}:${c.toFixed(1)}:${d.toFixed(1)}`, () => this.swans(c + 0.4, d - 0.4)); } });
       { let a = 0.9, open = [0, 0]; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); if (e - s > open[1] - open[0]) open = [s, e]; } a = Math.max(a, to); } if (open[1]) add(`fish${open.map((v) => v.toFixed(1))}`, () => this.fishes(...open)); }
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
@@ -290,7 +290,7 @@ export class Life {
   // ---------- on the rails ----------
   railway(town, lines) {
     const old = this.trains; this.trains = lines.map((route) => {
-      const was = old.find((t) => t.route.cells.some((c) => route.cells.includes(c))), n = clamp(Math.floor(Math.min(route.room - 0.7, route.L * 0.5 + 1) / 1.02), 0, 5), key = `${route.cells}|${route.loop}|${route.L.toFixed(2)}|${route.express}|${route.stops}`;
+      const was = old.find((t) => t.route.cells.some((c) => route.cells.includes(c))), n = clamp(Math.floor(Math.min(route.room - 0.7, route.L * 0.5 + 1) / 1.02), 0, 5), key = `${route.cells}|${route.loop}|${route.L.toFixed(2)}|${route.express}|${route.stops}|${JSON.stringify(route.span.map((v) => v.high))}`;
       if (was?.key === key) return was;
       const t = { key, route, n, len: n * 1.02 + 0.6, s: route.loop ? 0 : -0.5, v: 0, wait: 0, chuff: 0, fresh: !was };
       if (was) { const p = was.route.at(clamp(was.s, 0, was.route.L)); let best = [2, null]; for (let s = 0; s < route.L; s += 0.2) { const q = route.at(s), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < best[0]) best = [d, s]; } if (best[1] !== null) t.s = best[1]; }
@@ -300,7 +300,7 @@ export class Life {
   }
   car(t, i) { // the engine always leads; out of sight beyond the glass and under the mountain
     const { route: r } = t, s = t.s - i * 1.02, k = r.loop ? 1 : clamp((s - 0.35) * 3) * clamp((r.L - 0.35 - s) * 3); if (k < 0.02 || r.inside(r.loop ? ((s % r.L) + r.L) % r.L : s)) return null;
-    const p = r.at(r.loop ? s : clamp(s, 0, r.L)), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); const q = r.loop ? s : clamp(s, 0, r.L), a = r.y(q - 0.3), z = r.y(q + 0.3); return trs(p[0], 0.06 + (a + z) / 2, p[1], Math.atan2(d[0], d[1]), -Math.atan2(z - a, 0.6), 0, 0.9 * k);
+    const p = r.at(r.loop ? s : clamp(s, 0, r.L)), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); const q = r.loop ? s : clamp(s, 0, r.L), a = r.y(q - 0.3), z = r.y(q + 0.3), up = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((o) => r.y(q + o) - (o * (z - a)) / 0.6)); return trs(p[0], 0.06 + up, p[1], Math.atan2(d[0], d[1]), -Math.atan2(z - a, 0.6), 0, 0.9 * k);
   }
   drive(t, dt) {
     const { route: r } = t, m = this.car(t, 0); if (t.fresh) { t.fresh = false; const p = r.at(r.loop ? 0 : 1); this.say('whistle', p[0], p[1], 1.2); }

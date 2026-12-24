@@ -302,12 +302,12 @@ test('a loop that crosses itself goes over and then under, and no slope has a st
     for (const x of flat) {
       const [n, e, s, w] = grid[x].near; if (![n, e, s, w].every((j) => flat.has(j))) continue; const ne = meet(n, e, x), sw = meet(s, w, x); if (ne === undefined || sw === undefined) continue;
       const town = new Town(seed, [x, n, ne, e, s, sw, w, x].map((c) => [c, T]), LATEST), [line] = town.look.lines; if (!line?.loop || line.span.length !== 8) continue; eights++; assert.ok(town.found.has('flyover')); assert.ok(town.found.has('viaduct'));
-      const over = line.span.filter((v) => v.cell === x).map((v) => line.y((v.from + v.to) / 2)); assert.deepEqual(over.sort(), [0, RISE], 'once over, once under');
-      for (let q = 0; q < line.L; q += 0.1) assert.ok(Math.abs(line.y(q + 0.1) - line.y(q)) < 0.22, `seed ${seed}: a step at ${q}`); break;
+      const over = line.span.filter((v) => v.cell === x).map((v) => +line.y((v.from + v.to) / 2).toFixed(6)); assert.deepEqual(over.sort(), [0, RISE], 'once over, once under');
+      for (let q = 0; q < line.L; q += 0.1) assert.ok(Math.abs(line.y(q + 0.1) - line.y(q)) < 0.075, `seed ${seed}: a step at ${q}`); break;
     }
     const wild = new Town(seed, [], LATEST); for (let i = 0; i < 46; i++) { const cell = (seed * 7 + i * i * 13) % grid.length; if (wild.offer(cell, i % 7 ? T : H)) wild.place(cell, i % 7 ? T : H); }
     const { track } = wild.look, at = (i, side) => { const t = track.get(i), k = t.pairs.findIndex((p) => p.includes(side)); return rise(t.high[k], t.pairs[k][0] === side ? 0 : 1); };
-    for (const [i, t] of track) for (const side of t.sides) { const j = grid[i].near[side]; if (side !== t.exit && j >= 0) assert.ok(Math.abs(at(i, side) - at(j, grid[j].near.indexOf(i))) < 1e-9, `seed ${seed}: plots ${i} and ${j} do not meet`); }
+    for (const [i, t] of track) for (const side of t.sides) { const j = grid[i].near[side]; if (side !== t.exit && j >= 0) assert.ok(track.get(j).sides.includes(grid[j].near.indexOf(i)) && Math.abs(at(i, side) - at(j, grid[j].near.indexOf(i))) < 1e-9, `seed ${seed}: plots ${i} and ${j} do not meet`); }
   }
   assert.ok(eights > 15, `${eights} loops`);
 });
@@ -329,4 +329,35 @@ test('people walk through under the arches, never along them, and every kind of 
     for (const m of ALL) { const other = new Town(seed, [...town.taps, [x, m], [n, m], [n, T]], LATEST); world.show(other, { pop: false }); world.update(0.05, 1); world.scene({ yaw: 1 }); }
   }
   assert.ok(ways > 4 && through > ways, `${through} people, ${ways} ways through`);
+});
+
+test('a climb takes two plots, stations keep level, and a raised line beside one on the ground is a line of its own', () => {
+  let ramps = 0, pairs = 0;
+  for (let seed = 0; seed < 40 && (ramps < 14 || pairs < 14); seed++) {
+    const bare = new Town(seed, [], LATEST), { grid } = bare, flat = new Set(plots(bare, 'flat')), on = (i, s) => { const out = [i]; while (out.length < 7) { const j = grid[out.at(-1)].near[s]; if (!flat.has(j)) break; s = (grid[j].near.indexOf(out.at(-1)) + 2) % 4; out.push(j); } return out; };
+    for (const i of flat) for (const s of [0, 1]) {
+      const run = on(i, s); if (ramps < 14 && run.length >= 5 && run.every((c, a) => run.every((d, b) => Math.abs(a - b) < 2 || !grid[c].near.includes(d)))) {
+        const t = new Town(seed, [...run, run[0]].map((c) => [c, T]), LATEST), h = run.map((c) => t.look.track.get(c).high[0]); ramps++;
+        assert.deepEqual([h[0][0], h[0][2]], [1, 1]); assert.ok(h.every(([a, , b]) => Math.abs(a - b) <= 0.5 + 1e-9)); assert.ok(Math.min(h[1][0], h[1][2]) > 0.45, 'half way down after one plot');
+        const halt = new Town(seed, [...run.map((c) => [c, T]), [run[0], T], [run[1], H]], LATEST).look.track.get(run[1]).high[0]; assert.equal(halt[0], halt[2]);
+      }
+      const a = run.slice(0, 4), b = []; if (pairs < 14 && a.length === 4) for (const c of grid[a[0]].near) { if (b.length === 4 || !flat.has(c) || a.includes(c)) continue; b.length = 0; b.push(c); for (const d of a.slice(1)) { const j = grid[d].near.find((q) => flat.has(q) && !a.includes(q) && grid[b.at(-1)].near.includes(q)); if (j !== undefined) b.push(j); else break; } }
+      if (b.length === 4 && new Set(b).size === 4) {
+        const { track } = new Town(seed, [...a, ...b, ...a].map((c) => [c, T]), LATEST).look; pairs++; for (const k of [1, 2]) assert.ok(!track.get(a[k]).sides.some((q) => grid[a[k]].near[q] === b[k]), 'joined to its neighbour');
+      }
+    }
+  }
+  assert.ok(ramps > 10 && pairs > 10, `${ramps} ramps, ${pairs} pairs`);
+});
+
+test('the train keeps to the rails, also when they are raised while it is running', async () => {
+  const { Life } = await import('../js/life.js'); let ran = 0;
+  for (let seed = 0; seed < 24; seed++) {
+    const whole = dream(seed, LATEST), town = new Town(whole.seed, [], LATEST), world = { town, time: 0, stock: () => ({}) }, life = new Life(world);
+    for (const [cell, mat] of whole.taps) {
+      town.place(cell, mat); if (mat !== T) continue; life.railway(town, town.look.lines); const [train] = life.trains, [line] = town.look.lines; if (!line) continue; assert.equal(train.route.span.map((v) => JSON.stringify(v.high)).join(), line.span.map((v) => JSON.stringify(v.high)).join(), 'an old route'); ran++;
+      for (let s = 1; s < line.L - 1; s += 0.15) { train.s = s; const m = life.car(train, 0); if (!m) continue; for (const o of [-0.4, 0, 0.4]) { const wheel = m[10] - 0.06 + (m[7] / Math.hypot(m[6], m[7], m[8])) * o, gap = wheel - line.y(s + o); assert.ok(gap > -0.03 && gap < 0.2, `seed ${seed} at ${s}: ${gap}`); } }
+    }
+  }
+  assert.ok(ran > 20, `${ran}`);
 });

@@ -27,7 +27,7 @@ Materials change each other, and order matters: a light on a pine is a Christmas
 
 **The train** comes once the track makes a loop, or runs from one way out to another: the edge of the globe, or the mountain. There is only one, it takes the longest way round it can find, and it never backs up. Track that leads nowhere waits. Lines may cross. A railway bridge needs the river to itself, and nobody lays track across a pond.
 
-**Track on track** goes up on arches, and a third layer is gold. The track on either side makes the slope. Where two lines cross, raise the crossing and one goes over the other, so a loop can pass over itself. People, swans and boats go underneath, and the arches wear what is next door: wreaths for a house, greenery for a tree, icicles for ice, bulbs for a lamp.
+**Track on track** goes up on arches, and a third layer is gold. The next two plots of track carry the slope, stations and junctions stay level, and a raised line beside one on the ground is a line of its own. Where two lines cross, raise the crossing and one goes over the other, so a loop can pass over itself. People, swans and boats go underneath, and the arches wear what is next door: wreaths for a house, greenery for a tree, icicles for ice, bulbs for a lamp.
 
 | Add to raised track | |
 | --- | --- |

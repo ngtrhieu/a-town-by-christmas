@@ -235,7 +235,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
       for (let k = 0; k < 3; k++) for (const s of k === 2 ? [0] : [-0.17, 0.17]) list.push({ kind: 'team', mesh: this.stock(k === 2 ? 'rudolph' : 'd1', (b) => deer(b, rng(4), { glow: k === 2 })), move: (t) => mul(fly(t, -0.2 - k * 0.125), trs(s, Math.sin(t * 7 + k * 2 + s * 9) * 0.05, 0, 0, Math.sin(t * 7 + k * 2 + s * 9) * 0.12, 0, 0.62)) });
     } else this.sleighBorn = undefined;
     this.under = new Set(); this.life.populate(town, roads);
-    grid.forEach((g, i) => { const t = town.look.track.get(i); if (looks[i] === 'viaduct' && town.land.kind[i] === 'flat' && t.pairs.length === 1 && t.pairs[0][1] !== null && (t.pairs[0][1] - t.pairs[0][0]) % 2 === 0 && t.high[0][0] && !t.high[0][1][0] && !t.high[0][2][0]) { this.under.add(i); roads[i] = true; } }); // a way through, under the arches
+    grid.forEach((g, i) => { const t = town.look.track.get(i); if (looks[i] === 'viaduct' && town.land.kind[i] === 'flat' && t.pairs.length === 1 && t.pairs[0][1] !== null && (t.pairs[0][1] - t.pairs[0][0]) % 2 === 0 && t.high[0][0] > 0.95 && t.high[0][2] > 0.95) { this.under.add(i); roads[i] = true; } }); // a way through, under the arches
     this.actors = list; this.fireAt = wonders.has('fireworks') ? town.grid[wonders.get('fireworks')].c : null;
   }
   // On Christmas Eve the sleigh calls at the chimneys.

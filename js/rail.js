@@ -8,11 +8,16 @@ export const DEEP = 1.1, portalAt = (town) => (town.edition < 4 ? 11.3 : 9.6);
 
 // How the rails lie in each plot: which sides they reach, and which sides are joined.
 export function tiles(town) {
+  if (town.edition < 5) return join(town, new Set()); const cut = apart(town), over = new Map();
+  for (let n = 0; ; n++) { const map = join(town, cut); if (n > 60 || !levels(town, map, cut, over)) return map; }
+}
+const link = (i, j) => (i < j ? `${i}-${j}` : `${j}-${i}`);
+function join(town, cut) {
   const { grid, cells, land } = town, out = new Map(), hill = (j) => j >= 0 && land.kind[j] === 'peak', { river } = land;
   const under = cells.some((c, i) => c?.rail && hill(i)); // older links have track laid under the mountain, and keep it
   cells.forEach((cell, i) => {
     if (!cell?.rail) return;
-    const near = grid[i].near, sides = [0, 1, 2, 3].filter((s) => near[s] >= 0 && cells[near[s]]?.rail); let exit = -1;
+    const near = grid[i].near, sides = [0, 1, 2, 3].filter((s) => near[s] >= 0 && cells[near[s]]?.rail && !cut.has(link(i, near[s]))); let exit = -1;
     if (sides.length < 2) { // straight on if it can, and then the edge before the mountain; but never into the waterfall
       const rim = [0, 1, 2, 3].filter((s) => near[s] < 0), foot = [0, 1, 2, 3].filter((s) => !under && hill(near[s]) && !(river?.cells[0] === i && river.sides.get(i)[0] === s)), on = (s) => (s + 2) % 4 === sides[0];
       exit = rim.find(on) ?? foot.find(on) ?? rim[0] ?? foot[0] ?? -1; if (exit >= 0) sides.push(exit);
@@ -21,37 +26,56 @@ export function tiles(town) {
     const pairs = n === 0 ? [[0, 2]] : n === 1 ? [[sides[0], null]] : n === 2 ? [sides] : n === 3 ? [thru, [arm, thru[0]], [arm, thru[1]]] : [[0, 2], [1, 3]];
     out.set(i, { sides, exit, pairs });
   });
-  if (town.edition > 4) levels(town, out); return out;
+  return out;
 }
 
-// Track on track is carried on arches, since the fifth edition. Its neighbours see to the way up: the slope is shared
-// between the two plots that meet, except that a station and a crossing keep level if they can. A plot between two
-// raised ones is carried across with them, and where lines cross, one always goes over and the other under.
+// Track on track is carried on arches, since the fifth edition. A raised plot is level, and plain track beside it carries
+// the slope, two plots of it from top to bottom. Stations and junctions never tilt: they stand at whatever height the line has there.
+// Where lines cross at a raised plot, one goes over and the other under.
 export const RISE = 1, isUp = (town, cell) => town.edition > 4 && cell?.rail > 1;
-function levels(town, map) {
-  const { grid, cells } = town, to = (i, s) => (map.get(i).exit !== s && map.has(grid[i].near[s]) ? grid[i].near[s] : -1), own = (i) => isUp(town, cells[i]), joined = (i) => map.get(i).sides.filter((s) => to(i, s) >= 0);
-  const up = (i) => own(i) || (map.get(i).sides.length < 4 && cells[i].kind !== 'station' && joined(i).length > 1 && joined(i).every((s) => own(to(i, s))));
-  const lev = (i, s) => {
-    if (map.get(i).sides.length < 4) return up(i) ? RISE : 0; const high = [0, 1].map((k) => [k, k + 2].filter((q) => up(to(i, q))).length); // one line over, the other under
-    if (!own(i) && !high.includes(2)) return 0; return s % 2 === (high[1] > high[0] ? 1 : 0) ? RISE : 0;
+const CLIMB = RISE / 2;
+// A raised line and one on the ground, side by side, are two lines, unless one of them has nowhere else to go.
+function apart(town) {
+  const { grid, cells } = town, cut = new Set(), rail = (j) => j >= 0 && cells[j]?.rail, own = (i) => isUp(town, cells[i]), ways = (i) => grid[i].near.filter((j) => rail(j) && !cut.has(link(i, j)));
+  const through = (i, j) => { const { near } = grid[i], k = near.indexOf(j); return near.every(rail) && (own(i) || own(near[(k + 2) % 4])); };
+  cells.forEach((c, i) => { if (own(i)) for (const j of grid[i].near) if (rail(j) && !own(j) && ways(i).length > 2 && ways(j).length > 2 && !through(i, j) && !through(j, i)) cut.add(link(i, j)); });
+  return cut;
+}
+// Finds a height for every place where two plots meet. True if something had to give, and it should be tried again.
+function levels(town, map, cut, over) {
+  const { grid, cells } = town, own = (i) => isUp(town, cells[i]), joint = (i, s) => (map.get(i).exit !== s && map.get(i).sides.includes(s) ? link(i, grid[i].near[s]) : `${i}:${s}`), groups = [];
+  for (const [i, t] of map) {
+    const { near } = grid[i], add = (sides, o) => groups.push({ i, sides, at: sides.map((s) => joint(i, s)), cap: 0, ...o });
+    if (t.sides.length === 4) {
+      const high = [0, 1].map((k) => [k, k + 2].filter((s) => own(near[s])).length);
+      if (own(i) || high.includes(2)) { t.over = (high[1] > high[0] ? 1 : 0) ^ (over.get(i) ?? 0); add([t.over, t.over + 2], { top: true }); add([1 - t.over, 3 - t.over], { foot: true }); continue; }
+    }
+    const plain = t.pairs.length === 1 && t.sides.length > 0 && cells[i].kind !== 'station', L = plain ? line(town.curveOf(i, ...t.pairs[0])).L : 0;
+    add(t.sides.length > 1 ? t.sides : t.sides.length ? [t.sides[0], null] : [0, 2], { up: own(i), cap: plain ? CLIMB * Math.min(1, L / 1.7) : 0 }); // a short way round a corner climbs less, and a line that ends comes down if it can
+  }
+  const solve = (k) => {
+    const low = new Map(), high = new Map(), from = new Map(); for (const g of groups) for (const e of g.at) { if (g.foot) low.set(e, 0); if (g.top || g.up) high.set(e, RISE); }
+    for (let more = true; more;) { more = false; for (const g of groups) for (const e of g.at) for (const f of g.at) if (e !== f) {
+      if (low.has(f) && low.get(f) + g.cap * k < (low.get(e) ?? 9) - 1e-9) { low.set(e, low.get(f) + g.cap * k); from.set(e, f); more = true; }
+      if ((high.get(f) ?? 0) - g.cap * k > (high.get(e) ?? 0) + 1e-9) { high.set(e, high.get(f) - g.cap * k); more = true; }
+    } }
+    return { at: (e) => Math.round(Math.min(low.get(e) ?? 9, high.get(e) ?? 0) * 1e6) / 1e6, from, bad: groups.filter((g) => g.top).flatMap((g) => g.at.filter((e) => (low.get(e) ?? 9) < RISE - 1e-9).map((e) => [g, e])) };
   };
-  const back = (i, s) => grid[to(i, s)].near.indexOf(i), differs = (i, s) => to(i, s) >= 0 && lev(to(i, s), back(i, s)) !== lev(i, s);
-  const run = (i) => (cells[i].kind === 'station' || map.get(i).sides.length > 3 ? 0 : joined(i).filter((s) => differs(i, s)).length > 1 ? 0.5 : 1); // how much of the plot the slope may take
-  const end = (i, s) => { // the height at one side, over how much of the plot it gets there, and whether the slope goes on beyond
-    if (s === null || !differs(i, s)) return [0, 0, 0]; const j = to(i, s), L = lev(i, s), M = lev(j, back(i, s)); let a = run(i), b = run(j); if (a + b < 1) a = b = 0.5; return [(M - L) * a / (a + b), a, b ? 1 : 0];
-  };
-  for (const [i, t] of map) t.high = t.pairs.map(([p, q]) => [lev(i, p), end(i, p), end(i, q)]);
-  // A slope with a plot to itself is still a steep one, so where the next plot is plain track too, it takes some of it.
-  const plain = (i) => map.get(i).sides.length === 2 && map.get(i).pairs.length === 1 && cells[i].kind !== 'station', bend = new Map();
-  for (const [i, t] of map) if (plain(i)) [0, 1].forEach((k) => {
-    const [d, w, on] = t.high[0][1 + k], out = t.pairs[0][1 - k]; if (Math.abs(d) < 0.9 * RISE || w < 1 || on || t.high[0][2 - k][0]) return; const j = to(i, out); if (j < 0 || !plain(j)) return;
-    const u = map.get(j), side = u.pairs[0].indexOf(back(i, out)), L = t.high[0][0]; if (u.high[0][0] !== L || u.high[0][1][0] || u.high[0][2][0]) return;
-    const e = d * 0.35, tilt = d * 0.7, A = [L, 0, L, 0], B = bend.get(j) ?? [L, 0, L, 0]; A[2 * k] = L + d; A[2 * (1 - k)] = L + e; A[2 * (1 - k) + 1] = k ? tilt : -tilt; B[2 * side] = L + e; B[2 * side + 1] = side ? tilt : -tilt; bend.set(i, A); bend.set(j, B);
+  let got; for (const k of [1, 1.25, 1.5, 1.75]) if (!(got = solve(k)).bad.length) break; // steeper only where there is no other way
+  if (got.bad.length) { // no room to get from the one height to the other: swap over and under, and failing that, do not join them
+    const [g, e] = got.bad[0]; if (!over.has(g.i)) { over.set(g.i, 1); return true; }
+    const path = [e]; while (got.from.has(path.at(-1)) && path.length < 200) path.push(got.from.get(path.at(-1))); const ties = path.filter((p) => p.includes('-')); const spare = ties.find((p) => p.split('-').every((i) => map.get(+i).sides.length === 3)); if (ties.length) { cut.add(spare ?? ties[ties.length >> 1]); return true; } // best where both ends have another way to go
+  }
+  const y = got.at, owners = new Map(); for (const g of groups) for (const e of g.at) owners.set(e, [...(owners.get(e) ?? []), g]);
+  const tilt = (g, e, d) => { const o = owners.get(e).find((q) => q !== g); if (!o || o.at.length !== 2) return 0; const f = o.at.find((q) => q !== e), n = y(e) - y(f); return d * n > 0 ? Math.sign(d) * Math.min(Math.abs(d), Math.abs(n)) : 0; }; // one slope runs on into the next
+  for (const [i, t] of map) t.high = t.pairs.map(([p, q]) => {
+    const g = groups.find((o) => o.i === i && o.sides.includes(p)), a = joint(i, p), b = joint(i, q), d = y(b) - y(a);
+    return Math.abs(d) < 1e-9 ? [y(a), 0, y(a), 0] : [y(a), tilt(g, a, d), y(b), -tilt(g, b, -d)];
   });
-  for (const [i, b] of bend) map.get(i).high[0].push(b);
+  return false;
 }
 export function rise(high, f) { // how high the rails are, some of the way through a plot
-  if (!high) return 0; const [L, a, b, bend] = high; if (bend) { const [y0, m0, y1, m1] = bend, g = 1 - f; return y0 * g * g * (1 + 2 * f) + m0 * f * g * g + y1 * f * f * (1 + 2 * g) - m1 * f * f * g; } const part = ([d, w, on], x) => { if (!w || x >= w) return 0; const v = 1 - x / w; return d * (on ? v * v : v * v * (3 - 2 * v)); }; return L + part(a, f) + part(b, 1 - f);
+  if (!high) return 0; const [y0, m0, y1, m1] = high, g = 1 - f; return y0 * g * g * (1 + 2 * f) + m0 * f * g * g + y1 * f * f * (1 + 2 * g) - m1 * f * f * g;
 }
 
 // The one run the train makes: the longest loop, or the longest way in at one end and out at another,

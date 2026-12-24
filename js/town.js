@@ -242,7 +242,7 @@ export class Town {
       track = tiles(this); lines = routes(this, track);
       const first = (id, test) => { const i = cells.findIndex((c, k) => c && test(c, k)); if (i >= 0) wonders.set(id, i); };
       first('tunnel', (c, k) => c.rail && (land.kind[k] === 'peak' || land.kind[grid[k].near[track.get(k).exit]] === 'peak')); first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
-      first('express', (c) => c.rail === (this.edition > 4 ? 3 : 2)); if (this.edition > 4) { first('viaduct', (c) => c.rail > 1); first('flyover', (_, k) => { const h = track.get(k)?.high; return h?.length === 2 && h[0][0] !== h[1][0]; }); } first('crossing', (_, k) => track.get(k)?.sides.length === 4);
+      first('express', (c) => c.rail === (this.edition > 4 ? 3 : 2)); if (this.edition > 4) { first('viaduct', (c) => c.rail > 1); first('flyover', (_, k) => { return track.get(k)?.over !== undefined; }); } first('crossing', (_, k) => track.get(k)?.sides.length === 4);
       if (lines[0]) wonders.set('railway', lines[0].cells[0]);
       if (lines[0]?.loop) wonders.set('roundtrip', lines[0].cells[0]);
     }

@@ -2,7 +2,7 @@
 import { MAT, mix, trs } from './mesh.js';
 import { MODELS, conifer, person, garland, edge, V, mid, pick, windowAt, doorAt, eaveBulbs, gable, hip, chimney, lampPost, lampStone, bench, present, TAU, TRIM, WOOD, DARK, GOLD, RED, GREEN, SNOW, STONE, WALLS, ROOFS, BULBS } from './models.js';
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
-import { portalAt, rise, isUp, RISE } from './rail.js';
+import { portalAt, rise, isUp } from './rail.js';
 import { rng } from './grid.js';
 import { HOMES } from './town.js';
 
@@ -226,14 +226,14 @@ const OUT = {
     ctx.top = up + 1;
   },
   arcade(m, ctx) { // a shop in the arch, with its door on both sides, and a barrow outside
-    const { r, q } = ctx, up = ctx.lift(0, 0.5), c = along(ctx.track[0], 0.5), P = line(ctx.track[0]).L, w = P * 0.41, H = up - 0.12, cloth = pick(q, [RED, GREEN, '#2d5a80']);
+    const { r, q } = ctx, up = ctx.lift(0, 0.5), c = along(ctx.track[0], 0.5), P = line(ctx.track[0]).L, fit = Math.max(0.3, Math.min(1, up / 0.85)), w = P * 0.41 / fit, H = up / fit - 0.12, cloth = pick(q, [RED, GREEN, '#2d5a80']);
     m.at(c.x, 0, c.z, () => { for (const side of [0, Math.PI]) m.at(0, 0, 0, () => {
       const z = 0.29, arch = [...Array(13)].map((_, i) => { const x = i / 6 - 1; return [x * w / 2, H - 0.36 * (1 - Math.sqrt(1 - x * x)) + 0.02]; }); for (let i = 0; i < 12; i++) m.quad([arch[i][0], -0.05, z], [arch[i + 1][0], -0.05, z], [...arch[i + 1], z], [...arch[i], z], '#7b3a33', MAT.bare);
       m.at(-w * 0.2, 0, z, () => doorAt(m, r, GREEN)); m.box(w * 0.2, 0.14, z, w * 0.44, 0.28, 0.02, '#ffc46b', MAT.window, 0.05); for (const k of [-1, 0, 1]) m.box(w * 0.2 + k * w * 0.21, 0.12, z + 0.015, 0.025, 0.32, 0.02, TRIM, MAT.bare); m.box(w * 0.2, 0.1, z + 0.04, w * 0.5, 0.03, 0.1, TRIM, MAT.bare);
       for (let k = 0; k < 8; k++) { const a = (k / 8 - 0.5) * w * 1.1, b = ((k + 1) / 8 - 0.5) * w * 1.1; m.quad([a, 0.42, z + 0.27], [b, 0.42, z + 0.27], [b, 0.54, z + 0.05], [a, 0.54, z + 0.05], k % 2 ? TRIM : cloth, MAT.bare); m.quad([a, 0.36, z + 0.27], [b, 0.36, z + 0.27], [b, 0.42, z + 0.27], [a, 0.42, z + 0.27], k % 2 ? TRIM : cloth, MAT.bare); }
       m.box(0, 0.585, z + 0.03, w * 0.5, 0.12, 0.04, WOOD, MAT.bare); m.gem(0, 0.645, z + 0.07, 0.05, GOLD, MAT.bulb); for (const k of [-1, 1]) m.gem(k * w * 0.4, 0.33, z + 0.28, 0.05, '#ffd48a', MAT.bulb);
       m.box(w * 0.3, 0, z + 0.3, 0.3, 0.17, 0.17, WOOD, MAT.bare); for (let k = 0; k < 6; k++) m.ball(w * 0.3 + (k % 3 - 1) * 0.085, 0.19, z + 0.26 + (k > 2 ? 0.08 : 0), 0.042, ['#ff9a2e', '#c23a2e', '#ffd166'][(k + (side ? 1 : 0)) % 3], MAT.bare, 0, 6); m.at(-w * 0.52, 0, z + 0.34, () => person(m, r), { ry: 2.6 }); if (r() < 0.7) m.at(-w * 0.52 - 0.02, 0, z + 0.18, () => present(m, r, 0.16, 0, 0.13));
-    }, { ry: side }); }, { ry: c.ry + Math.PI / 2 }); for (const s of [-1, 1]) ctx.light(c.x + c.d[1] * s * 0.6, c.z - c.d[0] * s * 0.6, '#ffb45e', 1.7, 1.2); ctx.top = up + 0.3;
+    }, { ry: side }); }, { ry: c.ry + Math.PI / 2, s: fit }); for (const s of [-1, 1]) ctx.light(c.x + c.d[1] * s * 0.6, c.z - c.d[0] * s * 0.6, '#ffb45e', 1.7, 1.2); ctx.top = up + 0.3;
   },
 };
 Object.assign(MODELS, OUT);
@@ -320,6 +320,10 @@ export function tracks(b, town) {
     const bits = [...run(0, half, 6, ends[0] === 2), ...run(half, 0.25 + PIER, 1, true), ...run(0.25 + PIER, 0.75 - PIER, 12, false), ...run(0.75 - PIER, 1 - half, 1, true), ...run(1 - half, 1, 6, ends[1] === 2)];
     bits.forEach(([f, g, pier], i) => {
       const a = under(f + 1e-4, pier), c = under(g - 1e-4, pier), A = h(f), C = h(g), col = mix('#a89e98', '#8b828a', (i * 0.37) % 1), dark = '#6e666c';
+      if (wall(f) && wall(g) && !solid && foot > -0.5) { // low down it is only a bank of snow
+        const w = W * 1.2, out = (y) => w + Math.max(0, y) * 0.85 + 0.06; b.quad(V3(f, -w, A), V3(g, -w, C), V3(g, w, C), V3(f, w, A), SNOW);
+        for (const s of [-1, 1]) { b.quad(V3(f, s * w, A), V3(g, s * w, C), V3(g, s * out(C), foot), V3(f, s * out(A), foot), SNOW); for (const [q, y, on] of [[f, A, f > 0 && !wall(f - 0.002)], [g, C, g < 1 && !wall(g + 0.002)], [f, A, f === 0], [g, C, g === 1]]) if (on) b.tri(V3(q, s * w, y), V3(q, s * out(y), foot), V3(q, s * w, foot), '#b3a8a2', MAT.bare); } return;
+      }
       for (const s of [-1, 1]) {
         const o = s * W, cut = (q, r) => (A - a > 0.32 ? [Math.max(a, A - 0.3), Math.max(c, C - 0.3)] : [a, c])[r];
         b.quad(V3(f, o, a), V3(g, o, c), V3(g, o, C + 0.02), V3(f, o, A + 0.02), col, MAT.bare); if (!pier && cut(0, 0) === a && !wall(f)) b.bar(V3(f, o * 1.02, a + 0.02), V3(g, o * 1.02, c + 0.02), 0.05, '#c9b9a4', MAT.bare); // the ring of the arch
@@ -333,7 +337,7 @@ export function tracks(b, town) {
     [0, 1].forEach((f) => ends[f] && b.quad(V3(f, -W, foot), V3(f, W, foot), V3(f, W, h(f) + 0.02), V3(f, -W, h(f) + 0.02), '#8b828a', MAT.bare));
     for (const f of [0.25, 0.75]) if (!wall(f)) for (const s of [-1, 1]) { const [x, z, ry] = spot(f, s * (W + 0.03)), y = h(f); b.box(x, foot, z, 0.1, y - foot - 0.1, 0.2, '#b3a8a2', MAT.bare, 0, ry); b.box(x, y - 0.12, z, 0.14, 0.06, 0.26, '#c9b9a4', MAT.bare, 0, ry);
       if (by.home) b.at(x, y - 0.32, z, () => { for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.gem(0.07, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.045, k % 3 ? GREEN : '#2f6b4f', MAT.bare); } b.gem(0.09, -0.09, 0, 0.045, RED, MAT.bare); }, { ry: ry + (s < 0 ? Math.PI : 0) }); }
-    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const f = (i + 0.5) / 16, [x, z] = spot(f, s * W * 1.19), sag = Math.abs(((f * 4) % 1) - 0.5) * 0.16, y = h(f) + 0.02 + sag; if (h(f) < 0.3 || !free(f, s * W * 1.07)) continue;
+    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const f = (i + 0.5) / 16, [x, z] = spot(f, s * W * 1.19), sag = Math.abs(((f * 4) % 1) - 0.5) * 0.16, y = h(f) + 0.02 + sag; if (h(f) < 0.5 || !free(f, s * W * 1.07)) continue;
       if (by.tree) { const [u, v] = spot((i + 1) / 16, s * W * 1.19), [p, q] = spot(i / 16, s * W * 1.19), sg = (e) => h(e) + 0.02 + Math.abs(((e * 4) % 1) - 0.5) * 0.16; b.bar([p, sg(i / 16), q], [u, sg((i + 1) / 16), v], 0.055, i % 2 ? '#2f6b4f' : GREEN, MAT.bare); if (i % 4 === 0) b.gem(p, sg(i / 16), q, 0.055, RED, MAT.bare); }
       if (by.light) b.gem(x, y - 0.05, z, 0.045, BULBS[i % 5], MAT.bulb, (i * 0.13) % 0.9); if (by.ice) { const l = 0.1 + ((i * 7) % 5) * 0.045; b.cyl(x, h(f) - 0.02 - l, z, 0.002, 0.026, l, 5, '#cfeaff', MAT.ice, 0.5); } }
   };
@@ -343,18 +347,18 @@ export function tracks(b, town) {
     b.gem(0, y + R * 1.42, 0.05, 0.065, '#ffd48a', MAT.bulb); for (const [px, py, pz, q] of y0 ? [] : deep < 1 ? [[0.9, -0.1, -0.36, 0.4], [-0.9, -0.1, -0.36, 0.4]] : [[0, 0, -0.56 - mound, mound], [1.02, -0.1, -0.75, 0.52], [-1.02, -0.1, -0.75, 0.52]]) b.ball(px, py, pz, q, SNOW, MAT.cap, 0, 14, 0.98); // heaped behind it, clear of the opening
   }, { ry: Math.atan2(n[0], n[1]) });
   // A raised way into the dark stands on a wall of its own.
-  const plinth = (x, z, n, deep) => b.at(x, 0, z, () => { b.box(0, -0.2, -deep / 2, 1.3, RISE + 0.2, deep, '#8b828a', MAT.bare); for (const s of [-1, 1]) { b.box(s * 0.66, -0.2, -0.06, 0.18, RISE + 0.14, 0.2, '#b3a8a2', MAT.bare); b.ball(s * 0.92, -0.1, -deep * 0.6, 0.45, SNOW, MAT.cap, 0, 12, 1); } }, { ry: Math.atan2(n[0], n[1]) });
+  const plinth = (x, z, n, deep, y) => b.at(x, 0, z, () => { b.box(0, -0.2, -deep / 2, 1.3, y + 0.2, deep, '#8b828a', MAT.bare); for (const s of [-1, 1]) { b.box(s * 0.66, -0.2, -0.06, 0.18, y + 0.14, 0.2, '#b3a8a2', MAT.bare); b.ball(s * 0.92, -0.1, -deep * 0.6, 0.45, SNOW, MAT.cap, 0, 12, 1); } }, { ry: Math.atan2(n[0], n[1]) });
   track.forEach((t, i) => {
     const { poly } = grid[i], gold = cells[i].rail === (town.edition > 4 ? 3 : 2), near = grid[i].near, by = doorstep(town, i);
     if (!peak(i)) t.pairs.forEach(([p, q], k) => {
-      const pts = town.curveOf(i, p, q), high = t.high?.[k], h = (f) => rise(high, f), off = high && (high[0] || high[1][0] || high[2][0]), low = off && t.high.some((o) => o[0] !== high[0]), wet = land.kind[i] === 'river', stone = off && !(wet && !isUp(town, cells[i])); lay(pts, gold && (!low || high[0] > 0), wet && !stone, h);
-      const open = (s) => (s === null || !(t.exit === s || (near[s] >= 0 && cells[near[s]]?.rail)) ? 1 : 0); if (stone) viaduct(pts, h, wet ? -0.7 : -0.12, { ends: [open(p), open(q)], by, gold, thin: low, others: t.pairs.flatMap((o, n) => (n === k || t.high[n][0] !== high[0] ? [] : [line(town.curveOf(i, ...o))].map((l) => [...Array(41)].map((_, v) => l.at(l.L * v / 40))))) });
+      const pts = town.curveOf(i, p, q), high = t.high?.[k], h = (f) => rise(high, f), off = high && (high[0] > 0.01 || high[2] > 0.01), low = off && t.over !== undefined, wet = land.kind[i] === 'river', stone = off && !(wet && !isUp(town, cells[i])); lay(pts, gold && (!low || high[0] > 0), wet && !stone, h);
+      const open = (s) => (s === null || !(t.sides.includes(s)) ? 1 : 0); if (stone) viaduct(pts, h, wet ? -0.7 : -0.12, { ends: [open(p), open(q)], by, gold, thin: low, others: t.pairs.flatMap((o, n) => (n === k || low ? [] : [line(town.curveOf(i, ...o))].map((l) => [...Array(41)].map((_, v) => l.at(l.L * v / 40))))) });
       if (q === null) { const e = pts.at(-1), f = pts.at(-2), ry = Math.atan2(e[0] - f[0], e[1] - f[1]); b.at(e[0], h(1), e[1], () => { for (const s of [-0.18, 0.18]) b.bar([s, 0, -0.1], [s, 0.34, 0], 0.06, DARK, MAT.metal); for (let k = 0; k < 6; k++) b.box(-0.275 + k * 0.11, 0.24, 0.02, 0.11, 0.15, 0.06, k % 2 ? TRIM : RED, MAT.bare); b.gem(0, 0.45, 0.02, 0.06, '#ff4b38', MAT.bulb); }, { ry }); }
     });
     t.sides.forEach((s) => {
-      const m = sideMid(poly, s), n = sideIn(poly, s), j = grid[i].near[s], y = t.high?.[t.pairs.findIndex((p) => p.includes(s))]?.[0] ?? 0, h = () => y, up = (pts) => y && viaduct(pts, h, -0.12, { solid: true, gold });
-      if (s === t.exit && j < 0) { if (!peak(i)) { const k = portalAt(town) - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; if (k > 0.05) { lay([m, e], gold, false, h); up([m, e]); } const deep = town.edition < 4 ? 1 : 0.6; if (y) plinth(e[0], e[1], n, deep); portal(e[0], e[1], n, 0.8, deep, y); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
-        const r = rng(i * 7 + s), P = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]; if (y) plinth(...P, n, 1); portal(...P, n, 1.05, 1, y); b.at(P[0], y, P[1], () => { for (const k of [-1, 1]) rock(b, r, k * 0.86, -0.2, 0.26, 0.5, -0.1); rock(b, r, 0.25, -1.5, 0.4, 0.75, 0.55); }, { ry: Math.atan2(n[0], n[1]) });
+      const m = sideMid(poly, s), n = sideIn(poly, s), j = grid[i].near[s], k0 = t.pairs.findIndex((p) => p.includes(s)), y = t.high?.[k0]?.[t.pairs[k0][0] === s ? 0 : 2] ?? 0, h = () => y, up = (pts) => y && viaduct(pts, h, -0.12, { solid: true, gold });
+      if (s === t.exit && j < 0) { if (!peak(i)) { const k = portalAt(town) - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; if (k > 0.05) { lay([m, e], gold, false, h); up([m, e]); } const deep = town.edition < 4 ? 1 : 0.6; if (y) plinth(e[0], e[1], n, deep, y); portal(e[0], e[1], n, 0.8, deep, y); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
+        const r = rng(i * 7 + s), P = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]; if (y) plinth(...P, n, 1, y); portal(...P, n, 1.05, 1, y); b.at(P[0], y, P[1], () => { for (const k of [-1, 1]) rock(b, r, k * 0.86, -0.2, 0.26, 0.5, -0.1); rock(b, r, 0.25, -1.5, 0.4, 0.75, 0.55); }, { ry: Math.atan2(n[0], n[1]) });
       }
     });
   });
