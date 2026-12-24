@@ -113,7 +113,7 @@ dialog::backdrop { background: #071513b8; }
 .side :is(button):focus-visible { outline: 3px solid var(--red); outline-offset: 2px; } .side .corner:focus-visible { outline-offset: -4px; }
 .received :is(#msg, #from, #to, #postage, #mark, #pencil, #nudge, .seal) { display: none; }
 .aside { position: absolute; bottom: 14px; padding: 10px 18px; background: var(--paper); color: var(--ink); } .aside:not(:focus-visible) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.gift #how { display: none; } .gift #motion { order: 3; background: none; box-shadow: none; font-size: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 4px; }
+.gift #how { display: none; } .gift #begin { order: 1; } .gift #motion { order: 3; background: none; box-shadow: none; font-size: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 4px; }
 #watching { left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); text-align: center; color: #fff3df; pointer-events: none; text-shadow: 0 1px 12px #06100f; } #watching button { pointer-events: auto; }
 body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #watching button, body:not([data-state="finale"]) #finale button { pointer-events: none; } /* not while they fade */
 #listen { position: fixed; z-index: 2; left: 50%; translate: -50%; top: max(16px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px 8px 14px; background: var(--paper); color: var(--ink); font-size: 17px; white-space: nowrap; box-shadow: 0 3px 14px #0006; } #listen svg { width: 24px; height: 24px; color: var(--red); }

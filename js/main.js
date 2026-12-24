@@ -373,7 +373,7 @@ choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layou
 if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}${message.to ? '.' : ', and sent it to you.'}`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
-if (gift) { $('begin').textContent = 'Build another town'; $('begin').className = 'primary'; $('watch').hidden = false; }
+if (gift) { $('begin').textContent = 'Build another town'; $('watch').className = 'primary'; $('watch').hidden = false; }
 const fonts = Promise.all([document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"')]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
