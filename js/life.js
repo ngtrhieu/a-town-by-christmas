@@ -2,7 +2,7 @@
 // a busier one. Whatever happens is also reported to `world.hear`, which turns it into sound.
 import { MAT, trs, mul, mix } from './mesh.js';
 import { person, wagon, conifer } from './models.js';
-import { chair, gondola, sledger, skier, swan, lantern, LIFT, JUMP } from './outdoors.js';
+import { chair, gondola, sledger, skier, swan, fish, fishTail, FISH, lantern, LIFT, JUMP } from './outdoors.js';
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
 import { HOMES } from './town.js';
 import { rng } from './grid.js';
@@ -48,7 +48,7 @@ export const REACT = {
   fishers: ['none', 'splash', 'splash'], skiff: ['wave', 'splash', 'splash'], harbour: ['wave', 'creak', 'splash'], sloop: ['wave', 'horn', 'snow'], icegate: ['shiver', 'glass', 'stars'], icegarden: ['shiver', 'chime', 'stars'], trilithon: ['shiver', 'chime', 'stars'], spa: ['none', 'splash', 'splash'], stargazers: ['none', 'chime', 'stars'], yetikids: ['hop', 'laugh', 'snow'],
   rail: ['shiver', 'clank', 'snow'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], empty: ['none', 'thup', 'snow'],
 };
-const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', train: 'whistle', swan: 'honk', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
+const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', train: 'whistle', swan: 'honk', fish: 'splash', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
 
 // Where people ski: from as high as they can get, past the door, and out on to the level.
 export const RUNS = { lodge: 3.4, hotel: 3.4, skilift: 4.4, cablecar: 6.4 };
@@ -109,7 +109,7 @@ export class Life {
       const { cells: path, span } = land.river, ice = path.filter((i) => FROZEN.has(kind(i))), after = (s) => Math.min(land.river.L - 0.9, ...ice.map((i) => span.get(i)[0]).filter((v) => v > s)), before = (s) => Math.max(0.7, ...ice.map((i) => span.get(i)[1]).filter((v) => v < s));
       const low = path.filter((i) => cells[i]?.rail || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
       path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') { const c = up_(s, a), d = down(s, b); add(`swan${i}:${c.toFixed(1)}:${d.toFixed(1)}`, () => this.swans(c + 0.4, d - 0.4)); } });
-      { let a = 0.9; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); } a = Math.max(a, to); } }
+      { let a = 0.9, open = [0, 0]; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); if (e - s > open[1] - open[0]) open = [s, e]; } a = Math.max(a, to); } if (open[1]) add(`fish${open.map((v) => v.toFixed(1))}`, () => this.fishes(...open)); }
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
     }
     this.railway(town, lines);
@@ -255,6 +255,22 @@ export class Life {
   // ---------- on the river ----------
   floats(a, b) { const { river } = this.w.town.land, span = Math.max(0.5, b - a), n = Math.max(2, Math.round(span / 0.62)), mesh = this.w.stock('lantern', (q) => lantern(q)); return { lights: (t, add) => { for (let k = 0; k < n; k += 2) { const p = river.at(a + ((t * 0.2 + k * span / n) % span)); add(p[0], p[1], 1.1, 0.5); } }, cast: [...Array(n)].map((_, k) => ({ kind: 'lantern', mesh, move: (t) => { const u = (t * 0.2 + k * span / n) % span, p = river.at(a + u), d = river.dir(a + u), o = Math.sin(k * 2.4 + t * 0.3) * 0.22; return trs(p[0] + d[1] * o, WATERLINE + 0.01, p[1] - d[0] * o, t * 0.3 + k, 0, Math.sin(t * 1.7 + k) * 0.06, 1.15 * clamp(u * 3) * clamp((span - u) * 3)); } })) }; }
   floes(a, b) { const { river } = this.w.town.land, span = b - a, n = Math.max(1, Math.round(span / 1.9)); return { cast: [...Array(n)].map((_, k) => ({ kind: 'floe', mesh: this.w.stock('floe' + (k % 3), (q) => q.cyl(0, 0, 0, 0.11 + (k % 3) * 0.045, 0.1 + (k % 3) * 0.04, 0.045, 6 + (k % 3), '#dff1ff', MAT.ice, 0.1)), move: (t) => { const u = (t * 0.34 + k * span / n) % span, p = river.at(a + u), d = river.dir(a + u), o = Math.sin(k * 3.1 + u * 0.7) * 0.3; return trs(p[0] + d[1] * o, WATERLINE + 0.005 + Math.sin(t * 1.9 + k) * 0.008, p[1] - d[0] * o, t * 0.25 + k * 2, 0, 0, clamp(u * 3) * clamp((span - u) * 3)); } })) }; }
+  fishes(a, b) { // one or two, down the longest open stretch with the current; quicker for a fright, and now and then right out of the water
+    const w = this.w, { river } = w.town.land, open = (s) => !river.cells.some((i) => { const [from, to] = river.span.get(i); return w.town.cells[i] && s > from - 0.35 && s < to + 0.35; }); // nothing overhead to bump into
+    const plop = (p, n, loud) => { for (let i = 0; i < n; i++) { const q = R() * TAU, v = 0.15 + R() * 0.45; w.sparks.push({ x: p.x, y: WATERLINE + 0.04, z: p.z, vx: Math.cos(q) * v, vy: 0.9 + R() * 0.9, vz: Math.sin(q) * v, g: -5, life: 0.6, max: 0.6, size: 0.04 + R() * 0.04, col: [0.75, 0.9, 1], a: 0.7, drag: 0.4 }); } this.say('splash', p.x, p.z, loud); };
+    const first = Math.floor(R() * FISH.length), all = [...Array(b - a > 4 ? 2 : 1)].map((_, k, { length: n }) => {
+      const c = (k + first) % FISH.length, p = this.soul('fish', w.stock('fish' + c, (q) => fish(q, FISH[c])), 0, 0, { at: a + (b - a) * (k + 0.5) / n, v: 0.36 + R() * 0.1, side: (k ? 1 : -1) * (0.08 + R() * 0.2), ph: R() * 9, dash: 0, up: 9, ry: null, rest: 4 + R() * 16, beat: 0, size: 1.1 + R() * 0.3 });
+      p.leap = () => { if (p.up < 1 || !open(p.at)) return; p.up = 0; plop(p, 7, 0.3); }; p.fright = () => { p.hopAt = -9; p.dash = 1; if (R() < 0.6) p.leap(); }; p.tail = c; return p;
+    });
+    const tails = all.map((p) => ({ kind: 'fin', mesh: w.stock('fishtail' + p.tail, (q) => fishTail(q, FISH[p.tail])), move: () => p.hide ? null : mul(p.move(), trs(0, 0, -0.21, Math.sin(p.beat) * 0.55)) }));
+    return { cast: [...all, ...tails], tick: (dt, t) => { for (const p of all) {
+      p.dash = Math.max(0, p.dash - dt * 0.6); p.beat += dt * (6 + p.dash * 22); if ((p.rest -= dt) < 0) { p.rest = 12 + R() * 22; p.leap(); }
+      p.at += (p.v + p.dash * 1.3 + (p.up < 1 ? 0.5 : 0)) * dt; if (p.at > b) { p.at = a; p.up = 9; p.ry = null; } p.s = p.size * clamp((p.at - a) * 3) * clamp((b - p.at) * 3); p.hide = p.s < 0.03; // gone under the glass, or the ice, and in again at the top
+      const c = river.at(p.at), d = river.dir(p.at), o = p.side + Math.sin(t * 0.45 + p.ph) * 0.1, h = Math.atan2(d[0], d[1]) + Math.sin(p.beat - 1) * 0.13;
+      p.x = c[0] + d[1] * o; p.z = c[1] - d[0] * o; p.ry ??= h; p.ry += Math.atan2(Math.sin(h - p.ry), Math.cos(h - p.ry)) * Math.min(1, dt * 4); p.y = WATERLINE - 0.012 + Math.sin(t * 0.7 + p.ph) * 0.028; p.rx = 0;
+      if (p.up < 1) { p.up += dt / 0.8; if (p.up >= 1) plop(p, 10, 0.4); else { p.y = WATERLINE + Math.sin(p.up * Math.PI) * 0.46; p.rx = -Math.cos(p.up * Math.PI) * 0.95; } }
+    } } };
+  }
   swans(a, b) {
     const { river } = this.w.town.land, s = this.soul('swan', this.w.stock('swan', (q) => swan(q, rng(8))), 0, 0, { s: 1.05 }); let at = (a + b) / 2, way = 1, honk = 5;
     return { cast: [s], tick: (dt, t) => { if (b - a < 0.4) { at = (a + b) / 2; } else { at += dt * 0.3 * way; if (at > b) way = -1; if (at < a) way = 1; at = clamp(at, a - 0.1, b + 0.1); } const p = river.at(at), d = river.dir(at), w = Math.atan2(d[0] * way, d[1] * way); s.x = p[0]; s.z = p[1]; s.y = WATERLINE + Math.sin(t * 1.4) * 0.015; s.ry += Math.atan2(Math.sin(w - s.ry), Math.cos(w - s.ry)) * Math.min(1, dt * 2); if ((honk -= dt) < 0) { honk = 8 + R() * 9; this.say('honk', s.x, s.z, 0.4); } } };
@@ -302,8 +318,8 @@ export class Life {
     if (a.kind === 'train') { const T = a.train; for (const c of T?.cast ?? []) c.hopAt = t + c.i * 0.09; if (T) { T.wait = Math.min(T.wait, 0.1); T.scare = 3; } this.w.steam(p[0], p[1] + 0.8, p[2]); }
     this.say(ANSWER[a.kind] ?? some(['giggle', 'hello', 'laugh']), p[0], p[2], 2); this.startle(p[0], p[2], 1.1, a);
   }
-  tumble(power) { // the globe was shaken, and nobody was holding on
+  tumble(power, hush) { // the globe was shaken, and nobody was holding on
     const t = this.w.time; if (t - this.fell < 1.2) return; this.fell = t; let n = 0;
-    for (const a of this.w.everyone()) { if (a.folk || ['deer', 'penguin', 'fox', 'rabbit'].includes(a.kind)) { a.fellAt = t + R() * 0.35; if (n++ < 5 && a.last) this.say(some(['yelp', 'giggle', 'yelp']), a.last[0], a.last[2], 1.4 * power); } a.fright?.(); if (a.kind === 'train') a.hopAt = t + (a.i ?? 0) * 0.07; }
+    for (const a of this.w.everyone()) { if (a.folk || ['deer', 'penguin', 'fox', 'rabbit'].includes(a.kind)) { a.fellAt = t + R() * 0.35; if (!hush && n++ < 3 && a.last) this.say(some(['giggle', 'laugh']), a.last[0], a.last[2], Math.min(1, power)); } a.fright?.(); if (a.kind === 'train') a.hopAt = t + (a.i ?? 0) * 0.07; }
   }
 }

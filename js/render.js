@@ -165,16 +165,24 @@ void main(){
   o=vec4(c,1.);
 }`;
 
-const GLASS_FS = `${HEAD}${COMMON}${RAYS} in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx; 
+const GLASS_FS = `${HEAD}${COMMON}${RAYS} in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx; uniform vec3 uHum, uHumX, uHumY, uHumAt; // how strong, how far, when; and the plane it spreads in
+// Sound cannot be seen, but it can bend what is behind it, like the air over a fire. Gives a shift of the picture, and a trace of light.
+vec3 hum(vec3 rd){
+  if (uHum.x<=0.) return vec3(0.);
+  vec3 n=cross(uHumX,uHumY); float t=dot(uHumAt-uCam,n)/dot(rd,n); if (t<=0.) return vec3(0.);
+  vec3 q=uCam+rd*t-uHumAt; vec2 l=vec2(dot(q,uHumX),dot(q,uHumY)), e=sign(l)*max(abs(l)-vec2(.76,.96),0.); float d=length(e); if (d<=.001||d>uHum.y) return vec3(0.);
+  float a=smoothstep(.0,.42,d)*pow(1.-d/uHum.y,1.3)*uHum.x, w=sin(d*7.5-uHum.z*4.2+(noise(l*1.6+uHum.z*.4)-.5)*1.8);
+  vec2 g=e/d*w*a; vec3 v=uHumX*g.x+uHumY*g.y; return vec3(vec2(dot(v,uR),dot(v,uU))/uTan*.5/(t*dot(rd,uF))*.1, w*a);
+}
 
 float pane(vec2 p, vec2 c, vec2 s){ vec2 d=abs(p-c)-s; return smoothstep(.02,-.02,max(d.x,d.y)); }
 void main(){
-  vec3 rd=ray(vUv); vec2 b=ball(uCam,rd); vec4 bare=texture(uTex,vUv); vec3 c=bare.rgb;
+  vec3 rd=ray(vUv); vec2 b=ball(uCam,rd); vec3 air=hum(rd); vec2 at=vUv+air.xy; vec4 bare=texture(uTex,at); vec3 c=bare.rgb;
   if (b.x>0.) { vec3 p=uCam+rd*b.x; if (p.y>.02) {
     vec3 n=(p-BC)/BR; vec2 s=vec2(dot(n,uR),dot(n,uU)); float rim=clamp(length(s),0.,1.); vec3 v=-rd; float ndv=clamp(dot(n,v),0.,1.);
     float bend=pow(rim,12.)*.034; vec2 dir=-s*vec2(uTan.y/uTan.x,1.)*bend/uTan.y*.9; // refraction gathers at the edge
     float edge=smoothstep(.0,.10,ndv);
-    c=vec3(texture(uTex,vUv+dir*.96).r,texture(uTex,vUv+dir).g,texture(uTex,vUv+dir*1.04).b);
+    c=vec3(texture(uTex,at+dir*.96).r,texture(uTex,at+dir).g,texture(uTex,at+dir*1.04).b);
     float fr=pow(1.-ndv,3.2);
     vec3 r=unturn(reflect(rd,n));
     vec3 e=mix(uRoomB,uRoomT,r.y*.5+.5)*1.15+vec3(1.,.72,.42)*.18*uNight*smoothstep(.6,1.,noise(r.xy*6.));
@@ -186,7 +194,7 @@ void main(){
     float low=smoothstep(.93,.99,length(vec2(nr.x+.0,nr.y)))*smoothstep(.2,.9,nr.x)*smoothstep(.35,-.3,nr.y); c+=low*mix(uRoomT,vec3(1.,.75,.5),uNight)*.35*edge;
     c=mix(bare.rgb,c,clamp(bare.a,0.,1.)); // whatever floats in front is not seen through it
   } }
-  o=vec4(sane(c),1.);
+  o=vec4(sane(c*(1.+air.z*.09)),1.);
 }`;
 
 const POINT_VS = `${HEAD}
@@ -367,7 +375,7 @@ export class Renderer {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.a.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
 
     let from = S.a;
-    if (glass) { this.begin(S.b.fb, w, h); this.bind(0, S.a.tex); this.use(this.glass, { ...base, ...rays, uTex: 0 }); this.full(); from = S.b; }
+    if (glass) { this.begin(S.b.fb, w, h); this.bind(0, S.a.tex); this.use(this.glass, { ...base, ...rays, uTex: 0, uHum: [0, 0, 0], ...scene.hum }); this.full(); from = S.b; }
     const sharp = from;
     S.chain.forEach((t, i) => { this.begin(t.fb, t.w, t.h); this.bind(0, from.tex); this.use(this.down, { uTex: 0, uPx: [1 / from.w, 1 / from.h], uFirst: i ? 0 : 1 }); this.full(); from = t; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);

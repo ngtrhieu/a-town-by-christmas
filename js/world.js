@@ -261,8 +261,8 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     const R = Math.random; this.sky = { star: 5 + R() * 6, more: 0, lights: 22 + R() * 25, glow: 0, snow: 45 + R() * 40, fall: 0 }; this.meteors = []; this.hue = 0; this.tint = 0;
   }
   release(i, high = 1) { const a = Math.random() * TAU, y = high * 12.6 + 0.3, R = Math.sqrt(Math.max(0, 92 - (y - BALL.y) ** 2)) * Math.sqrt(Math.random()), f = this.f; f.p.set([Math.cos(a) * R, y, Math.sin(a) * R], i * 3); f.v.set([0, -0.8, 0], i * 3); f.up[i] = 1; }
-  stir(power) {
-    this.life.tumble(power); this.plots.forEach((p) => { p.poke = this.time + Math.random() * 0.25; p.how = REACT[p.look]?.[0] === 'lean' ? 'lean' : 'shiver'; p.boost = Math.max(p.boost, power * 2); });
+  stir(power, hush) {
+    this.life.tumble(power, hush); this.plots.forEach((p) => { p.poke = this.time + Math.random() * 0.25; p.how = REACT[p.look]?.[0] === 'lean' ? 'lean' : 'shiver'; p.boost = Math.max(p.boost, power * 2); });
     this.wind = Math.min(3.2, this.wind + power); const f = this.f;
     for (let i = 0; i < FLAKES; i++) if (!f.up[i] && Math.random() < power * 0.75) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 8.4; f.p.set([Math.cos(a) * d, 0.1 + Math.random() * 1.5, Math.sin(a) * d], i * 3); f.v.set([Math.random() * 2 - 1, 2 + Math.random() * 7 * Math.min(1.6, power), Math.random() * 2 - 1], i * 3); f.up[i] = 1; }
   }
@@ -321,7 +321,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
   // Somebody under the finger?
   meet(o, d) {
     const q = o.map((v) => v / this.k); let best = null;
-    for (const a of this.everyone()) { if (!a.last || !(a.folk || ['train', 'deer', 'penguin', 'fox', 'rabbit', 'robin', 'squirrel', 'owl', 'swan', 'sleigh', 'team', 'lantern'].includes(a.kind))) continue; const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]], v = c.map((n, i) => n - q[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], m = Math.hypot(...v.map((n, i) => n - d[i] * t)); if (m < (a.kind === 'train' || a.kind === 'sleigh' ? 0.5 : 0.3) && (!best || m < best[0])) best = [m, a]; }
+    for (const a of this.everyone()) { if (!a.last || !(a.folk || ['train', 'deer', 'penguin', 'fox', 'rabbit', 'robin', 'squirrel', 'owl', 'swan', 'fish', 'sleigh', 'team', 'lantern'].includes(a.kind))) continue; const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]], v = c.map((n, i) => n - q[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], m = Math.hypot(...v.map((n, i) => n - d[i] * t)); if (m < (a.kind === 'train' || a.kind === 'sleigh' ? 0.5 : 0.3) && (!best || m < best[0])) best = [m, a]; }
     return best?.[1] ?? null;
   }
 
@@ -381,7 +381,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * (s.quick ?? 4))); if (s.a) { const c = s.col ? white : white.map((v) => v * (s.tone ?? 0.85)), a = s.a * k; add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
     const { p, s, up } = this.f; for (let i = 0; i < FLAKES; i++) if (up[i]) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i], white[0], white[1], white[2], 0.92);
     const room = trs(0, 0, 0, yaw), on = this.table.items(room, still); clear.push(...on.clear);
-    return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, hue: this.hue, fade: this.fade };
+    return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, hue: this.hue, fade: this.fade, hum: on.hum };
   }
 
   // Which plot does this ray hit? Tall things count, not only the ground they stand on.

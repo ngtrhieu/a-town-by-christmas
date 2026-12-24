@@ -124,7 +124,7 @@ function found(ids) {
 let cursor = -1;
 const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
 const HINTS = {
-  0: 'Tap the snow to build. Two things go up each day.', 1: 'Five things to build with, and nobody has tried all of it. Go on.', 3: ({ peaks, river }) => (peaks.length ? `The mountain ${river ? 'and the river turn' : 'turns'} everything into something else.` : river ? 'The river turns everything into something else.' : 'Level ground from side to side. Plenty of room for a railway.'),
+  0: 'Tap the snow to build.', 1: 'Five things to build with, and nobody has tried all of it. Go on.', 3: ({ peaks, river }) => (peaks.length ? `The mountain ${river ? 'and the river turn' : 'turns'} everything into something else.` : river ? 'The river turns everything into something else.' : 'Level ground from side to side. Plenty of room for a railway.'),
   5: ({ peaks }) => `A loop of track brings a train. So does track from edge to ${peaks.length ? 'mountain' : 'edge'}.`, 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
   20: 'Not the right name? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
@@ -140,7 +140,7 @@ function build(cell) {
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
   world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
-  shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
+  shake(1.8, true); taught = {}; show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
 // Christmas Eve is over: the bells ring, and every building jumps to one of them.
@@ -153,7 +153,7 @@ function finish(at) {
   $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Tap it to write it and send it.';
   go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 2200);
 }
-function shake(power = 1) { world.stir(power); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
+function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
 // The town plays its own arrangement; each plot hops on the bar it was built.
 const cast = (t) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
@@ -162,7 +162,7 @@ function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 
 // A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts with the first touch, since browsers allow no sound before that.
 let sung = false; function serenade(asked) { if ((gift || asked) && state === 'title' && !sung) { sung = true; perform(); } }
 function replay(g) { // a town that arrived by post builds itself in time with the music
-  const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2); go('replay'); view.want = 1;
+  const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2, true); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
   show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('cue').textContent = 'The postcard and the stamps are yours to keep.'; $('again').textContent = 'Watch it go up again'; } };
   song.band(show.at, 0.9, cast(whole));
@@ -309,10 +309,10 @@ function slide(dx, dy) { const z = Math.min(1, (view.zoom - 1) / 1.6); if (z < 0
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
 function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.offer(cell, mat))); }
 // ---------- first lessons ----------
-// How to look around, the first time a globe comes by post or, failing that, in the first game. How to build something, in the first game.
-const learn = (what) => store.set('taught', { ...store.get('taught', {}), ...what }), touch = matchMedia('(pointer: coarse)').matches;
+// Every new game starts with them, and so does every globe that comes by post. "Skip" is for those who know.
+let taught = {}; const learn = (what) => Object.assign(taught, what), touch = matchMedia('(pointer: coarse)').matches;
 function lessons() {
-  const known = store.get('taught', {}), ball = () => [innerWidth / 2, innerHeight * (wide() ? 0.4 : 0.43)]; if (coach.on || held) return;
+  const known = taught, ball = () => [innerWidth / 2, innerHeight * (wide() ? 0.4 : 0.43)]; if (coach.on || held) return;
   const look = [
     { say: touch ? 'Drag with one finger to turn the globe.' : 'Drag to turn the globe.', move: 'drag', at: ball, done: (s) => s.turn > 0.5 },
     { say: touch ? 'Spread two fingers to lean in.' : 'Scroll up to lean in.', move: touch ? 'pinch' : 'scroll', at: ball, done: () => view.want > 1.5 },
@@ -328,16 +328,16 @@ function lessons() {
   ];
   const game = state === 'play' && !town.taps.length, steps = [...(game && !known.build ? make : []), ...((game || (gift && state === 'title')) && !known.look ? look : [])]; if (!steps.length) return;
   if (steps[0] === make[0] && mat >= 0) choose(-1); // with nothing in the hand yet
-  steps.push({ say: game ? 'Two things go up each day until Christmas Eve. What becomes of them is up to you!' : 'Tap anybody, or anything, and it answers!', at: ball, last: 5000 });
+  steps.push({ say: game ? 'The rest is yours to find out. Have fun!' : 'Tap anybody, or anything, and it answers!', at: ball, last: 5000 });
   coach.start(steps, (learned) => { if (learned) learn({ build: known.build || game, look: true }); if (mat < 0 && !town.taps.length) choose(0); if (state === 'play') hint(HINTS[town.taps.length] ?? ''); });
 }
 // The town is finished: an arrow to the postcard on the table, and then to each line there is to fill in.
 function offerCard() {
-  if (coach.on || held || state !== 'finale' || gift || store.get('taught', {}).pick) return;
+  if (coach.on || held || state !== 'finale' || gift || taught.pick) return;
   coach.start([{ say: 'Tap your postcard to write it!', move: 'tap', at: () => { const q = world.table.corners('card')?.map((p) => seen(cam, p)); return q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : null; }, done: () => false }]);
 }
 function cardLessons() {
-  if (coach.on || held !== 'card' || gift || posted || store.get('taught', {}).card) return; let typed = 0;
+  if (coach.on || held !== 'card' || gift || posted || taught.card) return; let typed = 0;
   const on = (x, y) => { const r = $('flip').getBoundingClientRect(); return [r.left + r.width * x / 100, r.top + r.width * y / 100]; }, into = (id, [x, y]) => { const r = $(id).getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }; // in hundredths of the card's width, or within one of its lines
   const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
     say: () => (back() ? say : 'Turn it over here to write on it!'), move: 'tap', at: () => (!back() ? on(95, 61) : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : on(76, 48)),

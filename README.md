@@ -35,7 +35,7 @@ There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
 Two of the same side by side make a place of it: lamps become a park, carousels a fair, clock towers a square with a town hall and a library. And no two houses, trees or snowmen are quite alike.
 
-What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Look up now and then too, for a shooting star, a visit from the northern lights or a flurry of snow. Shake the globe and everybody falls over.
+What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, salmon and trout in the river, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Look up now and then too, for a shooting star, a visit from the northern lights or a flurry of snow. Shake the globe and everybody falls over.
 
 ## On the table
 
@@ -48,7 +48,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | |
 | Undo | the tray | `Z` |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
-| Sound: high, low, off | the switch with the sound waves on the stand | Tab to "sound" |
+| Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
 | Read the card, open the binder | tap them | Tab to them |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |
 | Close the binder | tap the table | Escape |

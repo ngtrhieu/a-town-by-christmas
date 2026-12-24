@@ -22,7 +22,6 @@ export const SOUNDS = {
   giggle(k) { const f = kid(), n = 3 + Math.floor(R() * 3); for (let i = 0; i < n; i++) k.voice([f * (1.25 - i * 0.06), f * (0.95 - i * 0.05)], i * 0.12, 0.5, 0.085, [900, 2300]); },
   laugh(k) { const f = kid() * 0.75; for (let i = 0; i < 5; i++) k.voice([f * (1.2 - i * 0.05), f * (0.85 - i * 0.04)], i * 0.15, 0.6, 0.11, [800, 1300]); },
   hello(k) { const f = kid(); k.voice([f, f * 1.25], 0, 0.45, 0.13, [500, 1900]); k.voice([f * 1.35, f * 1.1, f * 0.9], 0.15, 0.6, 0.3, [480, 900]); },
-  yelp(k) { const f = kid(); k.voice([f, f * 1.9, f * 1.3], 0, 0.6, 0.24, [850, 1700]); },
   whee(k) { const f = kid(); k.voice([f * 1.2, f * 1.9, f * 1.7, f * 0.9], 0, 0.5, 0.95, [320, 2500]); },
   cheer(k) { for (let i = 0; i < 6; i++) { const f = kid() * (0.6 + R() * 0.6); k.voice([f, f * 1.35, f * 1.15], R() * 0.16, 0.22, 0.55 + R() * 0.3, [600, 1100]); } },
   chatter(k) { for (let i = 0; i < 9; i++) { const f = 150 + R() * 230; k.voice([f, f * (0.85 + R() * 0.3)], i * 0.12 + R() * 0.05, 0.25, 0.1, [400 + R() * 400, 1000 + R() * 1200]); } },
