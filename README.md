@@ -35,7 +35,7 @@ There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
 Two of the same side by side make a place of it: lamps become a park, carousels a fair, clock towers a square with a town hall and a library. And no two houses, trees or snowmen are quite alike.
 
-What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, salmon and trout in the river, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Look up now and then too, for a shooting star, a visit from the northern lights or a flurry of snow. Shake the globe and everybody falls over.
+What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, swings and a slide, dogs bringing the ball back, presents carried from door to door (one of them by two people), foxes and owls where the pines are thick, salmon and trout in the river, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Look up now and then too, for a shooting star, a visit from the northern lights or a flurry of snow. Shake the globe and everybody falls over. Tap anybody and they will say something; now and then somebody speaks up without being asked.
 
 ## On the table
 
@@ -94,7 +94,8 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
 | `js/words.js` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `js/coach.js` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
-| `js/life.js` | who lives there and what they get up to |
+| `js/life.js`, `js/fun.js` | who lives there and what they get up to |
+| `js/chatter.js` | what they say about it, in speech bubbles |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |
 | `js/song.js`, `js/sounds.js` | the carol and its instruments, and every other noise |

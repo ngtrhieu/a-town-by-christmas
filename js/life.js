@@ -6,6 +6,7 @@ import { chair, gondola, sledger, skier, swan, fish, fishTail, FISH, lantern, LI
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
 import { HOMES } from './town.js';
 import { rng } from './grid.js';
+import { playground, fetch, porter } from './fun.js';
 
 const TAU = Math.PI * 2, SIZE = 1.17, R = Math.random;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -46,9 +47,9 @@ export const REACT = {
   gifts: ['hop', 'jingle', 'stars'], treelot: ['lean', 'jingle', 'snow'], nutcrackers: ['hop', 'clank', 'stars'], snowfamily: ['hop', 'laugh', 'snow'], snowwip: ['none', 'laugh', 'snow'], lookout: ['lean', 'laugh', 'snow'], firs: ['lean', 'hoot', 'snow'],
   townhall: ['hop', 'cheer', 'stars'], library: ['hop', 'doorbell', 'snow'], nativity: ['shiver', 'chime', 'stars'], school: ['hop', 'bell', 'snow'], keeper: ['hop', 'doorbell', 'smoke'], orangery: ['shiver', 'glass', 'stars'], garden: ['none', 'rustle', 'snow'], huskies: ['none', 'laugh', 'snow'], iceslide: ['shiver', 'honk', 'snow'],
   fishers: ['none', 'splash', 'splash'], skiff: ['wave', 'splash', 'splash'], harbour: ['wave', 'creak', 'splash'], sloop: ['wave', 'horn', 'snow'], icegate: ['shiver', 'glass', 'stars'], icegarden: ['shiver', 'chime', 'stars'], trilithon: ['shiver', 'chime', 'stars'], spa: ['none', 'splash', 'splash'], stargazers: ['none', 'chime', 'stars'], yetikids: ['hop', 'laugh', 'snow'],
-  rail: ['shiver', 'clank', 'snow'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], empty: ['none', 'thup', 'snow'],
+  rail: ['shiver', 'clank', 'snow'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], yard: ['none', 'laugh', 'snow'], empty: ['none', 'thup', 'snow'],
 };
-const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', train: 'whistle', swan: 'honk', fish: 'splash', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
+const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', dog: 'woof', train: 'whistle', swan: 'honk', fish: 'splash', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
 
 // Where people ski: from as high as they can get, past the door, and out on to the level.
 export const RUNS = { lodge: 3.4, hotel: 3.4, skilift: 4.4, cablecar: 6.4 };
@@ -78,12 +79,17 @@ export class Life {
   // ---------- who is about ----------
   populate(town, roads) {
     const { grid, cells, land } = town, { looks, lines } = town.look, want = new Map(), kind = (i) => cells[i]?.kind, near = (i) => grid[i].near.filter((j) => j >= 0);
-    const add = (key, make) => { if (!want.has(key)) want.set(key, this.acts.get(key) ?? { key, ...make() }); };
+    const add = (key, make) => { if (want.has(key)) return; const act = this.acts.get(key) ?? { key, ...make() }; for (const a of act.cast) if (a.folk || a.kind === 'dog') a.does ??= a.kind === 'dog' ? 'dog' : key.match(/^[a-z]+/)[0]; want.set(key, act); };
     const all = grid.map((_, i) => i), where = (...kinds) => all.filter((i) => kinds.includes(kind(i))), open = all.filter((i) => looks[i] === 'edge' || looks[i] === 'street');
     const home = (i) => near(i).filter((j) => HOMES.has(kind(j))).length, glow = (i) => near(i).filter((j) => ['lamp', 'xmastree', 'lightarch'].includes(kind(j))).length, homes = all.filter((i) => HOMES.has(kind(i)));
     const taken = new Set();
+    // Swings and a slide, and somebody with a dog.
+    this.w.grounds.play.forEach(([i, s]) => { taken.add(i); roads[i] = false; add(`play${i}`, () => playground(this, i, Math.atan2(...sideIn(grid[i].poly, s)))); });
+    this.w.grounds.fetch.forEach(([i, j]) => { taken.add(i); taken.add(j); const [a, b] = [grid[i].c, grid[j].c]; add(`fetch${i}:${j}`, () => fetch(this, i, [a[0] + (a[0] - b[0]) * 0.18, a[1] + (a[1] - b[1]) * 0.18], [b[0] + (b[0] - a[0]) * 0.12, b[1] + (b[1] - a[1]) * 0.12])); });
+    // Presents, on their way from door to door.
+    if (homes.length > 1 && open.length) for (let k = 0; k < Math.min(4, 1 + Math.floor(homes.length / 3)); k++) add(`porter${(k + town.seed) % 4}`, () => porter(this, (k + town.seed) % 4));
     // Snowball fights gather under a lamp, or outside somebody's house.
-    open.filter((i) => home(i) + glow(i) >= 1 && !near(i).some((j) => cells[j]?.rail)).sort((a, b) => glow(b) * 3 + home(b) - glow(a) * 3 - home(a) || a - b).slice(0, Math.min(5, Math.ceil((homes.length + where('lamp').length) / 4))).forEach((i) => { taken.add(i); add(`fight${i}`, () => this.fight(i)); });
+    open.filter((i) => !taken.has(i) && home(i) + glow(i) >= 1 && !near(i).some((j) => cells[j]?.rail)).sort((a, b) => glow(b) * 3 + home(b) - glow(a) * 3 - home(a) || a - b).slice(0, Math.min(5, Math.ceil((homes.length + where('lamp').length) / 4))).forEach((i) => { taken.add(i); add(`fight${i}`, () => this.fight(i)); });
     // In at one door and out at another.
     open.filter((i) => home(i) >= 2 && !taken.has(i)).slice(0, 5).forEach((i) => { taken.add(i); const s = [0, 1, 2, 3].filter((k) => HOMES.has(kind(grid[i].near[k]))); add(`doors${i}:${s}`, () => this.doors(i, s)); });
     // Round and round the tree.
@@ -316,10 +322,10 @@ export class Life {
   touch(a) {
     const t = this.w.time, p = a.last ?? [0, 0, 0]; a.hopAt = t; a.fright?.();
     if (a.kind === 'train') { const T = a.train; for (const c of T?.cast ?? []) c.hopAt = t + c.i * 0.09; if (T) { T.wait = Math.min(T.wait, 0.1); T.scare = 3; } this.w.steam(p[0], p[1] + 0.8, p[2]); }
-    this.say(ANSWER[a.kind] ?? some(['giggle', 'hello', 'laugh']), p[0], p[2], 2); this.startle(p[0], p[2], 1.1, a);
+    this.say(ANSWER[a.kind] ?? some(['giggle', 'hello', 'laugh']), p[0], p[2], 2); if (a.does || a.kind === 'train' || a.kind === 'sleigh') this.w.speak?.(a, a.does ?? a.kind, true); this.startle(p[0], p[2], 1.1, a);
   }
   tumble(power, hush) { // the globe was shaken, and nobody was holding on
     const t = this.w.time; if (t - this.fell < 1.2) return; this.fell = t; let n = 0;
-    for (const a of this.w.everyone()) { if (a.folk || ['deer', 'penguin', 'fox', 'rabbit'].includes(a.kind)) { a.fellAt = t + R() * 0.35; if (!hush && n++ < 3 && a.last) this.say(some(['giggle', 'laugh']), a.last[0], a.last[2], Math.min(1, power)); } a.fright?.(); if (a.kind === 'train') a.hopAt = t + (a.i ?? 0) * 0.07; }
+    for (const a of this.w.everyone()) { if (a.folk || ['deer', 'penguin', 'fox', 'rabbit', 'dog'].includes(a.kind)) { a.fellAt = t + R() * 0.35; if (!hush && a.folk && a.last && R() < 0.12) this.w.speak?.(a, 'shake'); if (!hush && n++ < 3 && a.last) this.say(some(['giggle', 'laugh']), a.last[0], a.last[2], Math.min(1, power)); } a.fright?.(); if (a.kind === 'train') a.hopAt = t + (a.i ?? 0) * 0.07; }
   }
 }

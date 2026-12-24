@@ -650,6 +650,7 @@ export const MODELS = {
     });
     ctx.top = 0.05;
   },
+  yard(m, ctx) { const { r } = ctx; for (let i = 0; i < 2; i++) m.ball((r() - 0.5) * 1.1, -0.07, (r() - 0.5) * 1.1, 0.25 + r() * 0.2, SNOW, MAT.cap, 0, 12, 0.3); ctx.top = 0.05; }, // kept clear for whoever is playing there
   empty(m, ctx) {
     const { r } = ctx;
     for (let i = 0; i < 3; i++) m.ball((r() - 0.5) * 1.1, -0.05, (r() - 0.5) * 1.1, 0.25 + r() * 0.3, SNOW, MAT.cap, 0, 12, 0.3 + r() * 0.15); // drifts

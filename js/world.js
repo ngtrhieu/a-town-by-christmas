@@ -1,6 +1,7 @@
 // Turns a town into something alive: meshes, light, weather, people, a train.
 import { signed, SIGN } from './words.js';
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
+import { grounds } from './fun.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
 import { tracks } from './outdoors.js';
 import './districts.js';
@@ -32,6 +33,7 @@ export function mood(t) {
   return out;
 }
 
+const INDOORS = { home: ['house', 'townhall', 'hotel', 'lodge', 'keeper', 'treehouse', 'igloo', 'hut', 'houseboat', 'watermill'], market: ['market', 'stalls', 'treelot'], ride: ['carousel', 'ferris', 'helter', 'swings'], bath: ['spring', 'spa', 'bathhouse'], fire: ['bonfire', 'tents', 'cookout'], school: ['school', 'library'] }; // where to knock
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
 const FLAKES = 3400, DRIFT = 420;
 
@@ -142,12 +144,13 @@ export class World {
     if (fresh) { this.k = town.scale; this.tuck = town.edition < 4 ? 1 : 0.71 / this.k; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.levelled = levelled; this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
     else if (levelled !== this.levelled) { this.levelled = levelled; this.terrain(town); this.outline(); }
     const { looks, track } = town.look, { land } = town, lanes = land.built.filter((i) => RUNS[town.cells[i].kind] || ['toboggan', 'skijump'].includes(town.cells[i].kind)).map((i) => (RUNS[town.cells[i].kind] ? piste(town, i, RUNS[town.cells[i].kind]) : [...Array(12)].map((_, k) => { const c = town.grid[i].c, p = land.valley(i, 3.4); return [0, 1].map((v) => c[v] + (p[v] - c[v]) * k / 11); })));
+    this.grounds = grounds(town, fresh ? null : this.grounds, lanes.flat());
     town.grid.forEach((g, i) => {
       const cell = town.cells[i], sides = g.near.map((j) => {
         const k = j < 0 ? null : town.cells[j]?.kind ?? null;
         return { kind: k, home: HOMES.has(k), wall: cell?.kind === 'house' && k === 'house' ? town.cells[j].n : 0, water: WATER.has(k) && WATER.has(cell?.kind), road: j >= 0 && !k && land.kind[j] === 'flat' };
       });
-      const look = looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15) ? 'woods' : looks[i]; // the forest creeps in
+      const look = this.grounds.clear.has(i) ? 'yard' : looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15) ? 'woods' : looks[i]; // the forest creeps in
       const rails = track.get(i)?.pairs, clear = lanes.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9), sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails, clear.map((p) => p.map((v) => +v.toFixed(2)))]);
       if (this.plots[i]?.sig === sig) return;
       const old = this.plots[i], same = old && old.look === look && old.n === cell?.n;
@@ -206,12 +209,12 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     const doorsteps = homes.map((h) => grid[h].near.filter((j) => j >= 0 && roads[j])).filter((d) => d.length); // houses that open onto a street
     while (doorsteps.length && walkers.length < want) {
       const k = walkers.length, doors = doorsteps[k % doorsteps.length], at = doors[Math.floor(Math.random() * doors.length)];
-      walkers.push({ kind: 'walker', folk: true, mesh: this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))), at, to: at, f: 1, x: grid[at].c[0], z: grid[at].c[1], ry: 0, ph: k, off: [Math.random() - 0.5, Math.random() - 0.5], pause: Math.random() * 2 });
+      walkers.push({ kind: 'walker', does: 'walk', folk: true, mesh: this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))), at, to: at, f: 1, x: grid[at].c[0], z: grid[at].c[1], ry: 0, ph: k, off: [Math.random() - 0.5, Math.random() - 0.5], pause: Math.random() * 2 });
     }
     list.push(...walkers); this.roads = roads;
     rinks.forEach((g, gi) => {
       const pts = g.map((i) => grid[i].c), c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]), path = g.length > 2 ? [...pts].sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0])) : pts;
-      for (let k = 0; k < g.length + 1; k++) list.push({ kind: 'skater', folk: true, mesh: this.stock('p' + ((k * 2 + gi) % 9), (b) => person(b, rng(((k * 2 + gi) % 9) * 31 + 5))), move: (t) => {
+      for (let k = 0; k < g.length + 1; k++) list.push({ kind: 'skater', does: 'skate', folk: true, mesh: this.stock('p' + ((k * 2 + gi) % 9), (b) => person(b, rng(((k * 2 + gi) % 9) * 31 + 5))), move: (t) => {
         const q = (u) => { const n = path.length, x = ((u % n) + n) % n, i = Math.floor(x), f = x - i, [a, b, d, e] = [-1, 0, 1, 2].map((o) => path[(i + o + n) % n]); return [0, 1].map((j) => 0.5 * (2 * b[j] + (d[j] - a[j]) * f + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * f * f + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * f ** 3)); };
         const u = t * 0.32 + (k / (g.length + 1)) * path.length, a = q(u), b = q(u + 0.02), w = Math.sin(t * 2.4 + k) * 0.16, ry = Math.atan2(b[0] - a[0], b[1] - a[1]) + (k === 1 ? t * 5 : Math.cos(t * 2.4 + k) * 0.35);
         return trs(c[0] + (a[0] - c[0]) * 0.9 + w * 0.6, 0.03, c[1] + (a[1] - c[1]) * 0.9 + w * 0.4, ry, 0.13, Math.cos(t * 2.4 + k) * 0.12);
@@ -329,12 +332,13 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     if (fx === 'snow') fall(26, Math.max(0.6, p.top)); else if (fx === 'stars') this.burst(x, y + p.top * 0.8 + 0.3, z, 46, [4.2, 2.8, 0.9], 1.6); else if (fx === 'spark') this.burst(x, y + Math.min(1.8, p.top), z, 40, [5, 2, 0.5], 1.7); else if (fx === 'smoke') { fall(10, p.top, 0.8); this.steam(x, y + p.top, z); }
     else if (fx === 'splash') for (let i = 0; i < 26; i++) { const a = R() * TAU, s = 0.4 + R() * 1.1; this.sparks.push({ x, y: -0.1, z, vx: Math.cos(a) * s, vy: 1.6 + R() * 1.8, vz: Math.sin(a) * s, g: -6, life: 0.9, max: 0.9, size: 0.07 + R() * 0.07, col: [0.75, 0.9, 1], a: 0.7, drag: 0.4 }); }
     else if (fx === 'slide') { const v = this.town.land.valley(cell), l = Math.hypot(v[0] - x, v[1] - z), d = [(v[0] - x) / l, (v[1] - z) / l]; for (let i = 0; i < 70; i++) { const s = 1.4 + R() * 2.4, o = (R() - 0.5) * 1.1; this.sparks.push({ x: x + d[1] * o, y: y + 0.3 + R() * 0.7, z: z - d[0] * o, vx: d[0] * s, vy: 0.4, vz: d[1] * s, g: -2.4, life: 1.8, max: 1.8, size: 0.2 + R() * 0.4, grow: 0.2, col: [0.9, 0.93, 1], a: 0.55, drag: 0.5 }); } }
+    const does = Object.keys(INDOORS).find((k) => INDOORS[k].includes(p.look)); if (does) this.speak?.({ spot: true, last: [x, y, z], high: 0, s: 0, hat: Math.min(p.top, 2.4) * 0.72 * SIZE, does }, does, true); // somebody in there heard that
     this.life.startle(x, z, 1.9);
   }
   // Somebody under the finger?
   meet(o, d) {
     const q = o.map((v) => v / this.k); let best = null;
-    for (const a of this.everyone()) { if (!a.last || !(a.folk || ['train', 'deer', 'penguin', 'fox', 'rabbit', 'robin', 'squirrel', 'owl', 'swan', 'fish', 'sleigh', 'team', 'lantern'].includes(a.kind))) continue; const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]], v = c.map((n, i) => n - q[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], m = Math.hypot(...v.map((n, i) => n - d[i] * t)); if (m < (a.kind === 'train' || a.kind === 'sleigh' ? 0.5 : 0.3) && (!best || m < best[0])) best = [m, a]; }
+    for (const a of this.everyone()) { if (!a.last || !(a.folk || ['train', 'dog', 'deer', 'penguin', 'fox', 'rabbit', 'robin', 'squirrel', 'owl', 'swan', 'fish', 'sleigh', 'team', 'lantern'].includes(a.kind))) continue; const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]], v = c.map((n, i) => n - q[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], m = Math.hypot(...v.map((n, i) => n - d[i] * t)); if (m < (a.kind === 'train' || a.kind === 'sleigh' ? 0.5 : 0.3) && (!best || m < best[0])) best = [m, a]; }
     return best?.[1] ?? null;
   }
 

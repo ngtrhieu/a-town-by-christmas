@@ -1,7 +1,7 @@
 import { DEFAULT_WAY, ways } from '../js/words.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream } from '../js/town.js';
+import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream, LATEST } from '../js/town.js';
 import { encode, decode } from '../js/link.js';
 import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
 
@@ -260,4 +260,36 @@ test('a town can go by a name of your own, in the link and on the card', async (
   assert.equal(tidyName('  a \n\t b\u202e  '), 'a b'); assert.equal([...tidyName('x'.repeat(50))].length, 20); assert.equal(tidyName(null), '');
   assert.equal(decode(before + '&n=!!').own, ''); assert.equal(decode(before + '&n=_w').own, ''); // spoiled names do not spoil the town
   assert.equal(new Town(1, [], 1, null, 'Mine').own, '');
+});
+
+test('everybody has something short to say, in every language', async () => {
+  const { QUIPS, quip } = await import('../js/words.js'), { readFileSync } = await import('node:fs'), life = readFileSync('js/life.js', 'utf8'), does = Object.keys(QUIPS.en).sort();
+  for (const l in QUIPS) { assert.deepEqual(Object.keys(QUIPS[l]).sort(), does); for (const [k, all] of Object.entries(QUIPS[l])) { assert.ok(all.length > 2, k); assert.equal(new Set(all).size, all.length); for (const s of all) assert.ok(s.trim() && s.length <= 28, s); } }
+  for (const m of life.matchAll(/add\([`']([a-z]+)[^,]*, \(\) => (?:this\.)?(\w+)/g)) if (!['fox', 'owl', 'squirrel', 'rabbit', 'robin', 'float', 'swan', 'floes', 'fish'].includes(m[1])) assert.ok(quip(m[1], 'en'), m[1]);
+});
+
+test('presents go from one front door to another, along open plots', async () => {
+  const { errand } = await import('../js/fun.js'); let found = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const town = dream(seed * 13, LATEST), { grid, look } = town, roads = grid.map((_, i) => ['street', 'market', 'edge'].includes(look.looks[i])), way = errand(grid, roads, look.homes); if (!way) continue; found++;
+    assert.notEqual(way.a.h, way.b.h); assert.equal(way.cells[0], way.a.j); assert.equal(way.cells.at(-1), way.b.j); assert.equal(grid[way.b.j].near[way.b.side], way.b.h);
+    way.cells.forEach((c, k) => { assert.ok(roads[c]); if (k) assert.ok(grid[way.cells[k - 1]].near.includes(c)); });
+  }
+  assert.ok(found > 25, `${found}`);
+});
+
+test('playgrounds and dogs keep to empty level ground, and stay where they are while the town grows', async () => {
+  const { grounds } = await import('../js/fun.js'); let moved = 0, kept = 0, some = 0;
+  for (let seed = 1; seed < 25; seed++) {
+    const whole = dream(seed * 13, LATEST), town = new Town(whole.seed, [], LATEST); let was = null;
+    for (const [cell, mat] of whole.taps) {
+      town.place(cell, mat); const now = grounds(town, was), used = [...now.play.map((p) => p[0]), ...now.fetch.flat()]; assert.equal(new Set(used).size, used.length);
+      for (const i of used) { assert.ok(!town.cells[i]); assert.equal(town.land.kind[i], 'flat'); assert.ok(!town.grid[i].near.some((j) => town.cells[j]?.rail)); }
+      for (const [i, j] of now.fetch) assert.ok(town.grid[i].near.includes(j));
+      for (const [i] of was?.play ?? []) if (now.play.some((p) => p[0] === i)) kept++; else moved++;
+      was = now;
+    }
+    if (was.play.length && was.fetch.length) some++;
+  }
+  assert.ok(some > 18, `${some} towns have both`); assert.ok(moved < kept / 8, `${moved} moved, ${kept} kept`);
 });

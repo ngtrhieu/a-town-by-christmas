@@ -30,6 +30,7 @@ export const SOUNDS = {
   roar(k) { k.voice([95, 150, 120, 70], 0, 1.2, 1, [380, 800]); k.puff(300, 0, 0.3, 0.9, { q: 0.6 }); },
   // animals
   yip(k) { for (const t of [0, 0.17]) k.voice([700, 1250, 600], t, 0.4, 0.1, [1200, 2400]); },
+  woof(k) { const f = 250 + R() * 130; for (const t of R() < 0.5 ? [0] : [0, 0.2]) { k.voice([f, f * 1.5, f * 0.8], t, 0.7, 0.1, [700, 1500]); k.puff(900, t, 0.15, 0.06); } },
   chitter(k) { for (let i = 0; i < 7; i++) k.ping(2600 + R() * 900, i * 0.055, 0.1, 0.03, 'triangle', 1900); },
   chirp(k) { let t = 0; for (let i = 0; i < 4 + R() * 3; i++) { const f = 2600 + R() * 1700; k.ping(f, t, 0.12, 0.08, 'sine', f * (0.7 + R() * 0.8)); t += 0.09 + R() * 0.07; } },
   hoot(k) { k.ping(392, 0, 0.35, 0.22, 'sine', 370, 0.04); k.ping(392, 0.42, 0.35, 0.5, 'sine', 350, 0.06); },

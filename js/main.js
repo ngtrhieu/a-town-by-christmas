@@ -9,6 +9,7 @@ import { t, say, put, gather, speak, lang, missed, fetchFont, fetchName, canned,
 import { drawWord } from './letters.js';
 import * as song from './song.js';
 import { Coach } from './coach.js';
+import { Chatter } from './chatter.js';
 const { BARS } = song;
 
 
@@ -502,6 +503,9 @@ let cam = null, listen = 0;
 const near = (x, z) => { const k = world.k, d = Math.hypot(x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]); return Math.min(1, Math.max(0, (36 - d) / 22)) ** 1.4; };
 world.boom = () => play('firework', 0.45);
 world.hear = (kind, x, z, loud = 1) => { if (!cam) return; const k = world.k, v = [x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]], pan = v.reduce((t, n, i) => t + n * cam.R[i], 0) / Math.hypot(...v) * 2.4; play(kind, Math.max(near(x, z) * Math.min(1, loud), loud > 1.1 ? 0.3 * loud : 0), pan); };
+// Somebody has something to say. In plain sight means that the first thing a line from the eye comes to is where they are standing.
+const chatter = new Chatter($('chatter'), (p) => cam && shown(cam, p.map((v) => v * world.k)), (p) => { const q = p.map((v, i) => (v + (i === 1 ? 0.25 : 0)) * world.k - cam.pos[i]), l = Math.hypot(...q), c = world.pick(cam.pos, q.map((v) => v / l)); return c < 0 || Math.hypot(town.grid[c].c[0] - p[0], town.grid[c].c[1] - p[2]) < 1.4; });
+world.speak = (who, does, asked) => chatter.say(who, does, asked);
 function ears(dt) { // what never stops: water, fire, voices, wind, and the carol singers
   if ((listen -= dt) > 0 || !cam) return; listen = 0.25; const { grid, cells, land } = town, close = (list) => Math.max(0, ...list.map((i) => near(...grid[i].c))), kinds = (...k) => grid.map((_, i) => i).filter((i) => k.includes(cells[i]?.kind));
   let crowd = 0; for (const a of world.everyone()) if (a.folk && a.last) crowd += near(a.last[0], a.last[2]) ** 2; const quiet = document.hidden ? 0 : 1;
@@ -523,7 +527,7 @@ function step(dt) {
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frames++; if (dt > 0.03) slow++; if (frames >= 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
-  step(dt); coach.update(); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
+  step(dt); coach.update(); chatter.update(dt, world.everyone(), !!held || coach.on || !town || state === 'shaken' || (state === 'title' && !gift) || !!moment || $('naming').open); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
@@ -540,4 +544,4 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
