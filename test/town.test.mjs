@@ -1,4 +1,4 @@
-import { DEFAULT_WAY, ways } from '../js/card.js';
+import { DEFAULT_WAY, ways } from '../js/words.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream } from '../js/town.js';
@@ -215,4 +215,28 @@ test('a card written in Chinese survives its link, and breaks its lines where Ch
   }
   assert.deepEqual(wrap(c, '圣诞快乐 to you all', 12), ['圣诞快乐 to', 'you all']); assert.deepEqual(wrap(c, 'I built you a town.\n\nCome!', 11), ['I built you', 'a town.', '', 'Come!']);
   assert.equal(brush({ to: 'Zoë', msg: 'Joyeux Noël, “maman” — 24!' }), null);
+});
+
+test('everything is said in three languages, and nothing is translated that is no longer said', async () => {
+  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../js/words.js'), { readFileSync, readdirSync } = await import('node:fs');
+  const code = [...readdirSync('js').filter((f) => f !== 'words.js').map((f) => `js/${f}`), 'index.html'].map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\\'/g, "'"), holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+  assert.deepEqual(Object.keys(WORDS.zh).sort(), Object.keys(WORDS.vi).sort());
+  for (const w of WONDERS) for (const s of [w.name, w.hint]) assert.ok(s in WORDS.zh, s);
+  const built = ['The mountain and the river turn', 'The mountain turns', 'The river turns', 'A loop of track']; // put together from pieces
+  for (const l of ['zh', 'vi']) for (const [k, v] of Object.entries(WORDS[l])) { assert.equal(holes(k), holes(v), k); assert.ok(v.trim(), k); assert.ok(code.includes(k) || built.some((b) => k.startsWith(b)), `nobody says "${k}"`); }
+  for (const m of code.matchAll(/(?:say|text): '([^']+)'|(?:\bt|\bsay|put\([^,']+,)\s*\(?'([A-Z][^']+)'/g)) { const s = m[1] ?? m[2]; assert.ok(s in WORDS.zh, `not translated: "${s}"`); }
+  for (const l in LANGS) { assert.ok(OPENING[l].length <= 280 && LOGO[l].length === 3 && TALLY[l].made(1, 2, 3, 4, 5).length > 20); }
+});
+
+test('the dice speak each language, and what they throw fits on the card and in the link', async () => {
+  const { ideas, canned, LANGS } = await import('../js/words.js');
+  for (let seed = 0; seed < 40; seed++) {
+    const town = dream(seed, 4), sets = Object.keys(LANGS).map((l) => [ideas(town, l), ways(town, l)]);
+    for (const [say, go] of sets) {
+      assert.ok(say.length >= 10 && go.length >= 10); assert.equal(new Set([...say, ...go]).size, say.length + go.length);
+      for (const msg of say) { assert.ok([...msg].length <= 280 && canned(town, msg)); assert.equal(decode(encode(town, { msg })).card.msg, msg); }
+      for (const way of go) { assert.ok([...way].length <= 60 && way.split('\n').length === 2, way); assert.equal(decode(encode(town, { way })).card.way ?? DEFAULT_WAY, way); }
+    }
+    assert.ok(!canned(town, 'My own words'));
+  }
 });

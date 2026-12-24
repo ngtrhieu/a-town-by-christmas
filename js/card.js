@@ -1,13 +1,12 @@
 // The postcard: two fronts and a back, all made from the town that was actually built.
 import { drawWord, layout, strokeWord, snowOn } from './letters.js';
 import { WONDERS } from './town.js';
+import { t, lang, typeface, kai, KAI, TALLY, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 
 export const W = 1800, H = 1200;
-export const DEFAULT_MSG = 'I built you a town for Christmas. Come and visit whenever you like. Bring a scarf.';
-const HAND = '"Mynerve", "Segoe Print", "Bradley Hand", "LXGW WenKai TC", "Kaiti SC", "KaiTi", cursive', TEXT = '"Averia Serif Libre", Georgia, serif';
+const HAND = '"Mynerve", "Segoe Print", "Bradley Hand", "LXGW WenKai TC", "Kaiti SC", "KaiTi", cursive';
 const PAPER = '#fbf5e9', INK = '#29423f', RED = '#b8362b';
 const blank = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 function paper(c) {
   c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
@@ -17,7 +16,7 @@ function grain(c, amount = 0.05) {
   for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   g.putImageData(d, 0, 0); c.save(); c.globalAlpha = amount; c.globalCompositeOperation = 'multiply'; c.fillStyle = c.createPattern(t, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
 }
-const words = (c, text, x, y, size, col, { align = 'center', font = TEXT, weight = 700, max = 1e4, tilt = 0 } = {}) => {
+const words = (c, text, x, y, size, col, { align = 'center', font = typeface(text), weight = 700, max = 1e4, tilt = 0 } = {}) => {
   c.save(); c.translate(x, y); c.rotate(tilt); c.textAlign = align; c.fillStyle = col;
   do { c.font = `${weight} ${size}px ${font}`; size -= 2; } while (c.measureText(text).width > max && size > 14);
   c.fillText(text, 0, 0); c.restore();
@@ -37,11 +36,11 @@ export function drawFront(cv, town, shot, n) {
     if (cell >= 0) { const K = town.scale, [x, z] = town.grid[cell].c.map((v) => v * K), up = town.land.kind[cell] === 'peak' ? town.land.h[cell] * K : 0; c.drawImage(shot({ w, h, yaw: (up ? 0 : Math.atan2(x, z)) + (n % 2 ? 0.3 : -0.3), pitch: 0.44, dist: 16 * K, target: [x * 0.94, up - 0.5 * K, z * 0.94], glass: false, bright: 1 }), B, B); }
     else c.drawImage(shot({ w, h, yaw: 0, pitch: 0.36, dist: 53, target: [0, 3.9, 0], shift: [0, 0.13] }), B, B);
     const g = c.createLinearGradient(0, H * 0.62, 0, H); g.addColorStop(0, '#0000'); g.addColorStop(1, '#04100fcc'); c.fillStyle = g; c.fillRect(0, 0, W, H); if (cell >= 0) { const s = c.createLinearGradient(0, B, 0, 330); s.addColorStop(0, '#06141fd9'); s.addColorStop(0.5, '#06141f99'); s.addColorStop(1, '#06141f00'); c.fillStyle = s; c.fillRect(0, 0, W, 330); }
-    words(c, 'Greetings from', B + 56, B + 122, 80, '#fff3df', { align: 'left', font: HAND, weight: 400, tilt: -0.05 });
+    words(c, t('Greetings from'), B + 56, B + 122, 80, '#fff3df', { align: 'left', font: HAND, weight: 400, tilt: -0.05 });
     drawWord(c, town.name, W / 2, H - B - 258, 180, { maxWidth: w - 180 });
   }
   c.restore();
-  words(c, `${plural(town.found.size, 'wonder')}, ${plural(town.population, 'soul')}, 24 days`, W / 2, H - 15, 25, '#6b7a74', { weight: 400 });
+  words(c, TALLY[lang].front(town.found.size, town.population), W / 2, H - 15, 25, '#6b7a74', { weight: 400 });
   grain(c);
 }
 
@@ -69,8 +68,8 @@ function bigLetters(c, town, shot, B, w, h) {
       c.drawImage(m, x0 + pad + g.x * k - half, y0 + pad - half);
     }
   });
-  words(c, 'Greetings from', cx, B + 138, 112, '#fff3df', { font: HAND, weight: 400, tilt: -0.03 });
-  words(c, 'where every day of Advent built something', cx, H - B - 48, 42, '#d9ebdf', { font: TEXT, weight: 400 });
+  words(c, t('Greetings from'), cx, B + 138, 112, '#fff3df', { font: HAND, weight: 400, tilt: -0.03 });
+  words(c, t('where every day of Advent built something'), cx, H - B - 48, 42, '#d9ebdf', { weight: 400, max: w - 80 });
 }
 
 // Chinese and Japanese break between any two characters, though never just before a full stop or just after an opening quote. Everybody else breaks at the spaces.
@@ -95,12 +94,11 @@ export function wrap(c, text, width) {
 // Browsers fetch the handwriting for a letter when they first meet it on the page, but not for a picture, so Vietnamese (and Polish, and Greek) has to be asked for.
 // It has no Chinese in it: that comes from another hand, and only when somebody writes some.
 // Null when there is nothing to fetch, or else a promise of whether there is something new to write with.
-const KAI = 'LXGW WenKai TC', known = new Set(); let sheet;
+const known = new Set();
 export function brush(card) {
   const fresh = [...new Set([card.to, card.from, card.msg, card.way].join(''))].filter((ch) => /[\u0100-\u1fff\u2e80-\u9fff\uf900-\uffef\u{20000}-\u{3ffff}]/u.test(ch) && !known.has(ch)); if (!fresh.length) return null; for (const ch of fresh) known.add(ch);
   const han = fresh.filter((ch) => ch >= '\u2e80').join(''), rest = fresh.filter((ch) => ch < '\u2e80').join('');
-  if (han) sheet ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${KAI.replace(/ /g, '+')}&display=swap`, onload: done, onerror: fail })));
-  return Promise.all([rest ? document.fonts.load('20px Mynerve', rest) : [], han ? sheet.then(() => document.fonts.load(`20px "${KAI}"`, han)) : []].map((p) => Promise.resolve(p).then((got) => got.length > 0, () => false))).then((got) => got.includes(true)); // without them, whatever the device has
+  return Promise.all([rest ? document.fonts.load('20px Mynerve', rest) : [], han ? kai().then(() => document.fonts.load(`20px "${KAI}"`, han)) : []].map((p) => Promise.resolve(p).then((got) => got.length > 0, () => false))).then((got) => got.includes(true)); // without them, whatever the device has
 }
 
 export function drawStamp(c, pic, x, y, w, h, label, tilt = 0) {
@@ -118,8 +116,8 @@ export function drawStamp(c, pic, x, y, w, h, label, tilt = 0) {
 export function postmark(c, x, y, r, name) {
   c.save(); c.translate(x, y); c.rotate(-0.16); c.globalAlpha = 0.74; c.strokeStyle = c.fillStyle = INK; c.lineWidth = 4;
   for (const q of [r, r * 0.64]) { c.beginPath(); c.arc(0, 0, q, 0, 7); c.stroke(); }
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${r * 0.33}px ${TEXT}`; c.fillText('24 DEC', 0, -r * 0.14); c.fillText(String(new Date().getFullYear()), 0, r * 0.22);
-  c.font = `700 ${r * 0.21}px ${TEXT}`; const s = [...name.toUpperCase()], step = Math.min(0.27, 5 / s.length);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${r * 0.33}px ${typeface('')}`; c.fillText(t('24 DEC'), 0, -r * 0.14); c.fillText(String(new Date().getFullYear()), 0, r * 0.22);
+  c.font = `700 ${r * 0.21}px ${typeface('')}`; const s = [...name.toUpperCase()], step = Math.min(0.27, 5 / s.length);
   s.forEach((ch, i) => { c.save(); c.rotate((i - (s.length - 1) / 2) * step); c.fillText(ch, 0, -r * 0.82); c.restore(); });
   for (let k = 0; k < 5; k++) { c.beginPath(); for (let i = 0; i <= 230; i += 6) c.lineTo(-r - 8 - i, -r * 0.62 + k * r * 0.31 + Math.sin(i / 17) * 8); c.stroke(); }
   c.restore();
@@ -142,33 +140,18 @@ export function drawBack(cv, town, card, stamps, blankCard = false) {
     const { msg: size, lines, from, to } = hand(card, c); c.font = `400 ${size}px ${HAND}`; c.fillStyle = INK; c.textAlign = 'left';
     lines.forEach((l, i) => c.fillText(l, M, 170 + size * 1.25 + i * size * 1.42));
     if (card.from) words(c, card.from, M + 10, 968, from, INK, { align: 'left', font: HAND, weight: 400 });
-    words(c, card.to || 'You', split + 78, 726, to, INK, { align: 'left', font: HAND, weight: 400 });
+    words(c, card.to || t('You'), split + 78, 726, to, INK, { align: 'left', font: HAND, weight: 400 });
   }
   const x = split + 70, ww = W - M - x;
   if (!blankCard) { const { way, place } = hand(card, c); place.forEach((l, i) => words(c, l, x + 8, 838 + i * 112, way, INK, { align: 'left', font: HAND, weight: 400, max: ww })); }
   c.strokeStyle = '#b9b09b'; for (const y of [750, 862, 974]) { c.beginPath(); c.moveTo(x, y); c.lineTo(W - M, y); c.stroke(); }
-  if (!blankCard && stamps[0]) drawStamp(c, stamps[0].pic, W - M - 268, 84, 268, 340, 'NOËL 24', 0.02);
+  if (!blankCard && stamps[0]) drawStamp(c, stamps[0].pic, W - M - 268, 84, 268, 340, t('NOËL 24'), 0.02);
   if (!blankCard) postmark(c, W - M - 312, 350, 104, town.name);
   // every other wonder in the town, as a little sheet of stamps
   const rest = stamps.slice(1, 9), sw = Math.min(112, (split - M - 60) / Math.max(rest.length, 1) - 10);
   rest.forEach((s, i) => drawStamp(c, s.pic, M + i * (sw + 10), H - 62 - sw * 1.27, sw, sw * 1.27, null, Math.sin(i * 7) * 0.03));
   const n = [0, 0, 0, 0, 0]; town.taps.forEach(([, m]) => n[m]++);
-  words(c, `Made of ${plural(n[0], 'house')}, ${plural(n[1], 'pine')}, ${plural(n[2], 'piece')} of ice${town.edition === 1 ? ' and' : ','} ${plural(n[3], 'light')}${n[4] ? ` and ${plural(n[4], 'length')} of track` : ''}.`, W - M, 1080, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
-  words(c, `${town.found.size} of ${WONDERS.length} wonders found. Silent Night arranged by the town.`, W - M, 1122, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
+  words(c, TALLY[lang].made(...n, town.edition === 1), W - M, 1080, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
+  words(c, TALLY[lang].found(town.found.size, WONDERS.length), W - M, 1122, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
   grain(c, 0.07);
-}
-
-// Something to write, for those who never know what to write.
-// Where it is going, if you would rather not say: anywhere a sleigh can find.
-export const DEFAULT_WAY = 'wherever you are tonight\nby sleigh';
-export const ways = (town) => [DEFAULT_WAY, 'the warm end of the sofa\nby reindeer', 'the house with the lights on\ndown the chimney, please', 'somewhere under a blanket\nby very small train', 'the kitchen, near the biscuits\nby snowball', `two hills over from ${town.name}\nby ski`,
-  'the chair by the window\nby robin', 'wherever the kettle is\nurgent', 'your pillow\nbefore midnight', 'the far side of the snow\nby owl, signed for', 'the top of the stairs\nmind the presents', 'exactly where you are\nno rush', 'the last mince pie\nby hand'];
-export function ideas(town) {
-  const { name, population: souls, look } = town, has = (...ids) => ids.some((id) => look.wonders.has(id));
-  return [
-    'The snow is deep, the cocoa is hot, and nobody can find the other glove. Wish you were here.', `${name} is open for Christmas. Turn up whenever you like. Somebody will put the kettle on.`, 'I made you somewhere to go when it all gets too loud. Shake gently.',
-    'A whole town, and not one parking space. Merry Christmas.', `It took twenty-four days to build ${name}, and I thought of you on most of them.`, 'Hold this up to your ear. Those are the carol singers.', `If you get lost in ${name}, follow the music.`, 'No deadlines here. Only snow. Come and do nothing with me.',
-    'Merry Christmas! Please do not feed the snowmen.', 'I would have sent socks, but the town was more fun to make.', ...(souls > 1 ? [`All ${souls} people of ${name} wish you a merry Christmas. I had to ask them one by one.`] : []), ...(has('railway') ? [`The train goes through ${name} again tonight. I saved you the seat by the window.`] : []),
-    ...(has('bonfire') ? ['The fire is lit, and there is a place beside it for you.'] : []), ...(has('skilift', 'cablecar', 'lodge', 'hotel') ? ['The slopes are open. Nobody here can ski either.'] : []), ...(has('spring') ? ['The hot spring is lovely. Getting out of it is the problem.'] : []),
-  ];
 }

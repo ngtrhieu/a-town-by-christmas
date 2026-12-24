@@ -81,6 +81,7 @@
 </div>
 <button id="listen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9q2 3 0 6M18.500 6.500q4 5.500 0 11"/></svg><span>Turn on the sound</span></button>
 
+<div id="lang" role="radiogroup" aria-label="Language"><button type="button" role="radio" data-lang="en" lang="en" aria-label="English">EN</button><button type="button" role="radio" data-lang="zh" lang="zh-Hans" aria-label="中文">中文</button><button type="button" role="radio" data-lang="vi" lang="vi" aria-label="Tiếng Việt">VI</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <p id="snack" popover="manual" role="status"></p>
 
@@ -104,7 +105,7 @@
       <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
       <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
       <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
-      <button type="button" id="postage" aria-label="Post it: make a link to send"><canvas></canvas></button>
+      <button type="button" id="postage" data-say="PLACE STAMP HERE" aria-label="Stamp it and post it: makes a link to send"><canvas></canvas></button>
       <canvas id="mark" aria-hidden="true"></canvas>
       <p id="pencil" role="status"></p>
       <button type="button" class="corner fore" aria-label="Turn the card over to the picture"></button>

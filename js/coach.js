@@ -1,6 +1,7 @@
 // Shows somebody the ropes, once: a few handwritten words, and an arrow drawn from them to the thing they are about.
 // Each lesson ends when it has been done rather than when it has been read.
 
+import { t as tr } from './words.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), pt = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 function arrow(a, c, b, s = 1) { // from a, bending towards c, to a head at b
   const t = Math.atan2(b[1] - c[1], b[0] - c[0]), barb = (o) => pt(b[0] - Math.cos(t + o) * 15 * s, b[1] - Math.sin(t + o) * 15 * s);
@@ -39,8 +40,8 @@ export class Coach {
     if (!this.steps) return; const s = this.steps[this.i], now = performance.now(), of = (v) => (typeof v === 'function' ? v() : v);
     if (this.passed) { if (now > this.passed) this.next(); return; }
     if (s.last ? now - this.since > s.last : s.done(this.sum)) { if (s.last) { this.next(); return; } this.passed = now + 650; document.body.dataset.lesson = ''; this.box.classList.add('well'); return; }
-    const p = of(s.at), move = of(s.move), t = now < this.until ? this.aside : of(s.say), n = this.steps.filter((x) => !x.last).length;
-    this.box.hidden = false; this.text.hidden = !p; this.ink.style.display = p && move ? '' : 'none'; const all = !p ? [] : [p, of(s.also)].filter(Boolean); this.spots.forEach((e, i) => { const q = all[i]; e.hidden = !q || move !== 'tap'; if (q) e.style.translate = `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`; }); this.box.classList.toggle('tap', move === 'tap'); this.box.classList.toggle('once', /scroll/.test(move)); this.count.textContent = s.last || n < 2 ? '' : `${this.i + 1} of ${n}`; if (!p) { this.key = null; return; }
+    const p = of(s.at), move = of(s.move), t = tr(now < this.until ? this.aside : of(s.say)), n = this.steps.filter((x) => !x.last).length;
+    this.box.hidden = false; this.text.hidden = !p; this.ink.style.display = p && move ? '' : 'none'; const all = !p ? [] : [p, of(s.also)].filter(Boolean); this.spots.forEach((e, i) => { const q = all[i]; e.hidden = !q || move !== 'tap'; if (q) e.style.translate = `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`; }); this.box.classList.toggle('tap', move === 'tap'); this.box.classList.toggle('once', /scroll/.test(move)); this.count.textContent = s.last || n < 2 ? '' : tr('{i} of {n}', { i: this.i + 1, n }); if (!p) { this.key = null; return; }
     const key = `${t}|${move}`; if (key !== this.key) { this.key = key; this.text.textContent = t; this.size = [this.text.offsetWidth, this.text.offsetHeight]; for (const e of [this.text, ...this.paths]) { e.style.animation = 'none'; void e.getBoundingClientRect(); e.style.animation = ''; } }
     const [w, h] = this.size, W = innerWidth, side = p[0] > W / 2 ? -1 : 1, tap = move === 'tap'; let [x, y] = of(s.note) ?? (tap ? [p[0] + side * Math.min(80, W * 0.16), p[1] - 74 - h / 2] : [p[0], p[1] - (move ? 78 : 0) - h / 2]);
     if (!s.note) { x = clamp(x, w / 2 + 14, W - w / 2 - 14); if (y - h / 2 < 64) y = tap ? p[1] + 74 + h / 2 : 64 + h / 2; } this.text.style.translate = pt(x - w / 2, y - h / 2).replace(' ', 'px ') + 'px';

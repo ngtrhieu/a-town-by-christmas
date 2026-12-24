@@ -4,7 +4,8 @@ import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
-import { brush, drawFront, drawBack, drawStamp, postmark, hand, ideas, pictures, ways, DEFAULT_MSG, DEFAULT_WAY } from './card.js';
+import { brush, drawFront, drawBack, drawStamp, postmark, hand, pictures } from './card.js';
+import { t, say, put, gather, speak, lang, missed, fetchFont, canned, ideas, ways, LANGS, LOGO, SIGN, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
 import { Coach } from './coach.js';
@@ -14,10 +15,10 @@ const { BARS } = song;
 const $ = (id) => document.getElementById(id);
 const play = (...a) => song.soon(() => sound(...a));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canvas = $('globe');
+const canvas = $('globe'); gather(document); speak(lang);
 let gfx, world;
 try { gfx = new Renderer(canvas); world = new World(gfx); } catch (e) {
-  console.error(e); $('lede').textContent = 'This snow globe needs WebGL2, which this browser does not offer. Try a recent Chrome, Edge, Firefox or Safari.'; $('begin').hidden = true; throw e;
+  console.error(e); put($('lede'), 'This snow globe needs WebGL2, which this browser does not offer. Try a recent Chrome, Edge, Firefox or Safari.'); $('begin').hidden = true; throw e;
 }
 
 let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'front', message = { to: '', from: '', msg: '', pic: 0 }, pics = {}, fronts = {}, held = null;
@@ -91,20 +92,20 @@ function stampImage(pic, size = 124) { const cv = Object.assign(document.createE
 
 // ---------- words on the screen ----------
 function go(next) {
-  state = next; document.body.dataset.state = next; view.to = framing(); coach?.stop(false);
+  state = next; document.body.dataset.state = next; view.to = framing(); coach?.stop(false); if (dated) setTimeout(reprint, 600);
 }
 function logo() {
   const cv = $('logo'), k = 2, w = 560 * k; cv.width = w; cv.height = 372 * k; const c = cv.getContext('2d'), mid = !wide(), x = (width) => (mid ? w / 2 : width / 2 + 26 * k);
-  const line = (text, y, h, fill, shade) => { const probe = drawWord(document.createElement('canvas').getContext('2d'), text, 0, 0, h * k, { snow: false, maxWidth: w - 60 * k }); drawWord(c, text, x(probe.w), y * k, h * k, { fill, shade, maxWidth: w - 60 * k }); };
-  line('A Town', 34, 92, '#c5382c', '#6f1a1c'); line('by', 160, 50, '#e2a13f', '#7d4c14'); line('Christmas', 244, 88, '#2f7f63', '#123f33');
+  const line = (text, y, h, fill, shade) => { const probe = drawWord(document.createElement('canvas').getContext('2d'), text, 0, 0, h * k, { snow: false, maxWidth: w - 60 * k, font: SIGN[lang] }); drawWord(c, text, x(probe.w), y * k, h * k, { fill, shade, maxWidth: w - 60 * k, font: SIGN[lang] }); };
+  [['#c5382c', '#6f1a1c'], ['#e2a13f', '#7d4c14'], ['#2f7f63', '#123f33']].forEach((ink, i) => LOGO[lang][i] && line(...LOGO[lang][i], ...ink));
 }
 const coach = new Coach($('coach'));
-const hint = (t) => { if (typeof t === 'function') t = t(town.land); $('hint').textContent = t; };
+const hint = (what) => put($('hint'), typeof what === 'function' ? what(town.land) : what);
 const count = () => world.table.cover(`${whose().found.size}`); // on the front of the binder: a gift comes with its own
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
-  $('date').textContent = n === 24 ? 'Christmas Eve' : `December ${n}${late ? ', evening' : ''}`;
-  $('place').textContent = d ? `${town.name}, population ${town.population}` : `Nobody lives ${town.edition === 1 ? "here" : `in ${town.name}`} yet`;
+  put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
+  put($('place'), d ? '{town}, population {n}' : town.edition === 1 ? 'Nobody lives here yet' : 'Nobody lives in {town} yet', { town: town.name, n: town.population });
   count(); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
@@ -114,7 +115,7 @@ function found(ids) {
     if (first) { album[id] = pic.toDataURL('image/webp', 0.8); store.set('album', album); }
     setTimeout(() => {
       const el = document.createElement('div'), img = new Image(), txt = document.createElement('p'); el.className = 'found'; img.src = pic.toDataURL(); img.alt = '';
-      txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = w.name; txt.lastChild.textContent = first ? `New in your binder: ${Object.keys(album).length} of ${WONDERS.length}` : 'You have built this before';
+      txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = t(w.name); txt.lastChild.textContent = first ? t('New in your binder: {n} of {of}', { n: Object.keys(album).length, of: WONDERS.length }) : t('You have built this before');
       el.append(img, txt); $('toast').append(el); while ($('toast').children.length > 2) $('toast').firstChild.remove();
       setTimeout(() => el.classList.add('gone'), 4200); setTimeout(() => el.remove(), 4800);
     }, i * 500);
@@ -161,8 +162,8 @@ function marvel(dt) {
 function wrap(at) { perform(at); found(['sleigh']); print(); }
 function finish(wrapped) {
   if (!wrapped) wrap();
-  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Share it'; $('cue').textContent = WRITE;
-  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 1800);
+  put($('tocard'), 'Write the postcard'); $('tocard').hidden = false; put($('again'), 'Share it'); put($('cue'), WRITE);
+  go('finale'); tell(); put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 1800);
 }
 function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
@@ -175,7 +176,7 @@ let sung = false; function serenade(asked) { if ((gift || asked) && state === 't
 function replay(g) { // a town that arrived by post builds itself in time with the music
   const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2, true); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
-  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); letter($('bye'), message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`); $('cue').textContent = 'The postcard and the stamps are yours to keep.'; $('again').textContent = 'Watch it go up again'; } };
+  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); put($('bye'), message.from ? '{town}, with love from {from}' : 'Merry Christmas from {town}', { town: town.name, from: message.from }, 'serif'); put($('cue'), 'The postcard and the stamps are yours to keep.'); put($('again'), 'Watch it go up again'); } };
   song.band(show.at, 0.9, cast(whole));
 }
 let skipped = -1e4; // a second tap on Skip lands on whatever takes its place
@@ -210,7 +211,7 @@ function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas
 function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts[message.pic]) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
-  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); if (what === 'card') $('picture').focus({ preventScroll: true }); lifted = performance.now();
+  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); dlg.append($('lang')); if (what === 'card') $('picture').focus({ preventScroll: true }); lifted = performance.now();
   box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
   const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
@@ -219,53 +220,69 @@ let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListene
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
+  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
-  const came = !!gift; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } $('way').placeholder = DEFAULT_WAY; $('msg').placeholder = DEFAULT_MSG;
-  drawBack($('back'), whose(), message, stamps, !came); if (came) $('back').setAttribute('aria-label', `To ${message.to || 'you'}, ${(message.way || DEFAULT_WAY).replace('\n', ', ')}. ${message.msg || DEFAULT_MSG} ${message.from}`); else { $('back').setAttribute('aria-label', 'The back of the card'); postage(); ink(); post(posted); }
+  const came = !!gift; if (!came) message.way ??= ways(town)[0]; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } backside(); if (!came) { ink(); post(posted); }
   if (came) brush(message)?.then((more) => more && gift && held === 'card' && drawBack($('back'), whose(), message, stamps)); // still on its way when the card was picked up
   turn('front'); setTimeout(() => held === 'card' && face === 'front' && !turned && turn('back'), came ? 1900 : 900); turned = false;
 }
+function backside() { // everything on it that is printed, which goes with the language, and not what is written
+  const came = !!gift; $('way').placeholder = ways(town)[0]; $('msg').placeholder = OPENING[lang]; drawBack($('back'), whose(), message, stamps, !came); if (!came) postage();
+  if (came) put($('back'), 'To {to}, {way}. {msg} {from}', { to: message.to || say('you'), way: (message.way || DEFAULT_WAY).replace('\n', ', '), msg: message.msg || DEFAULT_MSG, from: message.from }, 'aria-label'); else put($('back'), 'The back of the card', null, 'aria-label');
+}
 const binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
-  const list = WONDERS.map((w) => ({ ...w, pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
-  if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? `Stamps from ${sent.name}` : `Stamps of ${town.name}`);
+  const list = WONDERS.map((w) => ({ ...w, name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
+  if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
 function rename() {
   if (gift || !['play', 'finale'].includes(state)) { play('clank', 0.6); return; }
-  town.rename(); world.name(town.name); play('clank', 0.8); play('chime', 0.4); tell(); if (state === 'finale') { $('bye').textContent = `Merry Christmas from ${town.name}`; fronts = {}; print(); }
+  town.rename(); world.name(town.name); play('clank', 0.8); play('chime', 0.4); tell(); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
 }
-function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); $('sound').textContent = `Sound: ${['off', 'low', 'high'][v]}`; song.events.wake?.(); } // high, low, off, and round again
+function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); put($('sound'), 'Sound: {v}', { v: say(['off', 'low', 'high'][v]) }); song.events.wake?.(); } // high, low, off, and round again
 const use = { plate: rename, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
+
+// ---------- in other words ----------
+// Everything printed changes with the language. What is written on the card does not, whether by hand or by the dice.
+let dated = false; // the pictures on the card are in another language than they should be
+function tongue(l) {
+  if (l !== lang) { speak(l); store.set('lang', l); play('click', 0.6); } for (const b of $('lang').children) { const on = b.dataset.lang === l; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
+  signs(); fetchFont().then(() => l === lang && signs());
+}
+function signs() { // the words that are drawn: once at once, and once more when the letters for them have come
+  logo(); world.table.line = null; count(); dated = true; reprint(); if (held === 'binder') openBinder(); if (held === 'card') { backside(); if (!gift) ink(); turn(face); }
+}
+function reprint() { if (!dated || !['title', 'finale'].includes(state)) return; dated = false; if (!Object.keys(fronts).length) return; fronts = {}; world.table.picture(front(message.pic)); gfx.draw(world.scene({ yaw: eye().yaw }), eye()); } // not while the town is only half there
+$('lang').onclick = (e) => { const b = e.target.closest('button'); if (b) tongue(b.dataset.lang); };
+$('lang').onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const all = Object.keys(LANGS); tongue(all[(all.indexOf(lang) + d + all.length) % all.length]); $('lang').querySelector('[aria-checked="true"]').focus(); };
 
 // ---------- the postcard ----------
 let posted = '', turned = false; const WRITE = 'Your postcard is on the table. Tap it to write it and share it.';
 function ink() { // what is written, and how small it has to be to fit
-  message = { ...message, to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim(), way: $('way').value.trim() || DEFAULT_WAY }; const size = hand(message); for (const k of ['to', 'from', 'msg', 'way']) $('write').style.setProperty(`--${k}`, size[k] / 18);
+  message = { ...message, to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim(), way: $('way').value.trim() || ways(town)[0] }; const size = hand({ ...message, msg: message.msg || OPENING[lang] }); for (const k of ['to', 'from', 'msg', 'way']) $('write').style.setProperty(`--${k}`, size[k] / 18);
   brush(message)?.then((more) => more && held === 'card' && !gift && ink());
 }
 function turn(next) {
-  const over = next !== face; if (over) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; $('front').alt = `Greetings from ${whose().name}`;
+  const over = next !== face; if (over) play('page', 0.6); const was = document.activeElement?.closest?.('.side'); face = next; const f = front(message.pic); f.src ??= f.toDataURL('image/jpeg', 0.92); $('front').src = f.src; put($('front'), 'Greetings from {town}', { town: whose().name }, 'alt');
   gfx.draw(world.scene({ yaw: eye().yaw }), eye()); // the pictures were taken on the visible canvas, so put the view back
   const back = next === 'back'; $('leaf').classList.toggle('over', back); $('picture').inert = back; $('write').inert = !back; if (was && over && held === 'card') $(back ? 'write' : 'picture').focus({ preventScroll: true }); // Tab goes on from the top of this side
 }
 function postage() { // the stamp and its postmark lie on the card, so that one can be tapped and the other can land
-  const s = $('postage').firstChild, m = $('mark'); s.width = 300; s.height = 372; if (stamps[0]) drawStamp(s.getContext('2d'), stamps[0].pic, 16, 16, 268, 340, 'NOËL 24'); m.width = 560; m.height = 260; postmark(m.getContext('2d'), 420, 130, 104, town.name);
+  const s = $('postage').firstChild, m = $('mark'); s.width = 300; s.height = 372; if (stamps[0]) drawStamp(s.getContext('2d'), stamps[0].pic, 16, 16, 268, 340, t('NOËL 24')); m.width = 560; m.height = 260; postmark(m.getContext('2d'), 420, 130, 104, town.name);
 }
 // Before it is posted the corner is empty. A tap sticks the stamp on, the postmark comes down on it, and only then is there a link to send.
 let posting = 0; const beat = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
-function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); $('pencil').textContent = note; if (!gift) { $('cue').textContent = note ? 'Your postcard is stamped and ready to go.' : WRITE; } $('postage').setAttribute('aria-label', note ? 'Share the link again' : 'Stamp it and post it: makes a link to send'); }
+function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); put($('pencil'), note); if (!gift) put($('cue'), note ? 'Your postcard is stamped and ready to go.' : WRITE); put($('postage'), note ? 'Share the link again' : 'Stamp it and post it: makes a link to send', null, 'aria-label'); }
 // The link: into the phone's own share sheet, or onto the clipboard. Browsers only allow either in the same moment as a tap.
 function link() {
-  const url = location.origin + location.pathname + encode(town, message), bar = () => { history.replaceState(null, '', url); return 'bar'; };
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) return () => navigator.share({ title: 'A town for you', text: `Somebody built you a town: ${town.name}`, url }).then(() => 'shared', (e) => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()));
+  const url = location.origin + location.pathname + encode(town, { ...message, way: message.way ?? ways(town)[0], msg: message.msg || (lang === 'en' ? '' : OPENING[lang]) }), bar = () => { history.replaceState(null, '', url); return 'bar'; };
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return () => navigator.share({ title: t('A town for you'), text: t('Somebody built you a town: {town}', { town: town.name }), url }).then(() => 'shared', (e) => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()));
   const copied = Promise.resolve(navigator.clipboard?.writeText(url)).then(() => !!navigator.clipboard, () => false); return () => copied.then((ok) => (ok ? 'copied' : bar()));
 }
-function letter(e, t) { e.textContent = t; e.style.fontFamily = /[\u0100-\u1fff]/.test(t) ? 'Georgia, "Noto Serif", serif' : ''; } // the printed letters have no ắ or ợ, and half a word in each looks broken
 const NOTES = { shared: 'Posted! Tap the stamp to share it again.', kept: 'Stamped! Tap the stamp again to share it.', copied: 'Posted! The link is copied.', bar: 'Posted! Copy the link from the address bar.' };
 function snack(how) { // a word at the top of the screen, over whatever is being held
-  const e = $('snack'), t = { copied: `Link copied. Share it to ${message.to || 'your loved ones'}.`, bar: 'Copy the link from the address bar.' }[how]; if (!t) return; clearTimeout(snack.due); letter(e, t); e.classList.remove('going');
+  const e = $('snack'), word = { copied: 'Link copied. Share it to {to}.', bar: 'Copy the link from the address bar.' }[how]; if (!word) return; clearTimeout(snack.due); put(e, word, { to: message.to || say('your loved ones') }, 'serif'); e.classList.remove('going');
   if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } else { (document.querySelector('dialog[open]') ?? document.body).append(e); e.hidden = false; }
   snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, 3000);
 }
@@ -284,7 +301,7 @@ let deck = [];
 function readdress() { play('page', 0.5); const all = ways(town), next = all[(all.indexOf($('way').value.trim()) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length]; $('way').value = next; ink(); post(''); } // the small seal: another way to get there
 function reshuffle() { // the seal: another picture on the front, other words on the back
   play('page', 0.6); if (face === 'front') { const n = pictures(town); let k = message.pic; while (k === message.pic) k = Math.floor(Math.random() * n); message.pic = k; turned = true; post(''); turn('front'); return; }
-  const own = $('msg').value.trim(), all = ideas(town); if (!deck.length || deck.town !== town.name) { deck = all.sort(() => Math.random() - 0.5); deck.town = town.name; } if (own && !all.includes(own) && !deck.includes(own)) deck.splice(-2, 0, own); // what you wrote yourself comes round again
+  const own = $('msg').value.trim(), all = ideas(town), set = `${town.name} ${lang}`; if (!deck.length || deck.set !== set) { deck = [...deck.filter((x) => deck.of === town && !deck.thrown.includes(x)), ...ideas(town).sort(() => Math.random() - 0.5)]; Object.assign(deck, { set, of: town, thrown: all }); } if (own && !canned(town, own) && !deck.includes(own)) deck.splice(-2, 0, own); // what you wrote yourself comes round again
   let next = deck.pop(); if (next === own) next = deck.pop() ?? all.find((t) => t !== own); $('msg').value = next; ink(); post('');
 }
 // ---------- hands ----------
@@ -437,7 +454,7 @@ $('sound').onclick = () => { aloud(); volume(); };
 // so there is a button (and the lever on the stand) for asking out loud: that counts as media, which the switch leaves alone.
 const phone = matchMedia('(pointer: coarse)').matches, session = navigator.audioSession; let loud = store.get('loud', false);
 function aloud() { loud = true; store.set('loud', true); if (session) try { session.type = 'playback'; } catch { /* an older Safari */ } setTimeout(ask, 350); } // not while the tap is still on it
-function ask() { $('listen').hidden = !phone || !world.table.level || (song.awake() && (!session || loud)); $('listen').lastChild.textContent = song.awake() ? 'No sound? Tap here' : 'Turn on the sound'; }
+function ask() { $('listen').hidden = !phone || !world.table.level || (song.awake() && (!session || loud)); put($('listen').lastChild, song.awake() ? 'No sound? Tap here' : 'Turn on the sound'); }
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, (e) => { if (e.target.closest?.('#listen') && k !== 'pointerdown') aloud(); if (!song.awake()) song.wake(); }, { capture: true, passive: true });
 $('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
 song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }; if (loud) aloud(); ask();
@@ -448,7 +465,7 @@ for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click
 let jolts = [], shook = 0; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
   const a = e.acceleration, now = performance.now(); if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
 });
-if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { $('motion').hidden = false; $('motion').onclick = async () => { try { $('motion').textContent = (await DeviceMotionEvent.requestPermission()) === 'granted' ? 'Now shake it' : 'Drag it back and forth instead'; } catch { $('motion').hidden = true; } }; } // iPhones ask first
+if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { $('motion').hidden = false; $('motion').onclick = async () => { try { put($('motion'), (await DeviceMotionEvent.requestPermission()) === 'granted' ? 'Now shake it' : 'Drag it back and forth instead'); } catch { $('motion').hidden = true; } }; } // iPhones ask first
 
 // ---------- ears ----------
 let cam = null, listen = 0;
@@ -480,15 +497,16 @@ function frame(now) {
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
-if (gift) { message = gift.card; letter($('lede'), `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}${message.to ? '.' : ', and sent it to you.'}`); sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
+if (gift) { message = gift.card; put($('lede'), message.to ? '{from} built this town for {to}.' : '{from} built this town, and sent it to you.', { from: message.from || say('Somebody'), to: message.to }, 'serif'); sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
-if (gift) { $('begin').textContent = 'Build another town'; $('watch').className = 'primary'; $('watch').hidden = false; }
-const fonts = Promise.all([document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
+if (gift) { put($('begin'), 'Build another town'); $('watch').className = 'primary'; $('watch').hidden = false; }
+tongue(lang);
+const fonts = Promise.all([fetchFont(), document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
-  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };

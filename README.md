@@ -70,6 +70,10 @@ The stamps are photographs of your own town. Whoever opens your link sees your f
 
 Write in any language: Chinese and Vietnamese have handwriting too, fetched only when a card needs it.
 
+## In three languages
+
+The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
+
 The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 
 ## The town is the arrangement
@@ -87,6 +91,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/town.js` | the rules, the 48 wonders, the town's name |
 | `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
+| `js/words.js` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `js/coach.js` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
 | `js/life.js` | who lives there and what they get up to |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |

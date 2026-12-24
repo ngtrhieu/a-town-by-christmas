@@ -1,5 +1,6 @@
 // The stamp binder, open in your hands: six stamps to a page. There are no buttons beside it. A page turns
 // by its curled corner, or follows your finger, and bends as paper does. A tap on the table puts it down.
+import { t } from './words.js';
 const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; };
 const STRIPS = 12, swing = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) * 180; };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,11 +31,11 @@ export class Binder {
   leafed(i, at) {
     const p = this.page(i), two = this.step === 2; if (at > 0 && (!two || i === at)) p.append(this.corner(-1)); if (at + this.step < this.pages && (!two || i > at)) p.append(this.corner(1)); return p;
   }
-  corner(d) { const b = make('button', `corner ${d > 0 ? 'fore' : 'aft'}`); b.type = 'button'; b.dataset.d = d; b.setAttribute('aria-label', d > 0 ? 'Turn to the next page' : 'Turn back a page'); return b; }
+  corner(d) { const b = make('button', `corner ${d > 0 ? 'fore' : 'aft'}`); b.type = 'button'; b.dataset.d = d; b.setAttribute('aria-label', t(d > 0 ? 'Turn to the next page' : 'Turn back a page')); return b; }
   lay() {
     const two = this.step === 2, last = Math.min(this.pages, this.at + this.step), had = document.activeElement?.dataset?.d ?? this.had; this.had = null; this.leaf = null; this.book.querySelector('.leaf')?.remove(); this.book.classList.toggle('two', two);
     const l = two ? this.leafed(this.at, this.at) : make('div', 'page'), r = this.leafed(two ? this.at + 1 : this.at, this.at);
-    this.left.replaceChildren(l); this.right.replaceChildren(r); this.no.textContent = two && last > this.at + 1 ? `Pages ${this.at + 1} and ${last} of ${this.pages}` : `Page ${this.at + 1} of ${this.pages}`;
+    this.left.replaceChildren(l); this.right.replaceChildren(r); this.no.textContent = two && last > this.at + 1 ? t('Pages {a} and {b} of {n}', { a: this.at + 1, b: last, n: this.pages }) : t('Page {a} of {n}', { a: this.at + 1, n: this.pages });
     if (had) this.book.querySelector(`.corner[data-d="${had}"]`)?.focus({ preventScroll: true });
   }
 

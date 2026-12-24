@@ -10,7 +10,12 @@ const GLYPHS = {
 };
 const GAP = 4.1, SPACE = 4.6;
 
-export function layout(text) {
+// Whatever the alphabet above cannot spell is set in a font, sized to stand as tall as the letters would.
+export function layout(text, font) {
+  if (font && /[^A-Z ]/.test(text.toUpperCase())) {
+    const c = canvas(1, 1).getContext('2d'); c.font = `800 100px ${font}`; const tall = c.measureText(/[\u2e80-\u9fff]/.test(text) ? text : 'H'), up = tall.actualBoundingBoxAscent, k = 10 / (up + (text > '\u2e80' ? tall.actualBoundingBoxDescent : 0));
+    return { text, font: (h) => `800 ${h * k * 10}px ${font}`, base: up * k / 10, glyphs: [], width: c.measureText(text).width * k };
+  }
   let x = 0; const out = [];
   for (const ch of text.toUpperCase()) { if (ch === ' ') { x += SPACE; continue; } const g = GLYPHS[ch]; if (!g) continue; out.push({ ch, x, w: g[0], path: new Path2D(g[1]) }); x += g[0] + GAP; }
   return { glyphs: out, width: Math.max(0, x - GAP) };
@@ -21,12 +26,13 @@ const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width
 export function strokeWord(c, word, x, y, h, width, style) {
   c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = style;
   const k = h / 10;
+  if (word.text) { c.font = word.font(h); c.fillStyle = style; c.lineWidth = (width - 2.3) * k; if (width > 2.3) c.strokeText(word.text, x, y + word.base * h); if (width > 1) c.fillText(word.text, x, y + word.base * h); }
   for (const g of word.glyphs) { c.save(); c.translate(x + g.x * k, y); c.scale(k, k); c.lineWidth = width; c.stroke(g.path); c.restore(); }
   c.restore();
 }
 
-export function drawWord(c, text, cx, y, h, { fill = '#c5382c', shade = '#6f1a1c', edge = '#fff3df', snow = true, maxWidth = Infinity, weight = 2.7 } = {}) {
-  const word = layout(text);
+export function drawWord(c, text, cx, y, h, { fill = '#c5382c', shade = '#6f1a1c', edge = '#fff3df', snow = true, maxWidth = Infinity, weight = 2.7, font } = {}) {
+  const word = layout(text, font);
   h = Math.min(h, (maxWidth / (word.width + 5)) * 10);
   const k = h / 10, pad = h * 0.45, W = word.width * k + pad * 2, H = h + pad * 2.2, off = canvas(W, H), o = off.getContext('2d');
   for (let i = 8; i >= 0; i--) strokeWord(o, word, pad + i * k * 0.075, pad + i * k * 0.13, h, weight + 1.15, i ? shade : edge);

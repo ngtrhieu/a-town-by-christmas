@@ -1,7 +1,7 @@
 // A whole town, name and all, is 64 bytes, so it travels inside the link with the message. Nothing is uploaded.
 // Links from the first edition start with t= and hold 24 taps of one byte; those with w= (the second),
 // v= (the third, where the land differs more) and x= (the fourth, which reaches the glass) hold the seed, the name and 48 taps of ten bits.
-import { DEFAULT_WAY } from './card.js';
+import { DEFAULT_WAY } from './words.js';
 import { DAYS, RAIL, NAMES } from './town.js';
 
 export const LIMIT = { to: 40, from: 40, msg: 280, way: 60 };
