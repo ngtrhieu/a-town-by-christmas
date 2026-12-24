@@ -45,6 +45,7 @@ nav { display: grid; gap: 6px; justify-items: end; } nav button { position: abso
 #finale .row { justify-content: center; }
 #bye { font-size: clamp(21px, 2.4vw, 28px); font-weight: 700; text-shadow: 0 1px 12px #06100f; text-wrap: balance; }
 
+#snack { position: fixed; inset: max(18px, env(safe-area-inset-top)) auto auto 50%; z-index: 9; translate: -50%; margin: 0; padding: 11px 22px; border: 0; border-radius: 999px; background: var(--red); color: #fff3df; font-size: 17px; white-space: nowrap; box-shadow: 0 6px 22px #0007; pointer-events: none; animation: drop .4s cubic-bezier(.3, 1.5, .5, 1); transition: opacity .3s, translate .3s; } #snack.going { opacity: 0; translate: -50% -16px; } #snack:empty { display: none; } @keyframes drop { from { opacity: 0; translate: -50% -40px; } }
 #toast { position: fixed; left: 22px; top: 122px; display: grid; gap: 10px; pointer-events: none; }
 .found { display: grid; grid-template-columns: 74px auto; gap: 14px; align-items: center; background: var(--paper); color: var(--ink); padding: 10px 20px 10px 10px; border-radius: 14px; box-shadow: 0 6px 24px #0005; max-width: 330px; animation: arrive .5s cubic-bezier(.2,1.3,.4,1); transition: opacity .5s; }
 .found img { width: 74px; height: 92px; display: block; } .found b { display: block; font-size: 20px; line-height: 1.15; color: var(--red); }
