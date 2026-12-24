@@ -178,7 +178,7 @@ export class World {
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
     };
     MODELS[look](b, ctx);
-    if (ctx.mark) plot.mark = ctx.mark.map((v, k) => g.c[k] + v * SIZE);
+    if (ctx.halt) plot.halt = { ...ctx.halt, y: ctx.halt.y * SIZE, spots: ctx.halt.spots.map((s) => s.map((p) => p.map((v, k) => g.c[k] + v * SIZE))) };
     plot.top = ctx.top * SIZE; plot.mesh = b.d.length ? this.gfx.mesh(b.data) : null;
     // Somewhere for a bird to sit: the highest thing there is, and only as high as it really is.
     // Not in the smoke, though, and never anywhere near a fire.

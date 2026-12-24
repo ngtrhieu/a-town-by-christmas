@@ -120,7 +120,7 @@ export class Life {
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
     }
     this.railway(town, lines);
-    lines.forEach((l) => l.span.forEach((v) => { if (kind(v.cell) === 'station') add(`wait${v.cell}:${rise(v.high, 0.5).toFixed(2)}`, () => this.passengers(v.cell)); }));
+    lines.forEach((l) => l.span.forEach((v) => { if (kind(v.cell) === 'station') add(`wait${v.cell}:${JSON.stringify(this.w.plots[v.cell].halt)}`, () => this.passengers(v.cell)); }));
     for (const [key, act] of this.acts) if (!want.has(key)) act.gone?.();
     this.acts = want; this.homes = homes;
   }
@@ -312,8 +312,8 @@ export class Life {
     if ((t.chuff -= dt * t.v) < 0) { t.chuff = 0.42; if (m) this.say('chuff', m[9], m[11], 0.8); }
   }
   passengers(i) { // they wait, they board, others take their place
-    const { w } = this, p = w.plots[i], up = rise(w.town.look.track.get(i)?.high?.[0], 0.5), wide = up ? 0.4 : 0.7, on = [0, 1].map((k) => (p.mark ? p.mark[k] : p.c[k])), track = p.c, who = [0, 1, 2, 3].map((k) => { const x = on[0] + (R() - 0.5) * wide, z = on[1] + (R() - 0.5) * wide; return this.kid(k + i + 2, x, z, { s: 0.92, y: 0.14 + up, base: [x, z], ry: toward([x, z], track), state: 0, f: 0 }); }); let seen = 0;
-    return { cast: who, tick: (dt, t) => { const c = this.called; if (c && c.cell === i && c.at > seen) { seen = c.at; who.forEach((a) => { if (R() < 0.75) { a.state = 1; a.f = -R() * 0.8; } }); this.say('chatter', ...on, 0.8); } who.forEach((a) => { if (!a.state) { a.rz = Math.sin(t * 1.2 + a.ph) * 0.03; return; } a.f += dt * (a.state === 1 ? 0.7 : 0.4); const f = clamp(a.f), g = a.state === 1 ? f : 1 - f; a.hide = a.state === 1 ? f >= 1 : a.f < 0; a.x = a.base[0] + (track[0] - a.base[0]) * g * 0.75; a.z = a.base[1] + (track[1] - a.base[1]) * g * 0.75; a.y = 0.14 + up + Math.abs(Math.sin(a.f * 20)) * 0.04; if (a.f >= 1) { if (a.state === 1) { a.state = 2; a.f = -2 - R() * 7; } else { a.state = 0; } } }); } };
+    const { y, ry, spots } = this.w.plots[i].halt, on = spots[1][0], who = spots.map(([base, door], k) => this.kid(k + i + 2, ...base, { s: 0.92, y, base, door, ry, state: 0, f: 0 })); let seen = 0;
+    return { cast: who, tick: (dt, t) => { const c = this.called; if (c && c.cell === i && c.at > seen) { seen = c.at; who.forEach((a) => { if (R() < 0.75) { a.state = 1; a.f = -R() * 0.8; } }); this.say('chatter', ...on, 0.8); } who.forEach((a) => { if (!a.state) { a.rz = Math.sin(t * 1.2 + a.ph) * 0.03; return; } a.f += dt * (a.state === 1 ? 0.7 : 0.4); const f = clamp(a.f), g = a.state === 1 ? f : 1 - f; a.hide = a.state === 1 ? f >= 1 : a.f < 0; a.x = a.base[0] + (a.door[0] - a.base[0]) * g; a.z = a.base[1] + (a.door[1] - a.base[1]) * g; a.y = y + Math.abs(Math.sin(a.f * 20)) * 0.04; if (a.f >= 1) { if (a.state === 1) { a.state = 2; a.f = -2 - R() * 7; } else { a.state = 0; } } }); } };
   }
 
   // ---------- being touched ----------

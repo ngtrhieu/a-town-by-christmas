@@ -197,7 +197,8 @@ const OUT = {
         m.box(0, 0.5, 0.4, 1.2, 0.04, 0.4, pick(ctx.q, [GREEN, RED, '#2d5a80']), MAT.bare); m.snow([-0.6, 0.54, 0.6], [0.6, 0.54, 0.6], [0.6, 0.54, 0.22], [-0.6, 0.54, 0.22], 0.08, { g: 4 }); for (const x of [-0.55, 0, 0.55]) m.bar([x, 0, 0.56], [x, 0.5, 0.56], 0.035, TRIM, MAT.bare);
       });
       for (const x of [-0.42, 0.18, 0.4]) m.at(x, 0.12, 0.33 + r() * 0.06, () => person(m, r), { ry: r() - 0.5 }); m.at(0, 0.12, 0, () => present(m, r, -0.12, 0.34, 0.14));
-    }, { ry: a.ry, s: a.k }); ctx.mark = [a.x + (a.c.x - a.x) * 0.38, a.z + (a.c.z - a.z) * 0.38]; ctx.light(a.c.x, a.c.z, '#ffb45e', 2.2, 1.4); ctx.top = (H + 0.7) * a.k + up;
+    }, { ry: a.ry, s: a.k }); { const [u, v] = [Math.sin(a.ry), Math.cos(a.ry)], rails = ctx.track.flatMap((t) => { const l = line(t); return [...Array(41)].map((_, k) => l.at(l.L * k / 40)); }), door = (p) => { const e = rails.reduce((s, o) => (Math.hypot(o[0] - p[0], o[1] - p[1]) < Math.hypot(s[0] - p[0], s[1] - p[1]) ? o : s)); return [0, 1].map((k) => p[k] + (e[k] - p[k]) * 0.75); }, spot = (x, z) => [a.x + v * x + u * z, a.z - u * x + v * z]; ctx.halt = { y: 0.12 * a.k + up, ry: a.ry, spots: [-0.57, -0.27, 0.01, 0.57].map((x) => spot(x * a.k, 0.36 * a.k)).map((p) => [p, door(p)]) }; } // where to wait, and where to step aboard
+    ctx.light(a.c.x, a.c.z, '#ffb45e', 2.2, 1.4); ctx.top = (H + 0.7) * a.k + up;
   },
   avenue(m, ctx) {
     const { r } = ctx; for (const t of [0.12, 0.38, 0.64, 0.9]) { const c = along(ctx.track[0], t); for (const s of [-1, 1]) if (clear(ctx, c, s * 0.62)) conifer(m, r, c.x + c.d[1] * s * 0.62, c.z - c.d[0] * s * 0.62, 1.1 + r() * 0.5, { lights: true, snow: 0.7 }); }

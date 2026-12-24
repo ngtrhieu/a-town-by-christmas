@@ -361,3 +361,24 @@ test('the train keeps to the rails, also when they are raised while it is runnin
   }
   assert.ok(ran > 20, `${ran}`);
 });
+
+test('passengers wait on their own platform and never across the track, however the line is changed around them', async () => {
+  const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
+  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../js/world.js');
+  const gfx = { mesh: (d) => ({ n: d.length / 11 }), free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
+  let z = 7, halts = 0, raised = 0; const some = (n) => { z = (z * 1103515245 + 12345) & 0x7fffffff; return (z >> 8) % n; }, turn = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+  for (let run = 0; run < 60 && halts < 60; run++) {
+    const town = new Town(run % 25, [], LATEST), { grid } = town, flat = plots(town, 'flat'), ok = (i) => flat.includes(i), path = [flat[some(flat.length)]];
+    while (path.length < 8) { const next = grid[path.at(-1)].near.filter((j) => ok(j) && !path.includes(j)); if (!next.length) break; path.push(next[some(next.length)]); } if (path.length < 6) continue;
+    const [a, b, c] = path.slice(2, 5), world = new World(gfx); for (const i of path.slice(1, 6)) town.place(i, T);
+    for (const [cell, mat] of [[a, H], [b, H], [a, T], [b, T], [c, T], [path[0], T], ...path.slice(6).map((i) => [i, T]), ...grid[a].near.filter((j) => ok(j) && !path.includes(j)).map((j) => [j, T])]) {
+      town.place(cell, mat); world.show(town, { pop: false });
+      for (const [key, act] of world.life.acts) {
+        if (!key.startsWith('wait')) continue; const i = parseInt(key.slice(4)), { spots } = world.plots[i].halt, mid = [0, 1].map((k) => spots.reduce((s, p) => s + p[0][k] / 4, 0)); halts++; if (town.cells[i].rail > 1) raised++;
+        const lines = town.look.track.get(i).pairs.map((p) => town.curveOf(i, ...p)), across = (p) => lines.some((l) => l.some((q, k) => k && turn(mid, p, l[k - 1]) * turn(mid, p, q) < 0 && turn(l[k - 1], q, mid) * turn(l[k - 1], q, p) < 0));
+        for (const who of act.cast) { assert.ok(Math.hypot(who.base[0] - mid[0], who.base[1] - mid[1]) < 1, 'left behind by the platform'); assert.ok(!across(who.base) && !across(who.door), 'on the far side of the track'); }
+      }
+    }
+  }
+  assert.ok(halts > 40 && raised > 25, `${halts} halts, ${raised} raised`);
+});
