@@ -98,7 +98,7 @@ const hint = (t) => { $('hint').textContent = t; };
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
   $('date').textContent = n === 24 ? 'Christmas Eve' : `December ${n}${late ? ', evening' : ''}`;
-  $('place').textContent = d ? `${town.name}, population ${town.population}` : `Nobody lives in ${town.name} yet`;
+  $('place').textContent = d ? `${town.name}, population ${town.population}` : `Nobody lives ${town.edition === 1 ? "here" : `in ${town.name}`} yet`;
   world.table.cover(`${town.found.size}`); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
