@@ -1,6 +1,6 @@
 // A whole town, name and all, is 64 bytes, so it travels inside the link with the message. Nothing is uploaded.
-// Links from the first edition start with t= and hold 24 taps of one byte; now they start with w=
-// and hold the seed, the name and 48 taps of ten bits.
+// Links from the first edition start with t= and hold 24 taps of one byte; those with w= (the second) and
+// v= (the third, where the land differs more) hold the seed, the name and 48 taps of ten bits.
 import { DAYS, RAIL, NAMES } from './town.js';
 
 export const LIMIT = { to: 40, from: 40, msg: 280 };
@@ -14,14 +14,14 @@ export function encode(town, card) {
   if (town.edition === 1) return `#t=${pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, k]) => c * 4 + k)])}&m=${m}`;
   const bytes = new Uint8Array(SIZE); bytes.set([town.seed >> 8, town.seed & 255, town.called >> 8, town.called & 255]);
   town.taps.forEach(([c, k], i) => { const v = c * 8 + k; for (let b = 0; b < 10; b++) if ((v >> b) & 1) { const at = i * 10 + b; bytes[4 + (at >> 3)] |= 1 << (at & 7); } });
-  return `#w=${pack(bytes)}&m=${m}`;
+  return `#${town.edition === 2 ? 'w' : 'v'}=${pack(bytes)}&m=${m}`;
 }
 
 export function decode(hash) {
-  const t = /[#&]([tw])=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash);
+  const t = /[#&]([twv])=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash);
   if (!t) return null;
   try {
-    const bytes = unpack(t[2]), edition = t[1] === 't' ? 1 : 2; let taps;
+    const bytes = unpack(t[2]), edition = { t: 1, w: 2, v: 3 }[t[1]]; let taps;
     if (bytes.length !== (edition === 1 ? DAYS + 2 : SIZE)) return null;
     if (edition === 1) taps = [...bytes.slice(2)].map((b) => [b >> 2, b & 3]);
     else {

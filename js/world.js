@@ -63,7 +63,7 @@ export class World {
   // ---------- scenery ----------
   terrain({ land, scale: K, grid }) { // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh); this.gfx.free(this.water?.mesh); this.water = null;
-    const r = rng(12), hilly = land.peaks.length > 0;
+    const r = rng(12), hilly = land.peaks.length > 0 || !!land.river; // shaped at all
     const y = (d, a) => (d > 8.45 ? (d - 8.45) * (0.42 + 0.16 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11)) : 0);
     this.ground = { mesh: this.make((b) => {
       const up = [0, 1, 0];
@@ -78,14 +78,15 @@ export class World {
         const a = (i / seg) * TAU, c = ((i + 1) / seg) * TAU, p = (d, q) => [Math.cos(q) * d, y(d, q), Math.sin(q) * d];
         b.quad(p(R[k], a), p(R[k], c), p(R[k + 1], c), p(R[k + 1], a), '#ffffff', MAT.ground, 0, [up, up, up, up]);
       }
-      const mouth = land.river && land.river.at(land.river.L);
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; if (mouth && Math.hypot(Math.cos(a) * d - mouth[0] * K, Math.sin(a) * d - mouth[1] * K) < 0.9) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + r() * r() * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
+      const mouths = land.river ? [land.river.at(land.river.L), ...(land.fall ? [] : [land.river.at(0)])] : [];
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; const big = r(), tint = r(); if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + big * tint * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
     }) };
     if (land.river) this.water = { mesh: this.make((b) => { // colour carries how far along, how far across, and how white the water is
       const { river, fall } = land, n = 90, w = 0.8, up = [0, 1, 0], at = (s, o) => { const p = river.at(s), d = river.dir(Math.max(0.05, Math.min(river.L - 0.05, s)), 0.05); return [p[0] + d[1] * o, WATERLINE, p[1] - d[0] * o]; };
       const flow = (P, U, normals) => [[0, 1, 2], [0, 2, 3]].forEach((t) => t.forEach((k) => b.d.push(...P[k], ...normals[k], ...U[k], MAT.water, 1)));
-      const white = (s) => 0.55 * Math.max(0, 1 - Math.max(0, s - 0.5) / 1.5);
+      const white = (s) => (fall ? 0.55 : 0) * Math.max(0, 1 - Math.max(0, s - 0.5) / 1.5);
       for (let i = 0; i < n; i++) for (const [o, e] of [[-w, 0], [0, w]]) { const s = river.L * i / n, t = river.L * (i + 1) / n; flow([at(s, o), at(t, o), at(t, e), at(s, e)], [[s, o, white(s)], [t, o, white(t)], [t, e, white(t)], [s, e, white(s)]], [up, up, up, up]); }
+      this.spray = null; if (!fall) return;
       // Out from between the rocks, along the ledge, and over.
       const along = [-fall.in[1], fall.in[0]], y0 = WATERLINE - 0.02, H = fall.h + 0.05 - y0, N = 16, half = (u) => 0.3 + 0.1 * u, v = (u, o) => { const e = u < 0.3 ? 0.95 - u / 0.3 * 0.6 : 0.35 - ((u - 0.3) / 0.7) * 0.72, q = u < 0.3 ? 0 : ((u - 0.3) / 0.7) ** 1.7; return [fall.at[0] + fall.in[0] * e + along[0] * o * half(u), y0 + H * (1 - q), fall.at[1] + fall.in[1] * e + along[1] * o * half(u)]; };
       const nor = [-fall.in[0] * 0.8, 0.6, -fall.in[1] * 0.8];

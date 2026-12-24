@@ -1,12 +1,13 @@
 import { Renderer, camera, rayOf, FOV } from './render.js';
 import { World } from './world.js';
-import { Town, WONDERS, DAYS, SAMPLES, dream, wonder } from './town.js';
+import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
 import { drawFront, drawBack, drawStamp, postmark, hand, ideas, pictures, DEFAULT_MSG } from './card.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
+import { Coach } from './coach.js';
 const { BARS } = song;
 
 
@@ -88,14 +89,15 @@ function stampImage(pic, size = 124) { const cv = Object.assign(document.createE
 
 // ---------- words on the screen ----------
 function go(next) {
-  state = next; document.body.dataset.state = next; view.to = framing();
+  state = next; document.body.dataset.state = next; view.to = framing(); coach?.stop(false);
 }
 function logo() {
   const cv = $('logo'), k = 2, w = 560 * k; cv.width = w; cv.height = 372 * k; const c = cv.getContext('2d'), mid = !wide(), x = (width) => (mid ? w / 2 : width / 2 + 26 * k);
   const line = (text, y, h, fill, shade) => { const probe = drawWord(document.createElement('canvas').getContext('2d'), text, 0, 0, h * k, { snow: false, maxWidth: w - 60 * k }); drawWord(c, text, x(probe.w), y * k, h * k, { fill, shade, maxWidth: w - 60 * k }); };
   line('A Town', 34, 92, '#c5382c', '#6f1a1c'); line('by', 160, 50, '#e2a13f', '#7d4c14'); line('Christmas', 244, 88, '#2f7f63', '#123f33');
 }
-const hint = (t) => { $('hint').textContent = t; };
+const coach = new Coach($('coach'));
+const hint = (t) => { if (typeof t === 'function') t = t(town.land); $('hint').textContent = t; };
 const count = () => world.table.cover(`${whose().found.size}`); // on the front of the binder: a gift comes with its own
 function tell() {
   const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
@@ -122,23 +124,24 @@ function found(ids) {
 let cursor = -1;
 const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
 const HINTS = {
-  0: 'Tap the snow to build. Two things go up each day.', 1: 'Try building on top of something. Light on a pine is a Christmas tree.', 3: 'The mountain and the river turn everything into something else.',
-  5: 'A loop of track brings a train. So does track from edge to mountain.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
+  0: 'Tap the snow to build. Two things go up each day.', 1: 'Five things to build with, and nobody has tried all of it. Go on.', 3: ({ peaks, river }) => (peaks.length ? `The mountain ${river ? 'and the river turn' : 'turns'} everything into something else.` : river ? 'The river turns everything into something else.' : 'Level ground from side to side. Plenty of room for a railway.'),
+  5: ({ peaks }) => `A loop of track brings a train. So does track from edge to ${peaks.length ? 'mountain' : 'edge'}.`, 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
   20: 'Not the right name? Tap the plate on the stand.', 14: 'Put two of the same side by side. The second becomes something to go with the first.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
 function build(cell) {
   if (state !== 'play' || cell < 0 || town.done) return;
   const why = town.why(cell, mat), res = why ? null : town.place(cell, mat);
-  if (!res) { song.no(); world.poke(cell); hint(why ?? 'It does not want one of those. Try another spot, or another material.'); return; }
+  if (!res) { song.no(); world.poke(cell); (coach.on ? (t) => coach.note(t) : hint)(why ?? 'It does not want one of those. Try another spot, or another material.'); return; }
+  if (town.taps.length > 7) coach.stop(true); // somebody busy building does not want to be stopped
   world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.taps.length] ?? '');
   song.join(mat); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
   world.point(-1); found(res.fresh.filter((id) => id !== 'sleigh'));
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  world.sealed = false; town = new Town(seed); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
+  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
   shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
-  go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
+  go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
 // Christmas Eve is over: the bells ring, and every building jumps to one of them.
 function ring() {
@@ -147,8 +150,8 @@ function ring() {
   const ours = town; setTimeout(() => town === ours && finish(end), 1500);
 }
 function finish(at) {
-  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Pick it up and write it.';
-  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1;
+  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = 'Your postcard is on the table. Tap it to write it and send it.';
+  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 2200);
 }
 function shake(power = 1) { world.stir(power); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
@@ -196,7 +199,7 @@ function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas
 function pick(what) {
   if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts[message.pic]) return;
   held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
-  if (what === 'card') openCard(); else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
+  coach.stop(false); if (what === 'card') { openCard(); if (!gift) { learn({ pick: true }); setTimeout(cardLessons, 1700); } } else { openBinder(); $('book').classList.add('shut', 'fresh'); } dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
   box.style.animation = 'none'; const b = box.getBoundingClientRect(); box.style.animation = ''; const two = box.classList.contains('two'), r = two ? { left: b.left + b.width / 2, top: b.top, width: b.width / 2, height: b.height } : b, c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
   const ds = w / r.width; box.style.setProperty('--dx', `${c[0] - (two ? b.left + b.width / 2 + ds * r.width / 2 : r.left + r.width / 2)}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', ds); if (what === 'binder') { setTimeout(() => held === what && $('book').classList.remove('shut'), still ? 0 : 420); setTimeout(() => $('book').classList.remove('fresh'), 4200); } if (world.table.props[what]) world.table.props[what].held = true;
 }
@@ -204,8 +207,8 @@ function pick(what) {
 let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListener('pointerdown', (e) => { pressed = performance.now(); pressedOn = e.target; leaning = !!$('card').dataset.near && !wide(); }, true);
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function down() {
-  const what = held; if (!what || $(what).classList.contains('down')) return; const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); }, still ? 0 : what === 'binder' ? 800 : 380);
+  const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
+  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
   const came = !!gift; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg']) { $(k).value = message[k]; $(k).disabled = came; } $('msg').placeholder = DEFAULT_MSG;
@@ -241,7 +244,7 @@ function postage() { // the stamp and its postmark lie on the card, so that one 
 let posting = 0; const beat = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
 function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); $('pencil').textContent = note; $('postage').setAttribute('aria-label', note ? 'Send the link again' : 'Stamp it and post it: makes a link to send'); }
 async function send() {
-  const w = $('write').classList; if (w.contains('landing')) return;
+  const w = $('write').classList; if (w.contains('landing')) return; coach.stop(true);
   ink(); const url = location.origin + location.pathname + encode(town, message), sheet = navigator.share && matchMedia('(pointer: coarse)').matches; let note;
   const copied = sheet ? null : Promise.resolve(navigator.clipboard?.writeText(url)).then(() => !!navigator.clipboard, () => false); // browsers only allow this in the same moment as the tap
   if (!posted) {
@@ -263,20 +266,20 @@ function reshuffle() { // the seal: another picture on the front, other words on
 const fingers = new Map(); let moved = 0, pair = null, along = false;
 const both = () => { const [a, b] = [...fingers.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) || 1]; };
 function together() { // both fingers at once, once a frame: taken one by one, each would look like a small pinch
-  if (fingers.size < 2 || !pair) return; const [x, y, d] = pair, now = pair = both(); if (Math.abs(now[2] / d - 1) > 0.001) { zoom(now[2] / d, now[0], now[1]); view.zoom = view.want; } slide(now[0] - x, now[1] - y);
+  if (fingers.size < 2 || !pair) return; const [x, y, d] = pair, now = pair = both(); if (Math.abs(now[2] / d - 1) > 0.001) { zoom(now[2] / d, now[0], now[1]); view.zoom = view.want; } slide(now[0] - x, now[1] - y); coach.did('move', Math.hypot(now[0] - x, now[1] - y));
 }
 const at = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
 const plotAt = (e) => { const cam = eye(); return world.pick(cam.pos, rayOf(cam, ...at(e))); };
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no scrolling compass under the middle button
-canvas.addEventListener('pointerdown', (e) => { if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
+canvas.addEventListener('pointerdown', (e) => { if (e.button > 1) return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1 || e.shiftKey; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
 canvas.addEventListener('pointermove', (e) => {
   const was = fingers.get(e.pointerId);
   if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (fingers.size > 1) { if (!together.due) together.due = requestAnimationFrame(() => { together.due = 0; together(); }); return; }
-  if (along) { canvas.classList.add('turning'); world.point(-1); if (e.pointerType === 'mouse') slide(dx, dy); return; } // the finger left over from two does nothing
+  if (along) { canvas.classList.add('turning'); world.point(-1); if (e.pointerType === 'mouse') { slide(dx, dy); coach.did('move', Math.hypot(dx, dy)); } return; } // the finger left over from two does nothing
   moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; canvas.classList.add('turning'); world.point(-1); if (!view.free) return;
-  const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
+  const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; coach.did('turn', Math.abs(turnBy)); view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
   if (rough) view.joltV += dx * 0.25; view.spin += (turnBy * 60 - view.spin) * 0.4;
 });
 // Grab it and drag hard, back and forth, three times: that is a shake.
@@ -305,6 +308,43 @@ const aimAt = (p) => { const l = Math.hypot(...p), k = l > 7.2 ? 7.2 / l : 1; vi
 function slide(dx, dy) { const z = Math.min(1, (view.zoom - 1) / 1.6); if (z < 0.03) return; const u = (2 * FOV * far()) / view.zoom / innerHeight / Math.max(0.3, z), c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
 function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.offer(cell, mat))); }
+// ---------- first lessons ----------
+// How to look around, the first time a globe comes by post or, failing that, in the first game. How to build something, in the first game.
+const learn = (what) => store.set('taught', { ...store.get('taught', {}), ...what }), touch = matchMedia('(pointer: coarse)').matches;
+function lessons() {
+  const known = store.get('taught', {}), ball = () => [innerWidth / 2, innerHeight * (wide() ? 0.4 : 0.43)]; if (coach.on || held) return;
+  const look = [
+    { say: touch ? 'Drag with one finger to turn the globe.' : 'Drag to turn the globe.', move: 'drag', at: ball, done: (s) => s.turn > 0.5 },
+    { say: touch ? 'Spread two fingers to lean in.' : 'Scroll up to lean in.', move: touch ? 'pinch' : 'scroll', at: ball, done: () => view.want > 1.5 },
+    { say: touch ? 'Slide two fingers together to look around.' : 'Hold the middle button, or Shift, and drag to look around.', move: 'along', at: ball, done: (s) => s.move > 90 || view.want < 1.1 },
+    { say: touch ? 'Pinch to step back again.' : 'Scroll down to step back again.', move: touch ? 'unpinch' : 'unscroll', at: ball, done: () => view.want < 1.15 },
+  ];
+  const tray = () => { const r = document.querySelector(`#tray [data-m="${wide() ? 0 : 1}"]`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; }, beside = () => { const [x, y] = tray(); return wide() ? [x - 170, y - 62] : [x + 16, y - 92]; }, spot = (c) => { const g = town.grid[c].c; return seen(cam, [g[0] * world.k, (0.1 + town.land.at(...g)) * world.k, g[1] * world.k]); };
+  const open = (c) => { const p = spot(c); return p && p[0] > 30 && p[0] < innerWidth - 30 && p[1] > 90 && p[1] < innerHeight - 200 && world.pick(cam.pos, rayOf(cam, ...at({ clientX: p[0], clientY: p[1] }))) === c ? p : null; }; // nothing in front of it, and on the screen
+  let snow = -1; const free = () => { if (snow < 0 || town.cells[snow] || !open(snow)) { snow = -1; const mid = [innerWidth / 2, innerHeight * 0.5]; let best = 1e9; town.grid.forEach((g, c) => { const p = town.land.kind[c] === 'flat' && !town.cells[c] && open(c), d = p ? Math.hypot(p[0] - mid[0], p[1] - mid[1]) : 1e9; if (d < best) { best = d; snow = c; } }); } return snow < 0 ? null : spot(snow); };
+  const pick = { say: 'Pick something to build. Anything!', move: 'tap', at: tray, note: beside }, make = [ // which, and where, and what goes with what, is theirs to find out
+    { ...pick, done: () => mat >= 0 },
+    { say: () => (mat < 0 ? pick.say : 'Now tap the snow. Anywhere you like!'), move: 'tap', at: () => (mat < 0 ? tray() : free()), note: () => (mat < 0 ? beside() : null), done: () => town.taps.length > 0 },
+  ];
+  const game = state === 'play' && !town.taps.length, steps = [...(game && !known.build ? make : []), ...((game || (gift && state === 'title')) && !known.look ? look : [])]; if (!steps.length) return;
+  if (steps[0] === make[0] && mat >= 0) choose(-1); // with nothing in the hand yet
+  steps.push({ say: game ? 'Two things go up each day until Christmas Eve. What becomes of them is up to you!' : 'Tap anybody, or anything, and it answers!', at: ball, last: 5000 });
+  coach.start(steps, (learned) => { if (learned) learn({ build: known.build || game, look: true }); if (mat < 0 && !town.taps.length) choose(0); if (state === 'play') hint(HINTS[town.taps.length] ?? ''); });
+}
+// The town is finished: an arrow to the postcard on the table, and then to each line there is to fill in.
+function offerCard() {
+  if (coach.on || held || state !== 'finale' || gift || store.get('taught', {}).pick) return;
+  coach.start([{ say: 'Tap your postcard to write it!', move: 'tap', at: () => { const q = world.table.corners('card')?.map((p) => seen(cam, p)); return q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : null; }, done: () => false }]);
+}
+function cardLessons() {
+  if (coach.on || held !== 'card' || gift || posted || store.get('taught', {}).card) return; let typed = 0;
+  const on = (x, y) => { const r = $('flip').getBoundingClientRect(); return [r.left + r.width * x / 100, r.top + r.width * y / 100]; }, into = (id, [x, y]) => { const r = $(id).getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }; // in hundredths of the card's width, or within one of its lines
+  const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
+    say: () => (back() ? say : 'Turn it over here to write on it!'), move: 'tap', at: () => (!back() ? on(95, 61) : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : on(76, 48)),
+    done: () => { const v = $(id).value; if (v !== was) { was = v; typed = performance.now(); } return !!v.trim() && (!mine() || (!touch && performance.now() - typed > 1800)); } }; };
+  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [68, 21]), line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
+  if (steps.length) coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' }); // the note about the stamp takes it from there
+}
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
 addEventListener('keydown', (e) => {
   if (state !== 'play' || document.querySelector('dialog[open]') || e.ctrlKey && e.key !== 'z' || e.metaKey && e.key !== 'z') return;
@@ -365,12 +405,12 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
+  step(dt); coach.update(); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
   frames++; if (dt > 0.03) slow++; if (frames === 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
-if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}${message.to ? '.' : ', and sent it to you.'}`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
+if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}${message.to ? '.' : ', and sent it to you.'}`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
 if (gift) { $('begin').textContent = 'Build another town'; $('watch').className = 'primary'; $('watch').hidden = false; }
@@ -381,4 +421,4 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };

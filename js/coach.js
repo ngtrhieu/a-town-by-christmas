@@ -1,0 +1,44 @@
+// Shows somebody the ropes, once: a few handwritten words, and an arrow drawn from them to the thing they are about.
+// Each lesson ends when it has been done rather than when it has been read.
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), pt = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+function arrow(a, c, b, s = 1) { // from a, bending towards c, to a head at b
+  const t = Math.atan2(b[1] - c[1], b[0] - c[0]), barb = (o) => pt(b[0] - Math.cos(t + o) * 15 * s, b[1] - Math.sin(t + o) * 15 * s);
+  return `M${pt(...a)}Q${pt(...c)} ${pt(...b)}M${barb(0.55)}L${pt(...b)}L${barb(-0.6)}`;
+}
+// What the hands should do, drawn around a point.
+const MOVES = {
+  drag: ([x, y]) => arrow([x + 10, y - 4], [x + 60, y + 16], [x + 105, y - 8]) + arrow([x - 10, y - 4], [x - 60, y + 16], [x - 105, y - 8]),
+  pinch: ([x, y]) => arrow([x + 14, y - 8], [x + 30, y - 32], [x + 74, y - 44]) + arrow([x - 14, y + 8], [x - 30, y + 32], [x - 74, y + 44]),
+  unpinch: ([x, y]) => arrow([x + 80, y - 46], [x + 34, y - 38], [x + 14, y - 8]) + arrow([x - 80, y + 46], [x - 34, y + 38], [x - 14, y + 8]),
+  scroll: ([x, y]) => arrow([x - 4, y + 48], [x + 16, y + 4], [x, y - 40]),
+  unscroll: ([x, y]) => arrow([x + 4, y - 40], [x - 16, y + 4], [x, y + 48]),
+  along: ([x, y]) => arrow([x - 80, y + 20], [x - 10, y - 14], [x + 80, y - 6]) + arrow([x - 70, y + 48], [x, y + 14], [x + 90, y + 22]),
+};
+
+export class Coach {
+  constructor(box) {
+    this.box = box; this.text = box.querySelector('p'); this.count = box.querySelector('small'); this.ink = box.querySelector('svg'); this.paths = [...box.querySelectorAll('path')]; this.steps = null; box.querySelector('button').onclick = () => this.stop(true);
+  }
+  get on() { return !!this.steps; }
+  // Each step: { say, move, at, note, done }. All but `done` may be functions, so that a step can follow what the player does.
+  // `at` is what it is about, or null for nothing just now; `note` is where to write, if not simply next to it.
+  start(steps, then, { on = document.body, name = '' } = {}) { on.append(this.box); this.steps = steps; this.then = then; this.i = -1; document.body.dataset.coach = name; this.next(); } // `on`: an open dialog covers everything outside it
+  next() { this.i++; this.sum = {}; this.since = performance.now(); this.passed = 0; this.key = null; this.box.classList.remove('well'); if (this.i >= this.steps.length) this.stop(true); else this.update(); }
+  stop(learned) { if (!this.steps) return; const { then } = this; this.steps = null; this.box.hidden = true; delete document.body.dataset.coach; document.body.append(this.box); then?.(learned); }
+  did(what, n = 1) { if (this.steps) this.sum[what] = (this.sum[what] || 0) + n; }
+  note(t) { this.aside = t; this.until = performance.now() + 3200; } // something went wrong: say so, then go back to the lesson
+  update() {
+    if (!this.steps) return; const s = this.steps[this.i], now = performance.now(), of = (v) => (typeof v === 'function' ? v() : v);
+    if (this.passed) { if (now > this.passed) this.next(); return; }
+    if (s.last ? now - this.since > s.last : s.done(this.sum)) { if (s.last) { this.next(); return; } this.passed = now + 650; this.box.classList.add('well'); return; }
+    const p = of(s.at), move = of(s.move), t = now < this.until ? this.aside : of(s.say), n = this.steps.filter((x) => !x.last).length;
+    this.box.hidden = false; this.text.hidden = !p; this.ink.style.display = p && move ? '' : 'none'; this.count.textContent = s.last || n < 2 ? '' : `${this.i + 1} of ${n}`; if (!p) { this.key = null; return; }
+    const key = `${t}|${move}`; if (key !== this.key) { this.key = key; this.text.textContent = t; this.size = [this.text.offsetWidth, this.text.offsetHeight]; for (const e of [this.text, ...this.paths]) { e.style.animation = 'none'; void e.getBoundingClientRect(); e.style.animation = ''; } }
+    const [w, h] = this.size, W = innerWidth, side = p[0] > W / 2 ? -1 : 1, tap = move === 'tap'; let [x, y] = of(s.note) ?? (tap ? [p[0] + side * Math.min(80, W * 0.16), p[1] - 74 - h / 2] : [p[0], p[1] - (move ? 78 : 0) - h / 2]);
+    if (!s.note) { x = clamp(x, w / 2 + 14, W - w / 2 - 14); if (y - h / 2 < 64) y = tap ? p[1] + 74 + h / 2 : 64 + h / 2; } this.text.style.translate = pt(x - w / 2, y - h / 2).replace(' ', 'px ') + 'px';
+    if (!move) return; let d;
+    if (tap) { const k = s.note ? 0.8 : 1, down = p[1] > y ? 1 : -1, a = [x + clamp(p[0] - x, -w * 0.3, w * 0.3), y + down * (h / 2 + 5)], bow = Math.abs(p[0] - a[0]) < 24 ? side * Math.abs(p[1] - a[1]) * 0.3 : 0, c = [a[0] + bow, a[1] + (p[1] - a[1]) * (bow ? 0.5 : 0.75)], l = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1; d = arrow(a, c, [p[0] - (p[0] - c[0]) / l * 9 * k, p[1] - (p[1] - c[1]) / l * 9 * k], k); } else d = MOVES[move](p);
+    for (const q of this.paths) q.setAttribute('d', d);
+  }
+}

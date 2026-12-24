@@ -109,7 +109,7 @@ export class Town {
     this.per = edition === 1 ? 1 : 2; // builds in a day
     this.scale = edition === 1 ? 1 : 0.71; // more plots in the same glass ball
     this.grid = edition === 1 ? makeGrid(this.seed) : makeGrid(this.seed, 3, 10);
-    this.land = edition === 1 ? flat(this.grid) : makeLand(this.seed, this.grid);
+    this.land = edition === 1 ? flat(this.grid) : makeLand(this.seed, this.grid, edition);
     this.reset();
     for (const [cell, mat] of taps) this.place(cell, mat);
   }
@@ -265,9 +265,9 @@ export class Town {
 
   // Every town has a name before it has a house. Somebody else can always think of a better one.
   rename(x = Math.random()) { const was = this.called; this.called = Math.floor(x * NAMES); if (this.called === was) this.called = (was + 1) % NAMES; return this.name; }
-  get name() { return this.edition === 2 || this.day ? this.syllables.join('') : 'Nowhere yet'; }
+  get name() { return this.edition > 1 || this.day ? this.syllables.join('') : 'Nowhere yet'; }
   get syllables() {
-    if (this.edition === 2) return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
+    if (this.edition > 1) return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
     // In the first edition it was named after what you gave it: most-used first, runner-up second.
     const count = [0, 0, 0, 0, 0];
     this.taps.forEach(([, m]) => count[m]++);
@@ -280,12 +280,13 @@ export class Town {
 
 // A town nobody planned: a railway from one side of the world to the other or into the mountain, and plausible taps
 // around it that lean towards making wonders.
-export const SAMPLES = [661, 261, 760, 830, 857]; // the towns on the title screen
-export function dream(seed) {
-  const town = new Town(seed), r = rng(seed + 5), { grid, land } = town, luck = grid.map(() => r());
-  const angle = (i) => Math.atan2(grid[i].c[1], grid[i].c[0]), up = angle(land.peaks[0]), turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+export const LATEST = 3; // the edition new towns belong to
+export const SAMPLES = [661, 261, 760, 830, 857]; // towns of the second edition worth looking at
+export function dream(seed, edition = 2) {
+  const town = new Town(seed, [], edition), r = rng(seed + 5), { grid, land } = town, luck = grid.map(() => r());
+  const angle = (i) => Math.atan2(grid[i].c[1], grid[i].c[0]), up = land.peaks.length ? angle(land.peaks[0]) : r() * 6.28, turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const gate = (a) => grid.map((_, i) => i).filter((i) => grid[i].near.includes(-1) && land.kind[i] === 'flat').sort((p, q) => turn(angle(p), a) - turn(angle(q), a))[0];
-  const into = r() < 0.5, cost = (j) => (land.kind[j] === 'peak' || (into && j === land.river.cells[0]) ? 99 : 1 + luck[j] * 1.5 + (land.kind[j] === 'river' ? 2.5 : 0) + (grid[j].near.includes(-1) ? 1.5 : 0));
+  const into = r() < 0.5 && land.peaks.length > 0, cost = (j) => (land.kind[j] === 'peak' || (into && j === land.river?.cells[0]) ? 99 : 1 + luck[j] * 1.5 + (land.kind[j] === 'river' ? 2.5 : 0) + (grid[j].near.includes(-1) ? 1.5 : 0));
   const line = way(grid, gate(up + 1.6 + r() * 0.8), into ? land.peaks[0] : gate(up - 1.6 - r() * 0.8), cost).filter((i) => land.kind[i] !== 'peak');
   const halt = line.filter((i) => land.kind[i] === 'flat').sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c))[0], todo = [...line.map((i) => [i, RAIL]), [halt, 0]];
   while (!town.done) {

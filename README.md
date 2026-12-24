@@ -4,7 +4,7 @@
 
 ![A lit town in a snow globe, with a postcard and a stamp binder beside it on the table](og.jpg)
 
-Shake the globe clean and you have a mountain, a river and nobody in it. Put down two things a day. By Christmas Eve there is a town in there, and you can post it to someone.
+Shake the globe clean and you have fresh snow and nobody in it: with a mountain, a river, both or neither, never twice the same. Put down two things a day. By Christmas Eve there is a town in there, and you can post it to someone.
 
 ![The same globe early in December, mid-month, near the end, and on Christmas Eve](docs/days.jpg)
 
@@ -45,7 +45,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Choose a material | the tray | `1` to `5` |
 | Turn the globe | drag with one finger, or the left button | |
 | Zoom | pinch, or scroll | |
-| Move along, once you are close | drag with two fingers, or the middle button | |
+| Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | |
 | Undo | the tray | `Z` |
 | Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand | Tab to "sound" |
@@ -84,6 +84,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/town.js` | the rules, the 48 wonders, the town's name |
 | `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
+| `js/coach.js` | the first lessons, in red pencil: building one thing, how to look around, and how to write the postcard |
 | `js/life.js` | who lives there and what they get up to |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
 | `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |

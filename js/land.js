@@ -1,4 +1,5 @@
-// The lie of the land: a mountain at the back, and a river running from its foot to the glass.
+// The lie of the land. In the second edition always a mountain at the back and a river running from its foot to the glass;
+// since the third either of them may be missing, and what there is comes in more shapes.
 import { rng } from './grid.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -51,43 +52,50 @@ export function way(grid, from, to, cost) {
 
 export const flat = (grid) => ({ kind: grid.map(() => 'flat'), h: grid.map(() => 0), river: null, peaks: [], built: [], at: () => 0, valley: () => [0, 0] });
 
-export function makeLand(seed, grid) {
+// What the third edition may be: mountain and river 45%, mountain 25%, river 20%, open snow 10%.
+export function lie(seed, edition) {
+  if (edition < 3) return { hill: true, stream: true, many: 10, swing: 1.5, bend: 1.3, stray: 1.8 };
+  const z = rng(seed * 977 + 5), u = z(); return { hill: u < 0.7, stream: u < 0.45 || (u >= 0.7 && u < 0.9), many: 5 + Math.floor(z() * 9), swing: 2.6, bend: 2.4, stray: 1 + z() * 4 };
+}
+export function makeLand(seed, grid, edition = 2) {
+  const form = lie(seed, edition);
   const r = rng(seed * 613 + 29), kind = grid.map(() => 'flat'), h = grid.map(() => 0);
   const turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), angle = (i) => Math.atan2(grid[i].c[1], grid[i].c[0]);
   // The mountain stands on the far side of the globe as it is first held.
-  const a = -Math.PI / 2 + (r() - 0.5) * 1.5, top = [Math.cos(a) * 6.4, Math.sin(a) * 6.4], far = (i) => Math.hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
-  const near = grid.map((_, i) => i).sort((p, q) => far(p) - far(q)).slice(0, 10), peaks = [near[0]];
+  const a = -Math.PI / 2 + (r() - 0.5) * form.swing, top = [Math.cos(a) * 6.4, Math.sin(a) * 6.4], far = (i) => Math.hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
+  const near = grid.map((_, i) => i).sort((p, q) => far(p) - far(q)).slice(0, form.many), peaks = form.hill ? [near[0]] : [];
   for (const i of peaks) for (const j of grid[i].near) if (near.includes(j) && !peaks.includes(j)) peaks.push(j);
   peaks.sort((p, q) => far(p) - far(q)); peaks.forEach((i) => { kind[i] = 'peak'; });
 
-  // The river: out of the mountain's foot, across the town, away under the glass at the front.
-  const foot = grid.map((_, i) => i).filter((i) => kind[i] === 'flat' && !grid[i].near.includes(-1) && grid[i].near.some((j) => kind[j] === 'peak')).sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c));
-  const out = Math.PI / 2 + (r() - 0.5) * 1.3, mouth = grid.map((_, i) => i).filter((i) => kind[i] === 'flat' && grid[i].near.includes(-1)).sort((p, q) => turn(angle(p), out) - turn(angle(q), out))[0];
-  const luck = grid.map(() => r()), cells = way(grid, foot[0], mouth, (j) => (kind[j] === 'peak' ? 99 : 1 + luck[j] * 1.8 + (j !== mouth && grid[j].near.includes(-1) ? 3 : 0) + (grid[j].near.some((k) => kind[k] === 'peak') ? 2 : 0)));
+  // The river: out of the mountain's foot, across the town, away under the glass at the front. With no mountain it comes in under the glass as well.
+  const rim = (to) => grid.map((_, i) => i).filter((i) => kind[i] === 'flat' && grid[i].near.includes(-1)).sort((p, q) => turn(angle(p), to) - turn(angle(q), to))[0];
+  const foot = !form.hill ? [rim(a)] : grid.map((_, i) => i).filter((i) => kind[i] === 'flat' && !grid[i].near.includes(-1) && grid[i].near.some((j) => kind[j] === 'peak')).sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c));
+  const out = Math.PI / 2 + (r() - 0.5) * form.bend, mouth = rim(out);
+  const luck = grid.map(() => r()), cells = !form.stream ? [] : way(grid, foot[0], mouth, (j) => (kind[j] === 'peak' ? 99 : 1 + luck[j] * form.stray + (j !== mouth && grid[j].near.includes(-1) ? 3 : 0) + (grid[j].near.some((k) => kind[k] === 'peak') ? 2 : 0)));
   cells.forEach((i) => { kind[i] = 'river'; });
-  const spring = grid[cells[0]].near.findIndex((j) => kind[j] === 'peak'), pts = [], span = new Map(), sides = new Map();
-  { const m = sideMid(grid[cells[0]].poly, spring), n = sideIn(grid[cells[0]].poly, spring); pts.push([m[0] - n[0] * 0.3, m[1] - n[1] * 0.3]); }
+  const spring = form.stream ? grid[cells[0]].near.findIndex((j) => (form.hill ? kind[j] === 'peak' : j < 0)) : -1, pts = [], span = new Map(), sides = new Map();
+  if (form.stream && !form.hill) { const m = sideMid(grid[cells[0]].poly, spring), l = Math.hypot(...m); pts.push([m[0] / l * RIM, m[1] / l * RIM], m); } else if (form.stream) { const m = sideMid(grid[cells[0]].poly, spring), n = sideIn(grid[cells[0]].poly, spring); pts.push([m[0] - n[0] * 0.3, m[1] - n[1] * 0.3]); }
   let from = spring;
   cells.forEach((i, k) => {
     const to = k < cells.length - 1 ? grid[i].near.indexOf(cells[k + 1]) : grid[i].near.indexOf(-1), at = line([...pts, sideMid(grid[i].poly, from)]).L;
     pts.push(...curve(grid[i].poly, from, to)); span.set(i, [at, line(pts).L]); sides.set(i, [from, to]);
     from = k < cells.length - 1 ? grid[cells[k + 1]].near.indexOf(i) : -1;
   });
-  { const p = pts.at(-1), l = Math.hypot(...p); pts.push([p[0] / l * RIM, p[1] / l * RIM]); }
-  const river = { cells, span, sides, ...line(pts) }, course = [...Array(91)].map((_, i) => river.at(river.L * i / 90));
+  if (form.stream) { const p = pts.at(-1), l = Math.hypot(...p); pts.push([p[0] / l * RIM, p[1] / l * RIM]); }
+  const river = form.stream ? { cells, span, sides, ...line(pts) } : null, course = river ? [...Array(91)].map((_, i) => river.at(river.L * i / 90)) : [];
 
   // One long slope from the summit to wherever the mountain ends, gentle enough to ski down. Whatever is
   // built on it gets a level place to stand, and the river leaves over a ledge.
-  const T = grid[peaks[0]].c, size = Math.max(...peaks.flatMap((i) => grid[i].poly.map((p) => Math.hypot(p[0] - T[0], p[1] - T[1]))));
+  const T = form.hill ? grid[peaks[0]].c : [0, 0], size = Math.max(...peaks.flatMap((i) => grid[i].poly.map((p) => Math.hypot(p[0] - T[0], p[1] - T[1]))));
   const gap = (x, z, p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t); };
   const inside = (poly, x, z) => { let s = 0; for (let i = 0; i < 4; i++) { const p = poly[i], q = poly[(i + 1) % 4], c = Math.sign((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])); if (s && c && c !== s) return false; s = c || s; } return true; };
   const hem = peaks.flatMap((i) => grid[i].near.flatMap((j, e) => (j >= 0 && kind[j] === 'peak' ? [] : [[grid[i].poly[e], grid[i].poly[(e + 1) % 4]]])));
   const cone = (x, z) => { let e = 9; for (const [p, q] of hem) e = Math.min(e, gap(x, z, p, q)); const d = Math.hypot(x - T[0], z - T[1]); return SUMMIT * (e / (e + d)) ** 1.08; };
-  const source = grid[cells[0]].near[spring], S = grid[source].poly, lipSide = grid[source].near.indexOf(cells[0]), lipAt = sideMid(S, lipSide), lipIn = sideIn(S, lipSide), ledge = Math.max(1.25, cone(...grid[source].c));
+  const falls = form.hill && form.stream, source = falls ? grid[cells[0]].near[spring] : -1, S = grid[source]?.poly, lipSide = falls ? grid[source].near.indexOf(cells[0]) : -1, lipAt = falls && sideMid(S, lipSide), lipIn = falls && sideIn(S, lipSide), ledge = falls ? Math.max(1.25, cone(...grid[source].c)) : 0;
   const shelf = (x, z) => { let o = 9; for (let i = 0; i < 4; i++) if (i !== lipSide) o = Math.min(o, gap(x, z, S[i], S[(i + 1) % 4])); return ledge * smooth(0, 0.6, o) * smooth(0.1, 0.4, (x - lipAt[0]) * lipIn[0] + (z - lipAt[1]) * lipIn[1]); };
   peaks.forEach((i) => { h[i] = i === source ? ledge : cone(...grid[i].c); });
   const pads = new Map(peaks.map((i) => [i, grid[i].poly.map((p) => [0, 1].map((k) => grid[i].c[k] + (p[k] - grid[i].c[k]) * 0.68))]));
-  const land = { kind, h, river, peaks, source, built: [], avoid: [], fall: { at: lipAt, in: lipIn, h: ledge } };
+  const land = { kind, h, river, peaks, source, built: [], avoid: [], fall: falls ? { at: lipAt, in: lipIn, h: ledge } : null };
   const hill = (x, z) => {
     if (Math.hypot(x - T[0], z - T[1]) > size) return 0;
     const i = peaks.find((j) => inside(grid[j].poly, x, z)); if (i === undefined) return 0;

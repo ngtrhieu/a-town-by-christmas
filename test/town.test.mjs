@@ -172,3 +172,16 @@ test('a second of the same kind becomes something that goes with the first', asy
   assert.deepEqual([a, b, c].map((i) => t.look.looks[i]), ['carousel', 'ferris', 'lamp'], 'whoever became a carousel first is the carousel'); assert.equal(t.found.get('carousel'), a);
   t.undo(); assert.deepEqual([a, b].map((i) => t.look.looks[i]), ['carousel', 'lamp']);
 });
+
+test('the third edition: a mountain or none, a river or none, and every one of them can be built on and sent', () => {
+  const forms = {}; const t0 = performance.now();
+  for (let seed = 0; seed < 400; seed++) {
+    const town = new Town(seed, [], 3), { grid, land } = town, { peaks, river } = land, form = `${+!!peaks.length}${+!!river}`; forms[form] = (forms[form] || 0) + 1;
+    assert.ok(plots(town, 'flat').length >= 48, `seed ${seed}: room for a town`); assert.ok(peaks.length <= 13); assert.equal(!!land.fall, form === '11');
+    if (river) { assert.ok(river.cells.length >= 3, `seed ${seed}: a river worth the name`); river.cells.slice(1).forEach((c, k) => assert.ok(grid[c].near.includes(river.cells[k]))); assert.ok(grid[river.cells.at(-1)].near.includes(-1)); assert.ok(peaks.length ? grid[river.cells[0]].near.some((j) => peaks.includes(j)) : grid[river.cells[0]].near.includes(-1)); assert.ok(river.pts.flat().every(Number.isFinite)); }
+    for (const g of grid) assert.ok(Number.isFinite(land.at(...g.c)));
+    if (seed % 10) continue; const full = dream(seed, 3), back = decode(encode(full, { to: '', from: '', msg: '' })), again = new Town(back.seed, back.taps, back.edition, back.called);
+    assert.ok(full.done); assert.equal(back.edition, 3); assert.equal(again.name, full.name); assert.deepEqual(again.cells, full.cells); assert.deepEqual([...again.found], [...full.found]);
+  }
+  assert.deepEqual(Object.keys(forms).sort(), ['00', '01', '10', '11']); assert.ok(Math.min(...Object.values(forms)) > 20, JSON.stringify(forms));
+});
