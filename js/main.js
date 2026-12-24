@@ -345,14 +345,14 @@ function frame(now) {
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
-if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built a town in this snow globe${message.to ? ` for ${message.to}` : ''}. It arrived a little snowed under.`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
+if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}, and you can watch it go up again, day by day.`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
-if (gift) $('begin').textContent = 'or open it without shaking';
+if (gift) $('begin').textContent = 'or watch it without shaking';
 const fonts = Promise.all([document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"')]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
-  const whole = town, bare = () => { town = new Town(gift.seed, [], gift.edition, gift.called); world.show(town, { pop: false }); world.name(whole.name); };
-  bare(); Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; town = whole; world.show(town, { pop: false }); print(); bare(); world.table.cover(`${whole.found.size}`); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; });
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 requestAnimationFrame(frame);
+addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
 if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
