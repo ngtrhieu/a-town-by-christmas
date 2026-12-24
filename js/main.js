@@ -142,7 +142,7 @@ function build(cell, what = mat) {
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname + location.search); if (held) down();
+  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; dealt = null; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname + location.search); if (held) down();
   document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; [view.yaw, view.pitch] = facing(); view.home = null; view.want = 1;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
@@ -162,7 +162,7 @@ function marvel(dt) {
 function wrap(at) { perform(at); found(['sleigh']); print(); }
 function finish(wrapped) {
   if (!wrapped) wrap();
-  put($('tocard'), 'Write the postcard'); $('tocard').hidden = false; put($('again'), 'Share it'); put($('cue'), WRITE);
+  deal(); put($('tocard'), 'Write the postcard'); $('tocard').hidden = false; put($('again'), 'Share it'); put($('cue'), WRITE);
   go('finale'); tell(); put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 1800);
 }
 function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
@@ -224,7 +224,7 @@ function down() {
   dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
-  const came = !!gift; if (!came) message.way ??= ways(town)[0]; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } backside(); if (!came) { ink(); post(posted); }
+  const came = !!gift; deal(); $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } backside(); if (!came) { ink(); post(posted); }
   if (came) brush(message)?.then((more) => more && gift && held === 'card' && drawBack($('back'), whose(), message, stamps)); // still on its way when the card was picked up
   turn('front'); setTimeout(() => held === 'card' && face === 'front' && !turned && turn('back'), came ? 1900 : 900); turned = false;
 }
@@ -250,7 +250,7 @@ function naming() {
 }
 function lettering(all = true) { const { name } = whose(); fetchName(name)?.then(() => { if (whose().name !== name) return; world.plaqueText = null; world.name(name); if (all) signs(); }); } // drawn again once there are letters for it
 function renamed() {
-  world.name(town.name); lettering(); play('clank', 0.8); play('chime', 0.4); tell(); if (posted) post(''); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
+  redeal(); world.name(town.name); lettering(); play('clank', 0.8); play('chime', 0.4); tell(); if (posted) post(''); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
 }
 function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); put($('sound'), 'Sound: {v}', { v: say(['off', 'low', 'high'][v]) }); song.events.wake?.(); } // high, low, off, and round again
 const use = { plate: naming, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
@@ -288,7 +288,7 @@ let posting = 0; const beat = (ms) => new Promise((r) => setTimeout(r, still ? 0
 function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); put($('pencil'), note); if (!gift) put($('cue'), note ? 'Your postcard is stamped and ready to go.' : WRITE); put($('postage'), note ? 'Share the link again' : 'Stamp it and post it: makes a link to send', null, 'aria-label'); }
 // The link: into the phone's own share sheet, or onto the clipboard. Browsers only allow either in the same moment as a tap.
 function link() {
-  const url = `${location.origin}${location.pathname}?lang=${CODES[lang]}` + encode(town, { ...message, way: message.way ?? ways(town)[0], msg: message.msg || (lang === 'en' ? '' : OPENING[lang]) }), bar = () => { history.replaceState(null, '', url); return 'bar'; };
+  const url = `${location.origin}${location.pathname}?lang=${CODES[lang]}` + encode(town, { ...message, way: message.way || ways(town)[0], msg: message.msg || (lang === 'en' ? '' : OPENING[lang]) }), bar = () => { history.replaceState(null, '', url); return 'bar'; };
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return () => navigator.share({ title: t('A town for you'), text: t('Somebody built you a town: {town}', { town: town.name }), url }).then(() => 'shared', (e) => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()));
   const copied = Promise.resolve(navigator.clipboard?.writeText(url)).then(() => !!navigator.clipboard, () => false); return () => copied.then((ok) => (ok ? 'copied' : bar()));
 }
@@ -299,7 +299,7 @@ function snack(how) { // a word at the top of the screen, over whatever is being
   snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, 3000);
 }
 async function share() { // from the last screen: the card as it is now, and stamped if it was not
-  const ours = town, hand = link(); if (!posted) play('thup', 1); const how = await hand(); if (town !== ours) return; post(NOTES[how]); snack(how);
+  const ours = town, hand = (deal(), link()); if (!posted) play('thup', 1); const how = await hand(); if (town !== ours) return; post(NOTES[how]); snack(how);
 }
 async function send() {
   const w = $('write').classList, ours = town; if (w.contains('landing')) return; coach.stop(true); ink(); const hand = link();
@@ -309,12 +309,22 @@ async function send() {
   }
   const how = await hand(); if (town !== ours) return; post(NOTES[how]); snack(how);
 }
-let deck = [];
-function readdress() { play('page', 0.5); const all = ways(town), next = all[(all.indexOf($('way').value.trim()) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length]; $('way').value = next; ink(); post(''); } // the small seal: another way to get there
+let deck = [], dealt = null; // what the dice wrote last, and for a town of which name
+function another(own) { // something else to say, and nothing twice until all of it has been said
+  const all = ideas(town), set = `${town.name} ${lang}`; if (!deck.length || deck.set !== set) { deck = [...deck.filter((x) => deck.of === town && !deck.thrown.includes(x)), ...ideas(town).sort(() => Math.random() - 0.5)]; Object.assign(deck, { set, of: town, thrown: all }); }
+  if (own && !canned(town, own) && !deck.includes(own)) deck.splice(-2, 0, own); // what you wrote yourself comes round again
+  const next = deck.pop(); return next === own ? deck.pop() ?? all.find((x) => x !== own) : next;
+}
+function deal() { // nobody has to start from an empty card: the dice go first
+  if (dealt || gift) return; const all = ways(town); dealt = { name: town.name, msg: another(''), way: all[Math.floor(Math.random() * all.length)] }; message.msg ||= dealt.msg; message.way ||= dealt.way;
+}
+function redeal() { // the town has another name now, and so it has in what the dice wrote
+  if (!dealt) return; for (const k of ['msg', 'way']) if (message[k] === dealt[k]) message[k] = dealt[k] = dealt[k].replaceAll(dealt.name, town.name); dealt.name = town.name;
+}
+function readdress() { deal(); play('page', 0.5); const all = ways(town), next = all[(all.indexOf($('way').value.trim()) + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length]; $('way').value = dealt.way = next; ink(); post(''); } // the small seal: another way to get there
 function reshuffle() { // the seal: another picture on the front, other words on the back
   play('page', 0.6); if (face === 'front') { const n = pictures(town); let k = message.pic; while (k === message.pic) k = Math.floor(Math.random() * n); message.pic = k; turned = true; post(''); turn('front'); return; }
-  const own = $('msg').value.trim(), all = ideas(town), set = `${town.name} ${lang}`; if (!deck.length || deck.set !== set) { deck = [...deck.filter((x) => deck.of === town && !deck.thrown.includes(x)), ...ideas(town).sort(() => Math.random() - 0.5)]; Object.assign(deck, { set, of: town, thrown: all }); } if (own && !canned(town, own) && !deck.includes(own)) deck.splice(-2, 0, own); // what you wrote yourself comes round again
-  let next = deck.pop(); if (next === own) next = deck.pop() ?? all.find((t) => t !== own); $('msg').value = next; ink(); post('');
+  deal(); $('msg').value = dealt.msg = another($('msg').value.trim()); ink(); post('');
 }
 // ---------- hands ----------
 // One finger or the left button turns the globe; two fingers or the middle button move along the ground.
@@ -403,11 +413,12 @@ function cardLessons() {
   const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
     say: () => (back() ? say : BACK), move: 'tap', at: () => (!back() ? fold() : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : scrap()),
     done: () => { const v = $(id).value; if (v !== was) { was = v; typed = performance.now(); } return !!v.trim() && (!mine() || (!touch && !composing && performance.now() - typed > 1800)); } }; };
-  const words = () => { // while you write, the arrow stays with the dice, for whoever is stuck
-    const own = line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), busy = () => face === 'back' && document.activeElement === $('msg'), dice = (x, y) => { const r = $('write').querySelector('.seal:not(.small)').getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; };
-    return { ...own, say: () => (busy() ? 'Stuck? Roll the dice!' : own.say()), at: () => (busy() ? dice(0.85, 0.85) : own.at()), note: () => (busy() ? on(67.5, 24) : own.note()), also: () => (face === 'back' && !busy() ? dice(0.2, 0.85) : null) };
+  const words = () => { // the dice have written something already: tap it, and there they are to write something else
+    const was = $('msg').value, near = () => $('card').dataset.near, busy = () => face === 'back' && near() === 'msg', die = () => { const r = $('write').querySelector('.seal:not(.small)').getBoundingClientRect(); return [r.left + r.width * 0.85, r.top + r.height * 0.15]; }; let been = false, last = was, at = 0;
+    return { say: () => (face !== 'back' ? BACK : busy() ? 'Roll the dice, or write your own!' : 'Tap the message to change it!'), move: 'tap', at: () => (face !== 'back' ? fold() : busy() ? die() : into('msg', [0.2, 0.66])), note: () => (face !== 'back' ? scrap() : busy() ? on(68, 25) : on(35, 43.5)),
+      done: () => { const v = $('msg').value; if (v !== last) { last = v; at = performance.now(); } if (busy()) been = true; return (been && !busy()) || near() === 'from' || !!$('from').value.trim() || (!touch && !composing && v.trim() && v !== was && performance.now() - at > 1800); } };
   };
-  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), words(), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
+  const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), words(), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => i === 1 || !$(['to', 'msg', 'from'][i]).value.trim());
   steps.push({ say: () => (face === 'back' ? 'Stamp it here and share it!' : BACK), move: 'tap', at: () => (face === 'back' ? into('postage', [0.08, 0.6]) : fold()), note: () => (face === 'back' ? on(67, 29) : scrap()), done: () => !!posted || $('write').classList.contains('landing') });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
@@ -470,12 +481,11 @@ function ask() { $('listen').hidden = !phone || !world.table.level || (song.awak
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, (e) => { if (e.target.closest?.('#listen') && k !== 'pointerdown') aloud(); if (!song.awake()) song.wake(); }, { capture: true, passive: true });
 $('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
 song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }; if (loud) aloud(); ask();
-$('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); if (e.target.closest('.small')) readdress(); else reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
-// The keyboard covers part of the page without telling the page so: what is left to see begins `seen` from the top and ends `keys` from the bottom.
-const peep = () => { const v = globalThis.visualViewport; if (!v || v.scale > 1.01) return; $('card').style.setProperty('--seen', `${v.offsetTop}px`); $('card').style.setProperty('--keys', `${Math.max(0, innerHeight - v.offsetTop - v.height)}px`); }; for (const k of ['resize', 'scroll']) globalThis.visualViewport?.addEventListener(k, peep);
-$('card').addEventListener('mousedown', (e) => { if ($('card').dataset.near && e.target.closest('.seal, #written')) e.preventDefault(); }); // the dice and the tick leave the keyboard where it is
-$('written').onclick = () => { document.activeElement?.blur(); delete $('card').dataset.near; };
-$('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
+$('leaf').onclick = (e) => { if (e.target.closest('.tick')) { document.activeElement?.blur(); delete $('card').dataset.near; } else if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); if (e.target.closest('.small')) readdress(); else reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
+// The keyboard may push the page up without telling the page so: what is left to see begins `seen` from the top.
+const peep = () => { const v = globalThis.visualViewport; if (v && v.scale < 1.01) $('card').style.setProperty('--seen', `${v.offsetTop}px`); }; for (const k of ['resize', 'scroll']) globalThis.visualViewport?.addEventListener(k, peep);
+$('card').addEventListener('mousedown', (e) => { if (e.target.closest('.tools')) e.preventDefault(); }); // the die and the tick leave the keyboard where it is
+$('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.closest('#write input, #write textarea, .tools')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
 $('naming').onclick = (e) => { if (e.target === $('naming') && pressedOn === e.target) $('naming').close(); }; $('naming').firstElementChild.onsubmit = (e) => { e.preventDefault(); $('naming').close(); };
 for (const d of [$('card'), $('binder')]) { d.addEventListener('click', (e) => { if (e.target.closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }

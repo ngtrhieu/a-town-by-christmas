@@ -127,7 +127,7 @@ export function postmark(c, x, y, r, name) {
 // How large to write, so that it all goes on the card.
 const M = 96, SPLIT = 1040, ROOM = SPLIT - M - 70, AWAY = W - M - SPLIT - 70, ruler = () => blank(8, 8).getContext('2d');
 export function hand(card, c = ruler()) {
-  let msg = 74, lines; do { msg -= 2; c.font = `400 ${msg}px ${HAND}`; lines = wrap(c, card.msg || DEFAULT_MSG, ROOM); } while (lines.length * msg * 1.42 > 680 && msg > 26);
+  let msg = 74, lines; do { msg -= 2; c.font = `400 ${msg}px ${HAND}`; lines = wrap(c, card.msg || DEFAULT_MSG, ROOM); } while (lines.length * msg * 1.42 > 590 && msg > 26);
   const one = (text, size, max) => { c.font = `400 ${size}px ${HAND}`; return Math.min(size, Math.max(16, (size * max) / (c.measureText(text).width || 1))); };
   let way = 52, place; do { way -= 2; c.font = `400 ${way}px ${HAND}`; place = wrap(c, card.way || DEFAULT_WAY, AWAY - 8); } while (place.length > 2 && way > 20);
   return { msg, lines, way, place: place.slice(0, 2), from: one(card.from || '', 82, ROOM), to: one(card.to || '', 78, AWAY - 8) };

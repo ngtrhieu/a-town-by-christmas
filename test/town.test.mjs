@@ -233,7 +233,7 @@ test('the dice speak each language, and what they throw fits on the card and in 
   for (let seed = 0; seed < 40; seed++) {
     const town = dream(seed, 4), sets = Object.keys(LANGS).map((l) => [ideas(town, l), ways(town, l)]);
     for (const [say, go] of sets) {
-      assert.ok(say.length >= 10 && go.length >= 10); assert.equal(new Set([...say, ...go]).size, say.length + go.length);
+      assert.ok(say.length >= 30 && go.length >= 28); assert.equal(new Set([...say, ...go]).size, say.length + go.length);
       for (const msg of say) { assert.ok([...msg].length <= 280 && canned(town, msg)); assert.equal(decode(encode(town, { msg })).card.msg, msg); }
       for (const way of go) { assert.ok([...way].length <= 60 && way.split('\n').length === 2, way); assert.equal(decode(encode(town, { way })).card.way ?? DEFAULT_WAY, way); }
     }

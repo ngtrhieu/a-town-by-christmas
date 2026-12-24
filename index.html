@@ -30,6 +30,7 @@
   <symbol id="i-light" viewBox="0 0 48 48"><circle cx="24" cy="20" r="17" fill="#ffc46b" opacity=".35"/><path fill="#263a3a" d="M22 30h4v14h-4zM17 43h14v3H17zM24 4l9 8H15z"/><path fill="#ffd48a" d="M16 12h16l-3 18H19z"/><path fill="#ff8a3c" d="M24 15c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
   <symbol id="i-rail" viewBox="0 0 48 48"><path fill="#6b4a36" d="M9 35h30l2 5H7zM12 26h24l1.500 4.500h-27zM14.500 18h19l1.200 4H13.300zM16.500 11h15l1 3.500h-17z"/><path fill="none" stroke="#8f959d" stroke-width="3.500" stroke-linecap="round" d="M20 7 12 43M28 7l8 36"/><path fill="#fff" d="M3 43c3-3 6-1 7-4l-1 6H3zM45 43c-3-3-6-1-7-4l1 6h6z"/></symbol>
   <symbol id="i-die" viewBox="0 0 48 48"><g transform="rotate(-12 24 24)"><rect x="8" y="8" width="32" height="32" rx="7" fill="#fff3df"/><g fill="#b8362b"><circle cx="16.500" cy="16.500" r="3.600"/><circle cx="31.500" cy="16.500" r="3.600"/><circle cx="24" cy="24" r="3.600"/><circle cx="16.500" cy="31.500" r="3.600"/><circle cx="31.500" cy="31.500" r="3.600"/></g></g></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.500 5 5L19.500 7"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M8 4 4 8l4 4M4 8h10a5.500 5.500 0 0 1 0 11H8"/></symbol>
 </svg>
 
@@ -108,18 +109,19 @@
     <form id="write" class="side" tabindex="-1" autocomplete="off">
       <canvas id="back" role="img"></canvas>
       <input id="to" maxlength="40" aria-label="To" placeholder="Who is it for?" spellcheck="false">
+      <span class="tools" data-for="to"><button type="button" class="tick" tabindex="-1" aria-label="Done"><svg><use href="#i-tick"/></svg></button></span>
       <textarea id="way" rows="2" maxlength="60" aria-label="Address" spellcheck="false"></textarea>
-      <button type="button" class="seal small" aria-label="Send it somewhere else"><svg><use href="#i-die"/></svg></button>
+      <span class="tools" data-for="way"><button type="button" class="seal small" aria-label="Send it somewhere else"><svg><use href="#i-die"/></svg></button><button type="button" class="tick" tabindex="-1" aria-label="Done"><svg><use href="#i-tick"/></svg></button></span>
       <textarea id="msg" maxlength="280" aria-label="Message" spellcheck="false"></textarea>
-      <button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button>
+      <span class="tools" data-for="msg"><button type="button" class="seal" aria-label="Write something else for me"><svg><use href="#i-die"/></svg></button><button type="button" class="tick" tabindex="-1" aria-label="Done"><svg><use href="#i-tick"/></svg></button></span>
       <input id="from" maxlength="40" aria-label="From" placeholder="Your name" spellcheck="false">
+      <span class="tools" data-for="from"><button type="button" class="tick" tabindex="-1" aria-label="Done"><svg><use href="#i-tick"/></svg></button></span>
       <button type="button" id="postage" data-say="PLACE STAMP HERE" aria-label="Stamp it and post it: makes a link to send"><canvas></canvas></button>
       <canvas id="mark" aria-hidden="true"></canvas>
       <p id="pencil" role="status"></p>
       <button type="button" class="corner fore" aria-label="Turn the card over to the picture"></button>
     </form>
   </div></div>
-  <button type="button" id="written" aria-label="Done"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.500 5 5L19.500 7"/></svg></button>
   <button type="button" class="aside down-again">Put the card down</button>
 </dialog>
 <script type="module" src="js/main.js"></script>
