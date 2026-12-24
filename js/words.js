@@ -85,8 +85,10 @@ const VI = {
 export const WORDS = { en: {}, zh: ZH, vi: VI };
 
 const page = typeof document !== 'undefined';
-const first = () => { // what was chosen last time, or else what the browser is in
-  if (!page) return 'en'; try { const was = JSON.parse(localStorage.getItem('atbc.lang')); if (LANGS[was]) return was; } catch { /* private window */ }
+export const CODES = { en: 'en', zh: 'zh', vi: 'vn' }; // as links have it: ?lang=vn
+export const asked = (search) => { const l = new URLSearchParams(search).get('lang')?.slice(0, 2).toLowerCase(); return Object.keys(LANGS).find((k) => k === l || CODES[k] === l); };
+const first = () => { // what the link asks for, or what was chosen last time, or else what the browser is in
+  if (!page) return 'en'; const l = asked(location.search); if (l) return l; try { const was = JSON.parse(localStorage.getItem('atbc.lang')); if (LANGS[was]) return was; } catch { /* private window */ }
   return (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => LANGS[l]) ?? 'en';
 };
 export let lang = first();

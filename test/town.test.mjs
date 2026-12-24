@@ -240,3 +240,9 @@ test('the dice speak each language, and what they throw fits on the card and in 
     assert.ok(!canned(town, 'My own words'));
   }
 });
+
+test('a link says which language to open in', async () => {
+  const { asked, CODES } = await import('../js/words.js');
+  for (const [l, code] of Object.entries(CODES)) assert.equal(asked(`?lang=${code}`), l);
+  assert.equal(asked('?lang=vi'), 'vi'); assert.equal(asked('?a=1&lang=ZH-hans'), 'zh'); for (const none of ['', '?lang=', '?lang=fr', '?lang=constructor']) assert.equal(asked(none), undefined);
+});

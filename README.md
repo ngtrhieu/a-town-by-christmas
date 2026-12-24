@@ -72,7 +72,7 @@ Write in any language: Chinese and Vietnamese have handwriting too, fetched only
 
 ## In three languages
 
-The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
+The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. A shared link opens in the language it was sent in: `?lang=en`, `?lang=zh` or `?lang=vn`. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
 
 The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 

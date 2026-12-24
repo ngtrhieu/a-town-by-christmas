@@ -5,7 +5,7 @@ import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
 import { brush, drawFront, drawBack, drawStamp, postmark, hand, pictures } from './card.js';
-import { t, say, put, gather, speak, lang, missed, fetchFont, canned, ideas, ways, LANGS, LOGO, SIGN, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
+import { t, say, put, gather, speak, lang, missed, fetchFont, canned, ideas, ways, LANGS, LOGO, SIGN, CODES, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
 import { Coach } from './coach.js';
@@ -142,7 +142,7 @@ function build(cell, what = mat) {
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
+  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname + location.search); if (held) down();
   document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; [view.yaw, view.pitch] = facing(); view.home = null; view.want = 1;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
@@ -247,7 +247,7 @@ const use = { plate: rename, switch: () => { aloud(); volume(); }, card: () => p
 // Everything printed changes with the language. What is written on the card does not, whether by hand or by the dice.
 let dated = false; // the pictures on the card are in another language than they should be
 function tongue(l) {
-  if (l !== lang) { speak(l); store.set('lang', l); play('click', 0.6); } for (const b of $('lang').children) { const on = b.dataset.lang === l; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
+  if (l !== lang) { speak(l); store.set('lang', l); history.replaceState(null, '', `?lang=${CODES[l]}${location.hash}`); play('click', 0.6); } for (const b of $('lang').children) { const on = b.dataset.lang === l; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }
   signs(); fetchFont().then(() => l === lang && signs());
 }
 function signs() { // the words that are drawn: once at once, and once more when the letters for them have come
@@ -276,7 +276,7 @@ let posting = 0; const beat = (ms) => new Promise((r) => setTimeout(r, still ? 0
 function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); put($('pencil'), note); if (!gift) put($('cue'), note ? 'Your postcard is stamped and ready to go.' : WRITE); put($('postage'), note ? 'Share the link again' : 'Stamp it and post it: makes a link to send', null, 'aria-label'); }
 // The link: into the phone's own share sheet, or onto the clipboard. Browsers only allow either in the same moment as a tap.
 function link() {
-  const url = location.origin + location.pathname + encode(town, { ...message, way: message.way ?? ways(town)[0], msg: message.msg || (lang === 'en' ? '' : OPENING[lang]) }), bar = () => { history.replaceState(null, '', url); return 'bar'; };
+  const url = `${location.origin}${location.pathname}?lang=${CODES[lang]}` + encode(town, { ...message, way: message.way ?? ways(town)[0], msg: message.msg || (lang === 'en' ? '' : OPENING[lang]) }), bar = () => { history.replaceState(null, '', url); return 'bar'; };
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return () => navigator.share({ title: t('A town for you'), text: t('Somebody built you a town: {town}', { town: town.name }), url }).then(() => 'shared', (e) => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()));
   const copied = Promise.resolve(navigator.clipboard?.writeText(url)).then(() => !!navigator.clipboard, () => false); return () => copied.then((ok) => (ok ? 'copied' : bar()));
 }
