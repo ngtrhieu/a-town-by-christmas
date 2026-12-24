@@ -161,7 +161,7 @@ function marvel(dt) {
 function wrap(at) { perform(at); found(['sleigh']); print(); }
 function finish(wrapped) {
   if (!wrapped) wrap();
-  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Play the song again'; $('cue').textContent = WRITE;
+  $('tocard').textContent = 'Write the postcard'; $('tocard').hidden = false; $('again').textContent = 'Share it'; $('cue').textContent = WRITE;
   go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; world.table.show('card'); world.table.props.card.nudge = world.time + 1; setTimeout(offerCard, 1800);
 }
 function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() => song.whoosh(power)); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
@@ -253,20 +253,22 @@ function postage() { // the stamp and its postmark lie on the card, so that one 
 }
 // Before it is posted the corner is empty. A tap sticks the stamp on, the postmark comes down on it, and only then is there a link to send.
 let posting = 0; const beat = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
-function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); $('pencil').textContent = note; if (!gift) { $('again').textContent = note ? 'Share it' : 'Play the song again'; $('cue').textContent = note ? 'Your postcard is stamped and ready to go.' : WRITE; } $('postage').setAttribute('aria-label', note ? 'Share the link again' : 'Stamp it and post it: makes a link to send'); }
+function post(note) { posted = note; posting++; for (const k of ['stuck', 'posted']) $('write').classList.toggle(k, !!note); $('write').classList.remove('landing'); $('pencil').textContent = note; if (!gift) { $('cue').textContent = note ? 'Your postcard is stamped and ready to go.' : WRITE; } $('postage').setAttribute('aria-label', note ? 'Share the link again' : 'Stamp it and post it: makes a link to send'); }
 // The link: into the phone's own share sheet, or onto the clipboard. Browsers only allow either in the same moment as a tap.
 function link() {
   const url = location.origin + location.pathname + encode(town, message), bar = () => { history.replaceState(null, '', url); return 'bar'; };
   if (navigator.share && matchMedia('(pointer: coarse)').matches) return () => navigator.share({ title: 'A town for you', text: `Somebody built you a town: ${town.name}`, url }).then(() => 'shared', (e) => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()));
   const copied = Promise.resolve(navigator.clipboard?.writeText(url)).then(() => !!navigator.clipboard, () => false); return () => copied.then((ok) => (ok ? 'copied' : bar()));
 }
-const NOTES = { shared: 'Posted! Tap the stamp to share it again.', kept: 'Stamped! Tap the stamp again to share it.', copied: 'Posted! The link is copied. Paste it to them.', bar: 'Posted! Copy the link from the address bar.' };
+const NOTES = { shared: 'Posted! Tap the stamp to share it again.', kept: 'Stamped! Tap the stamp again to share it.', copied: 'Posted! The link is copied.', bar: 'Posted! Copy the link from the address bar.' };
 function snack(how) { // a word at the top of the screen, over whatever is being held
-  const e = $('snack'), t = { copied: 'Link copied. Paste it to them!', bar: 'Copy the link from the address bar.' }[how]; if (!t) return; clearTimeout(snack.due); e.textContent = t; e.classList.remove('going');
+  const e = $('snack'), t = { copied: `Link copied. Share it to ${message.to || 'loved ones'}.`, bar: 'Copy the link from the address bar.' }[how]; if (!t) return; clearTimeout(snack.due); e.textContent = t; e.classList.remove('going');
   if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } else { (document.querySelector('dialog[open]') ?? document.body).append(e); e.hidden = false; }
   snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, 3000);
 }
-async function share() { snack(await link()()); } // from the last screen, once it has its stamp
+async function share() { // from the last screen: the card as it is now, and stamped if it was not
+  const ours = town, hand = link(); if (!posted) play('thup', 1); const how = await hand(); if (town !== ours) return; post(NOTES[how]); snack(how);
+}
 async function send() {
   const w = $('write').classList, ours = town; if (w.contains('landing')) return; coach.stop(true); ink(); const hand = link();
   if (!posted) {
@@ -420,7 +422,7 @@ document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('c
 $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
 function begin() { song.wake(); start(); }
 $('begin').onclick = begin;
-$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : posted ? share() : perform()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
+$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : share()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
 $('skip').onclick = skip;
 $('sound').onclick = () => { aloud(); volume(); };
 // Any touch at all may start the sound. An iPhone with its silent switch on still plays nothing, and does not say so,
