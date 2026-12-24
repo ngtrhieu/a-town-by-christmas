@@ -133,6 +133,7 @@ body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #w
 #coach button { left: auto; right: max(8px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); min-height: 44px; padding: 6px 12px; font-size: 20px; pointer-events: auto; text-decoration: underline; text-underline-offset: 4px; } #coach small { font-size: 17px; margin-right: 4px; }
 #coach.well { color: #24694f; } #coach.well svg { display: none; } #coach.well p::before { content: "✓ "; }
 #card #coach { --edge: #f6efe0; } #card #coach p { max-width: 21vw; font-size: clamp(13.5px, 2.1vw, 28px); } [data-coach] #hint, [data-held] > #coach, body[data-coach]:not(.gift) #cue { display: none; }
+#card:has(#leaf:not(.over)) #coach p { padding: .5em .8em .55em; background: #fbf4e2; border-radius: 3px; box-shadow: 0 5px 16px #0009; } /* over the picture, on a scrap of paper */
 #cue { text-shadow: 0 1px 12px #06100f; text-wrap: balance; } [hidden] { display: none !important; }
 
 @media (max-width: 760px), (max-aspect-ratio: 1) {

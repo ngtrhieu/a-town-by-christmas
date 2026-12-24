@@ -262,7 +262,7 @@ function link() {
 }
 const NOTES = { shared: 'Posted! Tap the stamp to share it again.', kept: 'Stamped! Tap the stamp again to share it.', copied: 'Posted! The link is copied.', bar: 'Posted! Copy the link from the address bar.' };
 function snack(how) { // a word at the top of the screen, over whatever is being held
-  const e = $('snack'), t = { copied: `Link copied. Share it to ${message.to || 'loved ones'}.`, bar: 'Copy the link from the address bar.' }[how]; if (!t) return; clearTimeout(snack.due); e.textContent = t; e.classList.remove('going');
+  const e = $('snack'), t = { copied: `Link copied. Share it to ${message.to || 'your loved ones'}.`, bar: 'Copy the link from the address bar.' }[how]; if (!t) return; clearTimeout(snack.due); e.textContent = t; e.classList.remove('going');
   if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } else { (document.querySelector('dialog[open]') ?? document.body).append(e); e.hidden = false; }
   snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, 3000);
 }
@@ -295,9 +295,11 @@ const at = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeigh
 const plotAt = (e) => { const cam = eye(); return world.pick(cam.pos, rayOf(cam, ...at(e))); };
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no scrolling compass under the middle button
 canvas.addEventListener('pointerdown', (e) => { if (e.button > 1 || state === 'moment') return; canvas.setPointerCapture(e.pointerId); if (!fingers.size) along = e.button === 1 || e.shiftKey; fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; along = true; pair = both(); } });
+let under = null; // the card and the binder hop when the mouse comes to them: once, even if they hop out from under it
+function greet(on) { if (on !== under) { under = on; const p = world.table.props[on]; if (p && !still && !held && world.time - p.nudge > 0.9) p.nudge = world.time; } }
 canvas.addEventListener('pointermove', (e) => {
   const was = fingers.get(e.pointerId);
-  if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
+  if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); greet(on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (fingers.size > 1) { if (!together.due) together.due = requestAnimationFrame(() => { together.due = 0; together(); }); return; }
   if (along) { canvas.classList.add('turning'); world.point(-1); if (e.pointerType === 'mouse') { slide(dx, dy); coach.did('move', Math.hypot(dx, dy)); } return; } // the finger left over from two does nothing
@@ -316,7 +318,7 @@ function rattle(dx, dy) {
 }
 function shaken(power) { if (state === 'title' && !gift) begin(); else if (state !== 'shaken') { shake(power); serenade(); } }
 const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); pair = fingers.size > 1 ? both() : null; canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
-canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => world.point(-1));
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { under = null; world.point(-1); });
 // A tap: something on the table, or something to build, or somebody to say hello to.
 function press(e) {
   const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](); return; } if (state === 'shaken') return;
@@ -364,15 +366,16 @@ function offerCard() {
 function cardLessons() {
   if (coach.on || held !== 'card' || gift || posted || taught.card) return; let typed = 0;
   const on = (x, y) => { const r = $('flip').getBoundingClientRect(); return [r.left + r.width * x / 100, r.top + r.width * y / 100]; }, into = (id, [x, y]) => { const r = $(id).getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }; // in hundredths of the card's width, or within one of its lines
+  const BACK = 'Tap the corner to turn it back!', fold = () => { const r = $('flip').getBoundingClientRect(); return [r.right - 15, r.bottom - 15]; }, scrap = () => on(83, 37); // with the picture up there is nothing to write on: say how to turn it over again
   const line = (id, say, to, note) => { let was = $(id).value; const mine = () => document.activeElement === $(id), back = () => face === 'back'; return {
-    say: () => (back() ? say : 'Turn it over here to write on it!'), move: 'tap', at: () => (!back() ? on(95, 61) : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : on(76, 48)),
+    say: () => (back() ? say : BACK), move: 'tap', at: () => (!back() ? fold() : mine() ? null : into(id, to)), note: () => (back() ? on(...note) : scrap()),
     done: () => { const v = $(id).value; if (v !== was) { was = v; typed = performance.now(); } return !!v.trim() && (!mine() || (!touch && performance.now() - typed > 1800)); } }; };
   const words = () => { // while you write, the arrow stays with the dice, for whoever is stuck
     const own = line('msg', 'Now write something, or roll the dice!', [0.13, 0.7], [37, 41]), busy = () => face === 'back' && document.activeElement === $('msg'), dice = (x, y) => { const r = $('write').querySelector('.seal:not(.small)').getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; };
     return { ...own, say: () => (busy() ? 'Stuck? Roll the dice!' : own.say()), at: () => (busy() ? dice(0.85, 0.85) : own.at()), note: () => (busy() ? on(67.5, 24) : own.note()), also: () => (face === 'back' && !busy() ? dice(0.2, 0.85) : null) };
   };
   const steps = [line('to', 'Who is it for? Write it here!', [0.4, 0.4], [70, 25]), words(), line('from', 'And sign it with your name!', [0.28, 0.35], [38, 36])].filter((s, i) => !$(['to', 'msg', 'from'][i]).value.trim());
-  steps.push({ say: () => (face === 'back' ? 'Stamp it here and share it!' : 'Turn it over here to stamp it!'), move: 'tap', at: () => (face === 'back' ? into('postage', [0.08, 0.6]) : on(95, 61)), note: () => (face === 'back' ? on(67, 29) : on(76, 48)), done: () => !!posted || $('write').classList.contains('landing') });
+  steps.push({ say: () => (face === 'back' ? 'Stamp it here and share it!' : BACK), move: 'tap', at: () => (face === 'back' ? into('postage', [0.08, 0.6]) : fold()), note: () => (face === 'back' ? on(67, 29) : scrap()), done: () => !!posted || $('write').classList.contains('landing') });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
