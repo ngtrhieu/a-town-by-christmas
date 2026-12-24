@@ -203,3 +203,16 @@ test('the address on the card is yours to write, and the usual one costs the lin
   assert.equal(encode(town, { ...card, way: DEFAULT_WAY }), plain); assert.equal(decode(plain).card.way, undefined);
   for (const way of [...ways(town).slice(1), 'x'.repeat(90)]) { const back = decode(encode(town, { ...card, way })).card; assert.equal(back.way, way.slice(0, 60)); assert.equal(back.pic, 0); assert.equal(back.to, 'Mum'); assert.ok(ways(town).every((w) => w.length <= 60)); }
 });
+
+test('a card written in Chinese survives its link, and breaks its lines where Chinese does', async () => {
+  const { wrap, brush } = await import('../js/card.js'), town = dream(391, 4), card = { to: '亲爱的妈妈', from: '小明𠮷', msg: '聖誕快樂！\n我蓋了一座小鎮送給你。'.repeat(5), pic: 0, way: '外婆家\n坐雪橇去' };
+  assert.deepEqual(decode(encode(town, card)).card, card);
+  assert.equal(decode(encode(town, { to: 'Mẹ Nguyễn'.normalize('NFD') })).card.to, 'Mẹ Nguyễn'.normalize('NFC')); // some keyboards send the letters and their accents apart
+  const c = { measureText: (t) => ({ width: [...t].reduce((n, ch) => n + (ch > '\u2e80' ? 2 : 1), 0) }) }, text = '亲爱的妈妈，圣诞快乐！我给你盖了一座小镇（真的很小），叫 Junctiondale。有空来玩，记得带围巾。';
+  for (let w = 8; w < 40; w++) {
+    const lines = wrap(c, text, w); assert.equal(lines.join('').replace(/ /g, ''), text.replace(/ /g, ''));
+    for (const l of lines) { assert.ok(c.measureText(l).width <= w); if (w > 13) assert.doesNotMatch(l, /^[，。！）]|（$/); }
+  }
+  assert.deepEqual(wrap(c, '圣诞快乐 to you all', 12), ['圣诞快乐 to', 'you all']); assert.deepEqual(wrap(c, 'I built you a town.\n\nCome!', 11), ['I built you', 'a town.', '', 'Come!']);
+  assert.equal(brush({ to: 'Zoë', msg: 'Joyeux Noël, “maman” — 24!' }), null);
+});

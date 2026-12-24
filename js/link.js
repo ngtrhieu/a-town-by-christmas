@@ -6,7 +6,7 @@ import { DAYS, RAIL, NAMES } from './town.js';
 
 export const LIMIT = { to: 40, from: 40, msg: 280, way: 60 };
 const TAPS = DAYS * 2, SIZE = 4 + (TAPS * 10) / 8;
-const tidy = (v, k) => [...(typeof v === 'string' ? v : '').trim()].slice(0, LIMIT[k]).join('');
+const tidy = (v, k) => [...(typeof v === 'string' ? v : '').normalize('NFC').trim()].slice(0, LIMIT[k]).join('');
 const pack = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unpack = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 

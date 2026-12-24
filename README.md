@@ -68,6 +68,8 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 
 The stamps are photographs of your own town. Whoever opens your link sees your finished town, and your card comes up for them to read. Shaking the globe only stirs the snow. They can look through everything but not change it, watch the town go up again in time with the music (or skip to the end), or press "Build another town" to start their own.
 
+Write in any language: Chinese and Vietnamese have handwriting too, fetched only when a card needs it.
+
 The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 
 ## The town is the arrangement

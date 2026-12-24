@@ -4,7 +4,7 @@ import { WONDERS } from './town.js';
 
 export const W = 1800, H = 1200;
 export const DEFAULT_MSG = 'I built you a town for Christmas. Come and visit whenever you like. Bring a scarf.';
-const HAND = '"Mynerve", "Segoe Print", "Bradley Hand", cursive', TEXT = '"Averia Serif Libre", Georgia, serif';
+const HAND = '"Mynerve", "Segoe Print", "Bradley Hand", "LXGW WenKai TC", "Kaiti SC", "KaiTi", cursive', TEXT = '"Averia Serif Libre", Georgia, serif';
 const PAPER = '#fbf5e9', INK = '#29423f', RED = '#b8362b';
 const blank = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -73,20 +73,34 @@ function bigLetters(c, town, shot, B, w, h) {
   words(c, 'where every day of Advent built something', cx, H - B - 48, 42, '#d9ebdf', { font: TEXT, weight: 400 });
 }
 
-function wrap(c, text, width) {
+// Chinese and Japanese break between any two characters, though never just before a full stop or just after an opening quote. Everybody else breaks at the spaces.
+const HAN = '[\\u2e80-\\u2fff\\u3005-\\u3007\\u3040-\\u9fff\\uf900-\\ufaff\\u{20000}-\\u{3ffff}]', OPEN = '[（「『《〈【〔“‘]*', SHUT = '[，。、！？：；）」』》〉】〕”’…—～,.!?:;)]*';
+const PIECES = new RegExp(`\\s+|${OPEN}${HAN}${SHUT}|(?:(?!${OPEN}${HAN})\\S)+`, 'gu');
+export function wrap(c, text, width) {
   const out = [];
   for (const para of text.split('\n')) {
-    let cur = '';
-    for (const word of para.split(/\s+/)) {
-      const next = cur ? `${cur} ${word}` : word;
+    let cur = '', gap = '';
+    for (const piece of para.match(PIECES) ?? []) {
+      if (!piece.trim()) { gap = cur && ' '; continue; }
+      const next = cur + gap + piece; gap = '';
       if (c.measureText(next).width <= width) { cur = next; continue; }
       if (cur) out.push(cur);
       cur = '';
-      for (const ch of word) { if (c.measureText(cur + ch).width > width) { out.push(cur); cur = ''; } cur += ch; }
+      for (const ch of piece) { if (c.measureText(cur + ch).width > width) { out.push(cur); cur = ''; } cur += ch; }
     }
     out.push(cur);
   }
   return out;
+}
+// Browsers fetch the handwriting for a letter when they first meet it on the page, but not for a picture, so Vietnamese (and Polish, and Greek) has to be asked for.
+// It has no Chinese in it: that comes from another hand, and only when somebody writes some.
+// Null when there is nothing to fetch, or else a promise of whether there is something new to write with.
+const KAI = 'LXGW WenKai TC', known = new Set(); let sheet;
+export function brush(card) {
+  const fresh = [...new Set([card.to, card.from, card.msg, card.way].join(''))].filter((ch) => /[\u0100-\u1fff\u2e80-\u9fff\uf900-\uffef\u{20000}-\u{3ffff}]/u.test(ch) && !known.has(ch)); if (!fresh.length) return null; for (const ch of fresh) known.add(ch);
+  const han = fresh.filter((ch) => ch >= '\u2e80').join(''), rest = fresh.filter((ch) => ch < '\u2e80').join('');
+  if (han) sheet ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${KAI.replace(/ /g, '+')}&display=swap`, onload: done, onerror: fail })));
+  return Promise.all([rest ? document.fonts.load('20px Mynerve', rest) : [], han ? sheet.then(() => document.fonts.load(`20px "${KAI}"`, han)) : []].map((p) => Promise.resolve(p).then((got) => got.length > 0, () => false))).then((got) => got.includes(true)); // without them, whatever the device has
 }
 
 export function drawStamp(c, pic, x, y, w, h, label, tilt = 0) {
