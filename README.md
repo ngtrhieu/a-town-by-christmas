@@ -4,7 +4,7 @@
 
 ![A lit town in a snow globe, with a postcard and a stamp binder beside it on the table](og.jpg)
 
-Here is a snow globe with a mountain, a river and nobody in it. Put down two things a day. By Christmas Eve there is a town in there, and you can post it to someone.
+Shake the globe clean and you have a mountain, a river and nobody in it. Put down two things a day. By Christmas Eve there is a town in there, and you can post it to someone.
 
 ![The same globe early in December, mid-month, near the end, and on Christmas Eve](docs/days.jpg)
 

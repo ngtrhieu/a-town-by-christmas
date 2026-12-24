@@ -35,10 +35,12 @@ const FLAKES = 3400, DRIFT = 420;
 
 // A die, thrown afresh each time: it lies differently and shows another face.
 const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]; let face = 4;
-function dice(c, x, y, size) {
-  face = 2 + (face - 1 + Math.floor(Math.random() * 3)) % 4; const r = size / 2; c.save(); c.translate(x, y); c.rotate((Math.random() - 0.5) * 0.7);
-  c.lineJoin = 'round'; c.lineWidth = 16; for (const [o, col] of [[5, '#7a4a1c'], [0, '#fff6e2']]) { c.fillStyle = c.strokeStyle = col; c.beginPath(); c.rect(-r + 8 + o, -r + 8 + o, size - 16, size - 16); c.fill(); c.stroke(); }
-  c.fillStyle = '#b8362b'; for (const p of PIPS[face]) { c.beginPath(); c.arc((p % 3 - 1) * size * 0.27, (Math.floor(p / 3) - 1) * size * 0.27, size * 0.125, 0, 7); c.fill(); } c.restore();
+function dice(c, x, y, size) { // cut into the brass like the letters: a dark groove, with light on its lower lip
+  face = 2 + (face - 1 + Math.floor(Math.random() * 3)) % 4; const r = size / 2, k = size * 0.2; c.save(); c.translate(x, y); c.lineWidth = size * 0.125;
+  for (const [dx, dy, col] of [[size * 0.03, size * 0.055, '#f7dfa6'], [0, 0, '#5a2410']]) {
+    c.fillStyle = c.strokeStyle = col; c.beginPath(); c.roundRect(-r + dx, -r + dy, size, size, k); c.stroke();
+    for (const p of PIPS[face]) { c.beginPath(); c.arc((p % 3 - 1) * size * 0.25 + dx, (Math.floor(p / 3) - 1) * size * 0.25 + dy, size * 0.092, 0, 7); c.fill(); }
+  } c.restore();
 }
 // What a ski run had better not go through on its way out of the mountain.
 function obstacles({ cells, land, look: { track } , grid }) {
@@ -124,7 +126,7 @@ export class World {
     for (const x of [38, 986]) { c.fillStyle = '#7a4a1c'; c.beginPath(); c.arc(x, 80, 9, 0, 7); c.fill(); }
     if (text) {
       const word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text, 512, 46, 68, { fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: die ? 700 : 860, weight: 1.9 }) ?? {};
-      c.drawImage(word, die ? -58 : 0, 0); if (die) dice(c, 512 - 58 + w / 2 + 90, 80, 96);
+      c.drawImage(word, die ? -58 : 0, 0); if (die) dice(c, 512 - 58 + w / 2 + 84, 80, 78);
     }
     this.gfx.setPlaque(cv);
   }
