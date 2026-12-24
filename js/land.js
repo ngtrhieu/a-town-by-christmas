@@ -87,7 +87,7 @@ export function makeLand(seed, grid) {
   const shelf = (x, z) => { let o = 9; for (let i = 0; i < 4; i++) if (i !== lipSide) o = Math.min(o, gap(x, z, S[i], S[(i + 1) % 4])); return ledge * smooth(0, 0.6, o) * smooth(0.1, 0.4, (x - lipAt[0]) * lipIn[0] + (z - lipAt[1]) * lipIn[1]); };
   peaks.forEach((i) => { h[i] = i === source ? ledge : cone(...grid[i].c); });
   const pads = new Map(peaks.map((i) => [i, grid[i].poly.map((p) => [0, 1].map((k) => grid[i].c[k] + (p[k] - grid[i].c[k]) * 0.68))]));
-  const land = { kind, h, river, peaks, source, built: [], fall: { at: lipAt, in: lipIn, h: ledge } };
+  const land = { kind, h, river, peaks, source, built: [], avoid: [], fall: { at: lipAt, in: lipIn, h: ledge } };
   const hill = (x, z) => {
     if (Math.hypot(x - T[0], z - T[1]) > size) return 0;
     const i = peaks.find((j) => inside(grid[j].poly, x, z)); if (i === undefined) return 0;
@@ -100,10 +100,10 @@ export function makeLand(seed, grid) {
   const corners = new Map();
   grid.forEach((g, i) => g.poly.forEach((p) => { const k = p.map((v) => v.toFixed(3)).join(); const e = corners.get(k) || { p, ok: true }; e.ok &&= kind[i] === 'flat'; corners.set(k, e); }));
   const landings = [...corners.values()].filter((e) => e.ok && Math.hypot(...e.p) < 9).map((e) => e.p);
-  const wet = (p) => course.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.75), known = new Map();
-  land.valley = (i, want = 3.4) => { // about so far away, and not through the river
-    const c = grid[i].c, key = `${i}:${want}`; if (known.has(key)) return known.get(key); let best = null;
-    for (const p of landings) { let s = Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - want) + Math.hypot(...p) * 0.12; for (let k = 1; k <= 10; k++) if (wet([c[0] + (p[0] - c[0]) * k / 10, c[1] + (p[1] - c[1]) * k / 10])) s += 0.8; if (!best || s < best[0]) best = [s, p]; }
+  const wet = (p) => course.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.75), known = new Map(); let stale = '';
+  land.valley = (i, want = 3.4) => { // about so far away, and not through the river, or a house, or a train
+    const c = grid[i].c, key = `${i}:${want}`, now = JSON.stringify(land.avoid); if (now !== stale) { stale = now; known.clear(); } if (known.has(key)) return known.get(key); let best = null;
+    for (const p of landings) { let s = Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - want) + Math.hypot(...p) * 0.12; for (let k = 1; k <= 10; k++) if (wet([c[0] + (p[0] - c[0]) * k / 10, c[1] + (p[1] - c[1]) * k / 10])) s += 0.8; for (const [x, z, o] of land.avoid) { const D = gap(x, z, c, p); if (D < o) s += 0.7; } if (!best || s < best[0]) best = [s, p]; }
     known.set(key, best[1]); return best[1];
   };
   return land;

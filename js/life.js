@@ -11,6 +11,7 @@ const TAU = Math.PI * 2, SIZE = 1.17, R = Math.random;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const some = (list) => list[Math.floor(R() * list.length)];
 const toward = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+const OVER = new Set(['bridge', 'coveredbridge', 'lightbridge', 'ponte']);
 const FROZEN = new Set(['canal', 'castle', 'ship', 'hut', 'aurora', 'houseboat', 'igloo', 'spring', 'bonfire']);
 const TREES = new Set(['pine', 'fir', 'alpine']);
 
@@ -94,13 +95,15 @@ export class Life {
     if (town.taps.length) add('robin', () => this.robin());
     // The mountain.
     const up = grid.filter((_, i) => land.kind[i] === 'peak' && cells[i]).length; // whatever is built up there moves the snow about
-    where('skilift').forEach((i) => add(`lift${i}:${up}`, () => this.lift(i, 3.6, 8, false))); where('cablecar').forEach((i) => add(`cable${i}:${up}`, () => this.lift(i, 5.6, 4, true)));
-    where('lodge', 'hotel').filter((i) => land.kind[i] === 'peak').slice(0, 3).forEach((i) => add(`ski${i}:${up}`, () => this.skiers(i, RUNS.lodge, 3)));
-    where('toboggan').forEach((i) => add(`sled${i}:${up}`, () => this.sleds(i))); where('skijump').forEach((i) => add(`jump${i}:${up}`, () => this.jumpers(i)));
+    const to = (i, ...far) => `${i}:${up}:${far.map((d) => land.valley(i, d).map((v) => v.toFixed(1)))}`; // and whatever is built below moves the end of the run
+    where('skilift').forEach((i) => add(`lift${to(i, 3.6, RUNS.skilift)}`, () => this.lift(i, 3.6, 8, false))); where('cablecar').forEach((i) => add(`cable${to(i, 5.6, RUNS.cablecar)}`, () => this.lift(i, 5.6, 4, true)));
+    where('lodge', 'hotel').filter((i) => land.kind[i] === 'peak').slice(0, 3).forEach((i) => add(`ski${to(i, RUNS.lodge)}`, () => this.skiers(i, RUNS.lodge, 3)));
+    where('toboggan').forEach((i) => add(`sled${to(i, 3.4)}`, () => this.sleds(i))); where('skijump').forEach((i) => add(`jump${to(i, 3.4)}`, () => this.jumpers(i)));
     // The river, between one frozen stretch and the next.
     if (land.river) {
       const { cells: path, span } = land.river, ice = path.filter((i) => FROZEN.has(kind(i))), after = (s) => Math.min(land.river.L - 0.9, ...ice.map((i) => span.get(i)[0]).filter((v) => v > s)), before = (s) => Math.max(0.7, ...ice.map((i) => span.get(i)[1]).filter((v) => v < s));
-      path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') add(`swan${i}:${a.toFixed(1)}:${b.toFixed(1)}`, () => this.swans(a + 0.3, b - 0.3)); });
+      const low = path.filter((i) => cells[i]?.rail || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
+      path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') { const c = up_(s, a), d = down(s, b); add(`swan${i}:${c.toFixed(1)}:${d.toFixed(1)}`, () => this.swans(c + 0.4, d - 0.4)); } });
       { let a = 0.9; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); } a = Math.max(a, to); } }
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
     }

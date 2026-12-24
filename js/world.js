@@ -3,7 +3,7 @@ import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
 import { tracks } from './outdoors.js';
 import { Life, REACT, RUNS, piste } from './life.js';
-import { line, WATERLINE } from './land.js';
+import { line, sideMid, WATERLINE } from './land.js';
 import { HOMES, WATER } from './town.js';
 import { rng } from './grid.js';
 import { BALL } from './render.js';
@@ -33,12 +33,27 @@ export function mood(t) {
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
 const FLAKES = 3400, DRIFT = 420;
 
+// A die, thrown afresh each time: it lies differently and shows another face.
+const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]; let face = 4;
+function dice(c, x, y, size) {
+  face = 2 + (face - 1 + Math.floor(Math.random() * 3)) % 4; const r = size / 2; c.save(); c.translate(x, y); c.rotate((Math.random() - 0.5) * 0.7);
+  c.lineJoin = 'round'; c.lineWidth = 16; for (const [o, col] of [[5, '#7a4a1c'], [0, '#fff6e2']]) { c.fillStyle = c.strokeStyle = col; c.beginPath(); c.rect(-r + 8 + o, -r + 8 + o, size - 16, size - 16); c.fill(); c.stroke(); }
+  c.fillStyle = '#b8362b'; for (const p of PIPS[face]) { c.beginPath(); c.arc((p % 3 - 1) * size * 0.27, (Math.floor(p / 3) - 1) * size * 0.27, size * 0.125, 0, 7); c.fill(); } c.restore();
+}
+// What a ski run had better not go through on its way out of the mountain.
+function obstacles({ cells, land, look: { track } , grid }) {
+  const out = []; if (!land.peaks.length) return out;
+  cells.forEach((c, i) => { if (c && !c.rail && land.kind[i] === 'flat') out.push([...grid[i].c, 0.85]); });
+  track.forEach((t, i) => { if (land.kind[i] === 'peak') return; for (const s of t.sides) { const m = sideMid(grid[i].poly, s); out.push([...m, land.kind[grid[i].near[s]] === 'peak' ? 1 : 0.5]); } out.push([...grid[i].c, 0.5]); });
+  return out;
+}
+
 export class World {
   constructor(gfx) {
     this.gfx = gfx; this.time = 0; this.plots = []; this.actors = []; this.sparks = []; this.day = 0; this.dusk = 0; this.aurora = 0; this.fade = 0; this.hover = -1; this.k = 1; this.life = new Life(this); this.table = new Table(this);
     this.weather(); this.base(); this.lit = -1;
     this.meshes = {};
-    this.plaqueText = null;
+    this.plaqueText = null; this.sealed = true; // whether the name is past changing
   }
   make(fn) { const b = new Builder(); fn(b); return this.gfx.mesh(b.data); }
 
@@ -101,19 +116,22 @@ export class World {
       b.at(x * 10.36, -2.2, z * 10.36, () => { b.at(0, 0, 0, () => b.lathe([[0.25, 0], [0.27, 0.07], [0.19, 0.09]], 14, '#d9a441', MAT.metal), { rx: Math.PI / 2 - 0.35 }); b.ball(0, 0, 0.07, 0.19, i < day ? (i % 2 ? '#ffc766' : '#ff7a4a') : '#4a2024', i < day ? MAT.bulb : MAT.bare, 0, 12); }, { ry: a });
     } }) };
   }
-  name(text) {
-    if (text === this.plaqueText) return; this.plaqueText = text;
+  name(text) { // with a die beside it, while the name is yours to change
+    const key = `${text}|${this.sealed}`; if (key === this.plaqueText) return; this.plaqueText = key; const die = text && !this.sealed;
     const cv = Object.assign(document.createElement('canvas'), { width: 1024, height: 160 }), c = cv.getContext('2d');
     const g = c.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#f0cf86'); g.addColorStop(0.5, '#d8a64c'); g.addColorStop(1, '#b98232');
     c.fillStyle = g; c.fillRect(0, 0, 1024, 160); c.strokeStyle = '#7a4a1c'; c.lineWidth = 5; c.strokeRect(14, 14, 996, 132);
     for (const x of [38, 986]) { c.fillStyle = '#7a4a1c'; c.beginPath(); c.arc(x, 80, 9, 0, 7); c.fill(); }
-    if (text) drawWord(c, text, 512, 46, 68, { fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: 860, weight: 1.9 });
+    if (text) {
+      const word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text, 512, 46, 68, { fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: die ? 700 : 860, weight: 1.9 }) ?? {};
+      c.drawImage(word, die ? -58 : 0, 0); if (die) dice(c, 512 - 58 + w / 2 + 90, 80, 96);
+    }
     this.gfx.setPlaque(cv);
   }
 
   // ---------- the town ----------
   show(town, { pop = true } = {}) {
-    const fresh = this.town !== town; this.town = town; town.land.built = town.land.peaks.filter((i) => town.cells[i] && town.cells[i].kind !== 'tunnel'); const levelled = town.land.built.join();
+    const fresh = this.town !== town; this.town = town; town.land.built = town.land.peaks.filter((i) => town.cells[i] && town.cells[i].kind !== 'tunnel'); town.land.avoid = obstacles(town); const levelled = town.land.built.join();
     if (fresh) { this.k = town.scale; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.levelled = levelled; this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
     else if (levelled !== this.levelled) { this.levelled = levelled; this.terrain(town); this.outline(); }
     const { looks, track } = town.look, { land } = town, lanes = land.built.filter((i) => RUNS[town.cells[i].kind] || ['toboggan', 'skijump'].includes(town.cells[i].kind)).map((i) => (RUNS[town.cells[i].kind] ? piste(town, i, RUNS[town.cells[i].kind]) : [...Array(12)].map((_, k) => { const c = town.grid[i].c, p = land.valley(i, 3.4); return [0, 1].map((v) => c[v] + (p[v] - c[v]) * k / 11); })));

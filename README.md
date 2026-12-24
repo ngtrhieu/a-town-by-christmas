@@ -23,9 +23,9 @@ Materials change each other, and order matters: a light on a pine is a Christmas
 | Pine | a pine | an alpine wood | a bridge |
 | Ice | a pond | a toboggan run | a skating canal |
 | Light | a lamp | a ski lift | floating lanterns |
-| Track | a railway | a tunnel | a railway bridge |
+| Track | a railway | stops at the foot, and the train goes in | a railway bridge |
 
-**The train** comes once the track makes a loop, or runs from one edge of the globe to another. There is only one, it takes the longest way round it can find, and it never backs up. Track that leads nowhere waits. Lines may cross.
+**The train** comes once the track makes a loop, or runs from one way out to another: the edge of the globe, or the mountain. There is only one, it takes the longest way round it can find, and it never backs up. Track that leads nowhere waits. Lines may cross. A railway bridge needs the river to itself, and nobody lays track across a pond.
 
 There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
@@ -45,7 +45,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Zoom | pinch, or scroll | |
 | Move along, once you are close | drag with two fingers, or the middle button | |
 | Undo | the tray | `Z` |
-| Rename the town | tap the nameplate | Tab to "rename" |
+| Rename the town | tap the nameplate, or the die on it | Tab to "rename" |
 | Sound: high, low, off | the switch on the stand | Tab to "sound" |
 | Read the card, open the binder | tap them | Tab to them |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |

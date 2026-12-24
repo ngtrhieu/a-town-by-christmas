@@ -61,7 +61,7 @@ export const WONDERS = [
   ['skaters', 'The Skating Rink', 'Three ponds in a row are begging for it.'],
   ['reindeer', 'The Reindeer', 'They only trust a real forest: three plots of pine.'],
   ['market', 'The Christmas Market', 'Leave an empty plot with houses on three sides.'],
-  ['railway', 'The Railway', 'Lay track in a loop, or from one edge of the world to another.'],
+  ['railway', 'The Railway', 'Lay track in a loop, or from one way out of the world to another.'],
   ['fireworks', 'The Fireworks', 'Three lamps side by side. Stand back.'],
   ['sleigh', 'The Sleigh', 'Finish the twenty-fourth day.'],
   ['lodge', 'The Ski Lodge', 'A house with its feet in the mountain.'],
@@ -82,8 +82,8 @@ export const WONDERS = [
   ['swanboat', 'The Swan Boat', 'A second light on the river, for two.'],
   ['station', 'The Station', 'A house beside the track. The train will stop.'],
   ['lightarch', 'The Tunnel of Lights', 'Light the line.'],
-  ['icearch', 'The Ice Arch', 'Track and ice. Mind your hat.'],
-  ['tunnel', 'The Mountain Tunnel', 'The railway does not go round.'],
+  ['icearch', 'The Ice Arch', 'Track first, then ice. Mind your hat.'],
+  ['tunnel', 'The Mountain Tunnel', 'Bring the railway to the foot of the mountain.'],
   ['trestle', 'The Railway Bridge', 'The railway does not get its feet wet.'],
   ['crossing', 'The Crossing', 'Two lines, one plot, four ways out.'],
   ['roundtrip', 'The Round Trip', 'Bring the railway back to where it began.'],
@@ -134,6 +134,18 @@ export class Town {
     const kind = MIX[now.kind]?.[mat];
     return kind ? { kind, n: now.n } : null;
   }
+
+  // Why something may not be built here, or null. Links made before these rules may hold such things, so
+  // only the builder is refused: place() still takes them.
+  why(cell, mat) {
+    const now = this.cells[cell], land = this.land.kind[cell]; if (this.edition === 1) return null;
+    if (land === 'river' && now?.rail && mat !== RAIL) return 'The railway bridge needs the river to itself.';
+    if (mat !== RAIL || now?.rail) return null;
+    if (land === 'peak') return 'No digging. Track goes up to the mountain, not under it.';
+    if (land === 'river' && now) return 'A railway bridge needs an empty stretch of river.';
+    return now?.kind === 'pond' ? 'Not across the ice. Lay the track first, then the ice.' : null;
+  }
+  offer(cell, mat) { return this.why(cell, mat) ? null : this.after(cell, mat); }
 
   track(now, land) {
     if (now?.rail) return now.rail < 2 ? { ...now, rail: 2 } : null;
@@ -204,7 +216,7 @@ export class Town {
     if (this.edition === 1) { if (homes.length >= 6) wonders.set('railway', homes[0]); } else if (cells.some((c) => c?.rail)) {
       track = tiles(this); lines = routes(this, track);
       const first = (id, test) => { const i = cells.findIndex((c, k) => c && test(c, k)); if (i >= 0) wonders.set(id, i); };
-      first('tunnel', (c, k) => c.rail && land.kind[k] === 'peak'); first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
+      first('tunnel', (c, k) => c.rail && (land.kind[k] === 'peak' || land.kind[grid[k].near[track.get(k).exit]] === 'peak')); first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
       first('express', (c) => c.rail === 2); first('crossing', (_, k) => track.get(k)?.sides.length === 4);
       if (lines[0]) wonders.set('railway', lines[0].cells[0]);
       if (lines[0]?.loop) wonders.set('roundtrip', lines[0].cells[0]);
@@ -250,14 +262,15 @@ export class Town {
   }
 }
 
-// A town nobody planned: a railway from one side of the world to the other, and plausible taps
+// A town nobody planned: a railway from one side of the world to the other or into the mountain, and plausible taps
 // around it that lean towards making wonders.
-export const SAMPLES = [430, 391, 690, 729, 755]; // the towns on the title screen
+export const SAMPLES = [661, 261, 760, 830, 857]; // the towns on the title screen
 export function dream(seed) {
   const town = new Town(seed), r = rng(seed + 5), { grid, land } = town, luck = grid.map(() => r());
   const angle = (i) => Math.atan2(grid[i].c[1], grid[i].c[0]), up = angle(land.peaks[0]), turn = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
   const gate = (a) => grid.map((_, i) => i).filter((i) => grid[i].near.includes(-1) && land.kind[i] === 'flat').sort((p, q) => turn(angle(p), a) - turn(angle(q), a))[0];
-  const line = way(grid, gate(up + 1.6 + r() * 0.8), gate(up - 1.6 - r() * 0.8), (j) => 1 + luck[j] * 1.5 + (land.kind[j] === 'river' ? 2.5 : 0) + (grid[j].near.includes(-1) ? 1.5 : 0));
+  const into = r() < 0.5, cost = (j) => (land.kind[j] === 'peak' || (into && j === land.river.cells[0]) ? 99 : 1 + luck[j] * 1.5 + (land.kind[j] === 'river' ? 2.5 : 0) + (grid[j].near.includes(-1) ? 1.5 : 0));
+  const line = way(grid, gate(up + 1.6 + r() * 0.8), into ? land.peaks[0] : gate(up - 1.6 - r() * 0.8), cost).filter((i) => land.kind[i] !== 'peak');
   const halt = line.filter((i) => land.kind[i] === 'flat').sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c))[0], todo = [...line.map((i) => [i, RAIL]), [halt, 0]];
   while (!town.done) {
     if (todo.length && town.taps.length >= 6 && town.taps.length % 3 === 0) { town.place(...todo.shift()); continue; }
@@ -265,8 +278,8 @@ export function dream(seed) {
     const used = [0, 0, 0, 0], built = town.taps.filter(([, m]) => m < RAIL).length;
     town.taps.forEach(([, m]) => m < RAIL && used[m]++);
     for (let i = 0; i < grid.length; i++) for (let m = 0; m < 4; m++) {
-      if (line.includes(i) && land.kind[i] !== 'peak') continue;
-      const next = town.after(i, m);
+      if (line.includes(i)) continue;
+      const next = town.offer(i, m);
       if (!next) continue;
       const near = grid[i].near, now = town.cells[i], wild = land.kind[i] !== 'flat';
       const alike = near.filter((j) => j >= 0 && town.cells[j]?.kind === next.kind).length;

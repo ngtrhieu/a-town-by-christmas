@@ -57,16 +57,43 @@ test('materials combine by order, and the land has its say', () => {
   assert.equal(make('peak', L, L), 'cablecar'); assert.equal(make('peak', H, H, H), 'hotel'); assert.equal(make('river', P, P), 'coveredbridge'); assert.equal(make('flat', T, H), 'station'); assert.equal(make('flat', H, T), 'station');
 });
 
-test('one train, and only on a loop or right across the globe', () => {
+test('one train, and only on a loop or from one way out to another', () => {
   for (let seed = 0; seed < 40; seed++) {
-    const { grid, land } = new Town(seed), flat = plots(new Town(seed), 'flat'), inside = flat.filter((i) => !grid[i].near.includes(-1)), rim = flat.find((i) => grid[i].near.includes(-1) && grid[i].near.some((j) => inside.includes(j)));
-    assert.equal(lay(new Town(seed), [inside[0]]).length, 0, 'a scrap of track in the middle of nowhere');
-    assert.equal(lay(new Town(seed), [rim, grid[rim].near.find((j) => inside.includes(j))]).length, 0, 'in from the edge, and no way out');
-    const across = dream(seed).look.lines; assert.ok(across.length <= 1); if (across[0] && !across[0].loop) for (const end of [0, across[0].L]) assert.ok(Math.hypot(...across[0].at(end)) > 8.5, `seed ${seed}: a line that ends in the middle of town`);
+    const { grid, land } = new Town(seed), flat = plots(new Town(seed), 'flat'), inside = flat.filter((i) => !grid[i].near.includes(-1)), hill = (i) => grid[i].near.some((j) => land.kind[j] === 'peak'), clear = inside.filter((i) => !hill(i)), rim = flat.find((i) => grid[i].near.includes(-1) && !hill(i) && grid[i].near.some((j) => clear.includes(j)));
+    assert.equal(lay(new Town(seed), [clear[0]]).length, 0, 'a scrap of track in the middle of nowhere');
+    assert.equal(lay(new Town(seed), [rim, grid[rim].near.find((j) => clear.includes(j))]).length, 0, 'in from the edge, and no way out');
+    const across = dream(seed).look.lines; assert.ok(across.length <= 1); if (across[0] && !across[0].loop) for (const end of [0, across[0].L]) assert.ok(Math.hypot(...across[0].at(end)) > 8.5 || land.at(...across[0].at(end)) > 0, `seed ${seed}: a line that ends in the middle of town`);
     let ring = null; for (const a of inside) for (const b of grid[a].near) for (const c of grid[b]?.near ?? []) for (const d of grid[c]?.near ?? []) if (!ring && new Set([a, b, c, d]).size === 4 && [b, c, d].every((i) => inside.includes(i)) && grid[d].near.includes(a)) ring = [a, b, c, d];
     if (ring) { const [loop] = lay(new Town(seed), ring); assert.equal(loop.loop, true); assert.equal(loop.cells.length, 4); assert.equal(new Set([...ring, rim]).size > 4 ? lay(new Town(seed), [...ring, rim]).length : 1, 1, 'never a second train'); }
     assert.ok(land);
   }
+});
+
+test('the train comes out of the mountain, and nobody digs under it', () => {
+  let ran = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const { grid, land } = new Town(seed), hill = (j) => land.kind[j] === 'peak', feet = plots(new Town(seed), 'flat').filter((i) => grid[i].near.some(hill) && !grid[i].near.includes(-1));
+    for (const a of feet) for (const b of feet) if (a < b && grid[a].near.includes(b)) { // two plots side by side at the foot: in at one, out at the other
+      const [line] = lay(new Town(seed), [a, b]); assert.ok(line && !line.loop); ran++;
+      for (const s of [0, line.L]) assert.ok(land.peaks.some((p) => Math.hypot(grid[p].c[0] - line.at(s)[0], grid[p].c[1] - line.at(s)[1]) < 1.7), `seed ${seed}: a train out of thin air`);
+      assert.ok(new Town(seed, [[a, T]]).found.has('tunnel'));
+    }
+    for (const p of land.peaks) for (const before of [[], [H], [L]]) assert.equal(new Town(seed, before.map((m) => [p, m])).offer(p, T), null);
+    const [spring] = land.river.cells, { exit } = new Town(seed, [[spring, T]]).look.track.get(spring); assert.notEqual(exit, land.river.sides.get(spring)[0], 'not into the waterfall');
+  }
+  assert.ok(ran > 40);
+});
+
+test('no two things in one place', () => {
+  const t = (land, ...mats) => { const town = new Town(3), at = plots(town, land)[2]; mats.forEach((m) => town.place(at, m)); return (m) => [!!town.offer(at, m), !!town.why(at, m)]; };
+  for (const m of ALL) { assert.deepEqual(t('river', T)(m), [false, true]); assert.deepEqual(t('river', m)(T), [false, true]); }
+  assert.deepEqual(t('river')(T), [true, false]); assert.deepEqual(t('river', T)(T), [true, false]); assert.deepEqual(t('flat', I)(T), [false, true]); assert.deepEqual(t('flat', T)(I), [true, false]);
+  for (let seed = 0; seed < 12; seed++) { const town = dream(seed), { land } = town; town.cells.forEach((c, i) => { if (c?.rail) assert.ok(land.kind[i] === 'river' ? c.kind === 'trestle' : land.kind[i] === 'flat' && c.kind !== 'pond', `seed ${seed}: ${c.kind} and track`); }); }
+});
+
+test('towns from before these rules keep what they had', () => {
+  const { grid, land } = new Town(5), p = land.peaks.find((i) => grid[i].near.filter((j) => land.kind[j] === 'flat').length), f = grid[p].near.find((j) => land.kind[j] === 'flat'), wet = land.river.cells[2];
+  const old = new Town(5, [[p, T], [f, T], [wet, I], [wet, T], [p, H]]); assert.equal(old.taps.length, 5); assert.deepEqual([old.cells[p].kind, old.cells[p].rail, old.cells[wet].kind, old.cells[wet].rail], ['lodge', 1, 'canal', 1]); assert.ok(old.found.has('tunnel'));
 });
 
 test('trains stay on the ground plan, whatever is laid', () => {

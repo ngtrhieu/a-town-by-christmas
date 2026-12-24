@@ -121,20 +121,20 @@ let cursor = -1;
 const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
 const HINTS = {
   0: 'Tap the snow to build. Two things go up each day.', 1: 'Try building on top of something. Light on a pine is a Christmas tree.', 3: 'The mountain and the river turn everything into something else.',
-  5: 'Lay track from one edge to another, or in a loop, and the train will come.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
+  5: 'A loop of track brings a train. So does track from edge to mountain.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
   20: 'Not the right name? Tap the plate on the stand.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
 };
 function build(cell) {
   if (state !== 'play' || cell < 0 || town.done) return;
-  const res = town.place(cell, mat);
-  if (!res) { song.no(); world.poke(cell); hint('It does not want one of those. Try another spot, or another material.'); return; }
+  const why = town.why(cell, mat), res = why ? null : town.place(cell, mat);
+  if (!res) { song.no(); world.poke(cell); hint(why ?? 'It does not want one of those. Try another spot, or another material.'); return; }
   world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.taps.length] ?? '');
   song.join(mat); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
   world.point(-1); found(res.fresh.filter((id) => id !== 'sleigh'));
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  town = new Town(seed); gift = null; document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
+  world.sealed = false; town = new Town(seed); gift = null; document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname); if (held) down();
   shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
 }
@@ -276,7 +276,7 @@ canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercanc
 // A tap: something on the table, or something to build, or somebody to say hello to.
 function press(e) {
   const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](); return; } if (state === 'shaken') return;
-  const cell = plotAt(e); if (state === 'play' && mat >= 0 && cell >= 0 && (town.after(cell, mat) || !town.cells[cell])) { build(cell); return; }
+  const cell = plotAt(e); if (state === 'play' && mat >= 0 && cell >= 0 && (town.offer(cell, mat) || town.why(cell, mat) || !town.cells[cell])) { build(cell); return; }
   const cam = eye(), who = world.meet(cam.pos, rayOf(cam, ...at(e))); if (who) { world.life.touch(who); return; } if (cell < 0) return;
   if (state === 'play' && mat >= 0) build(cell); else world.poke(cell);
 }
@@ -287,7 +287,7 @@ const zoom = (k, px = innerWidth / 2, py = innerHeight / 2) => {
 const aimAt = (p) => { const l = Math.hypot(...p), k = l > 7.2 ? 7.2 / l : 1; view.at = p.map((v) => v * k); };
 function slide(dx, dy) { const z = Math.min(1, (view.zoom - 1) / 1.6); if (z < 0.03) return; const u = (2 * FOV * far()) / view.zoom / innerHeight / Math.max(0.3, z), c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
-function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.after(cell, mat))); }
+function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.offer(cell, mat))); }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
 addEventListener('keydown', (e) => {
   if (state !== 'play' || document.querySelector('dialog[open]') || e.ctrlKey && e.key !== 'z' || e.metaKey && e.key !== 'z') return;
