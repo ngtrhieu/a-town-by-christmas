@@ -13,7 +13,7 @@ Shake the globe clean and you have a mountain, a river and nobody in it. Put dow
 1. Shake the globe: shake your phone, or drag hard back and forth three times.
 2. Pick a material: **house**, **pine**, **ice**, **light** or **track**.
 3. Tap the snow. Then try tapping something you already built, or the mountain, or the river.
-4. After day 24, pick up the postcard and write on it. Tap the stamp to post it: that makes the link to send.
+4. After day 24, pick up the postcard and write on it. Tap the empty corner to stamp and postmark it: that makes the link to send.
 
 Materials change each other, and order matters: a light on a pine is a Christmas tree, and a house on a light is not a light on a house. The land has its say too, and most things can be built up further.
 
@@ -35,7 +35,7 @@ There are 48 wonders to find. The stamp binder keeps a riddle for each.
 
 Two of the same side by side make a place of it: lamps become a park, carousels a fair, clock towers a square with a town hall and a library. And no two houses, trees or snowmen are quite alike.
 
-What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Shake the globe and everybody falls over.
+What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Look up now and then too, for a shooting star, a visit from the northern lights or a flurry of snow. Shake the globe and everybody falls over.
 
 ## On the table
 

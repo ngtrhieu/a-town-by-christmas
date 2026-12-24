@@ -11,7 +11,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 `;
 const COMMON = `
 uniform vec3 uCam, uSun, uSunCol, uAmbS, uAmbG, uSkyT, uSkyB, uRoomT, uRoomB;
-uniform float uTime, uNight, uSnow, uAurora;
+uniform float uTime, uNight, uSnow, uAurora, uHue;
 const vec3 BC = vec3(0., ${BALL.y.toFixed(1)}, 0.); const float BR = ${BALL.r.toFixed(1)};
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -107,7 +107,7 @@ void main(){
   vec3 c = alb*(sun+amb+lamp*(.10+.9*uNight)) + emit;
   vec3 H = normalize(V+uSun); c += uSunCol*spec*pow(max(dot(N,H),0.),shine)*sh;
   if (refl>0.) { float f = refl+(1.-refl)*pow(1.-clamp(dot(N,V),0.,1.),4.)*.6; vec3 r = env(reflect(-V,N)); if (m==6||m==11) r = mix(r, vec3(dot(r,vec3(.34))), .75)+vec3(.05,.03,.01); c = mix(c, r*(m==6||m==11?alb*1.9:vec3(1.)), f*(m==6||m==11?.75:.7)); if (m==5&&N.y>.9) c += glow*.35*uNight; }
-  if (uAurora>0. && N.y>.2) c += alb*vec3(.05,.42,.27)*uAurora*uNight*N.y*.35*inside*(.7+.3*sin(vP.x*.5+uTime*.6));
+  if (uAurora>0. && N.y>.2) c += alb*mix(vec3(.05,.42,.27),vec3(.42,.14,.30),uHue)*uAurora*uNight*N.y*.35*inside*(.7+.3*sin(vP.x*.5+uTime*.6));
   // the water in the globe is very slightly milky
   float far = clamp((dot(vP-BC, normalize(uCam-BC))*-1.+6.)/20.,0.,1.); c = mix(c, mix(uSkyB,uSkyT,.35), far*.22*inside);
   o = vec4(any(isnan(c))||any(isinf(c)) ? vec3(0.) : clamp(c,0.,24.),1.); // one bad pixel would spread through the bloom
@@ -158,7 +158,7 @@ void main(){
     vec3 md=normalize(vec3(.30,.56,-.77)); float mo=dot(qr,md); // the moon
     s+=uNight*(smoothstep(.9925,.9938,mo)*vec3(.80,.77,.66)*(.78+.3*noise(qr.xy*22.))+vec3(.35,.42,.6)*pow(max(mo,0.),40.)*.5);
     vec2 hz=vec2(atan(q.x,q.z)*4.,0.); float hill=.35+fbm(hz)*1.9; s=mix(s,mix(uSkyB,uAmbS,.45)*.86,smoothstep(hill+.12,hill-.12,p.y)*.8);
-    if (uAurora>0.) { float a=atan(q.x,q.z); for(int i=0;i<3;i++){ float k=float(i); float y=.12+.13*k+.09*sin(a*2.+uTime*.13+k*2.)+.05*sin(a*5.-uTime*.2+k); float d=q.y-y; float cur=smoothstep(0.,.03,d)*exp(-d*(5.5-k)); float ray_=.55+.45*noise(vec2(a*26.+sin(uTime*.2+k)*3.,uTime*.25+k*9.)); s+=mix(vec3(.10,1.,.55),vec3(.55,.25,1.),clamp(d*3.2,0.,1.))*cur*ray_*uAurora*(.12+.6*uNight); } }
+    if (uAurora>0.) { float a=atan(q.x,q.z); for(int i=0;i<3;i++){ float k=float(i); float y=.12+.13*k+.09*sin(a*2.+uTime*.13+k*2.)+.05*sin(a*5.-uTime*.2+k); float d=q.y-y; float cur=smoothstep(0.,.03,d)*exp(-d*(5.5-k)); float ray_=.55+.45*noise(vec2(a*26.+sin(uTime*.2+k)*3.,uTime*.25+k*9.)); s+=mix(mix(vec3(.10,1.,.55),vec3(1.,.28,.52),uHue),mix(vec3(.55,.25,1.),vec3(.22,.50,1.),uHue),clamp(d*3.2,0.,1.))*cur*ray_*uAurora*(.12+.6*uNight); } }
     c=mix(c,s,.9);
   } }
   o=vec4(c,1.);
@@ -335,7 +335,7 @@ export class Renderer {
     const yaw = cam.yaw, turn = ([x, y, z]) => [Math.cos(yaw) * x + Math.sin(yaw) * z, y, -Math.sin(yaw) * x + Math.cos(yaw) * z];
     const sun = norm(turn(L.sun)), sF = sun.map((v) => -v), sR = norm(crs(sF, [0, 1, 0])), sU = crs(sR, sF);
     const sunVP = mat.mul(mat.ortho(10.4, 10.4, 1, 50), mat.view(sR, sU, sF, [sun[0] * 24, sun[1] * 24 + 2, sun[2] * 24]));
-    const base = { uCam: cam.pos, uSun: sun, uSunCol: L.sunCol, uAmbS: L.ambS, uAmbG: L.ambG, uSkyT: L.skyT, uSkyB: L.skyB, uRoomT: L.roomT, uRoomB: L.roomB, uTime: scene.time, uNight: L.night, uSnow: scene.snow, uAurora: scene.aurora };
+    const base = { uCam: cam.pos, uSun: sun, uSunCol: L.sunCol, uAmbS: L.ambS, uAmbG: L.ambG, uSkyT: L.skyT, uSkyB: L.skyB, uRoomT: L.roomT, uRoomB: L.roomB, uTime: scene.time, uNight: L.night, uSnow: scene.snow, uAurora: scene.aurora, uHue: scene.hue ?? 0 };
     const rays = { uF: cam.F, uR: cam.R, uU: cam.U, uTan: cam.tan, uShift: cam.shift, uYaw: yaw };
 
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE);

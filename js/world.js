@@ -256,7 +256,8 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     const n = FLAKES; this.f = { p: new Float32Array(n * 3), v: new Float32Array(n * 3), s: new Float32Array(n), up: new Uint8Array(n), q: new Float32Array(n) };
     for (let i = 0; i < n; i++) { this.f.s[i] = 0.05 + Math.random() ** 3 * 0.09; this.f.q[i] = Math.random() * TAU; if (i < DRIFT) this.release(i, Math.random()); }
     this.clouds = [...Array(130)].map(() => ({ a: Math.random() * TAU, d: Math.sqrt(Math.random()) * 8, y: Math.random() * 11, s: 4 + Math.random() * 3.4, w: 0.6 + Math.random() }));
-    this.wind = 0; this.air = DRIFT; this.settled = 1;
+    this.wind = 0; this.air = DRIFT; this.settled = 1; this.drift = DRIFT;
+    const R = Math.random; this.sky = { star: 5 + R() * 6, more: 0, lights: 22 + R() * 25, glow: 0, snow: 45 + R() * 40, fall: 0 }; this.meteors = []; this.hue = 0; this.tint = 0;
   }
   release(i, high = 1) { const a = Math.random() * TAU, y = high * 12.6 + 0.3, R = Math.sqrt(Math.max(0, 92 - (y - BALL.y) ** 2)) * Math.sqrt(Math.random()), f = this.f; f.p.set([Math.cos(a) * R, y, Math.sin(a) * R], i * 3); f.v.set([0, -0.8, 0], i * 3); f.up[i] = 1; }
   stir(power) {
@@ -264,6 +265,19 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     this.wind = Math.min(3.2, this.wind + power); const f = this.f;
     for (let i = 0; i < FLAKES; i++) if (!f.up[i] && Math.random() < power * 0.75) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 8.4; f.p.set([Math.cos(a) * d, 0.1 + Math.random() * 1.5, Math.sin(a) * d], i * 3); f.v.set([Math.random() * 2 - 1, 2 + Math.random() * 7 * Math.min(1.6, power), Math.random() * 2 - 1], i * 3); f.up[i] = 1; }
   }
+  // Now and then: a shooting star, a visit from the northern lights, a flurry of snow. Nothing falls from a sky that is still light.
+  skies(dt) {
+    const s = this.sky, R = Math.random; if (this.calm) { this.meteors.length = 0; s.star = s.snow = 9; }
+    if (this.dusk > 0.5 && (s.star -= dt) < 0) { if (!s.more && R() < 0.14) s.more = 5 + Math.floor(R() * 4); if (s.more) s.more--; s.star = s.more ? 0.25 + R() * 0.5 : 16 + R() * 28; this.shoot(); }
+    if (s.glow > 0) s.glow -= dt; else if (this.dusk > 0.35 && (s.lights -= dt) < 0) { s.glow = 20 + R() * 12; s.lights = 45 + R() * 50; this.tint = R() < 0.4 ? 0 : 0.35 + R() * 0.65; }
+    if (s.fall > 0) s.fall -= dt; else if ((s.snow -= dt) < 0) { s.fall = 14 + R() * 10; s.snow = 60 + R() * 60; }
+    const own = this.wantAurora || 0; this.lit = s.glow > 0 ? 0.85 + own * 0.45 : own; this.hue += ((s.glow > 0 ? this.tint : 0) - this.hue) * (1 - Math.exp(-dt * 0.5));
+    this.drift += ((s.fall > 0 ? DRIFT + (FLAKES - DRIFT) * 0.3 : DRIFT) - this.drift) * (1 - Math.exp(-dt * 0.4));
+    this.meteors = this.meteors.filter((m) => {
+      const n = 5; for (let i = 0; i < n; i++) { m.t += dt / n; const a = m.a + m.da * m.t, e = m.e + m.de * m.t, c = Math.cos(e) * 9.1, k = 1 / this.k, f = Math.sin(Math.PI * clamp(m.t / m.life)) ** 0.6; this.sparks.push({ x: Math.sin(a) * c * k, y: (BALL.y + Math.sin(e) * 9.1) * k, z: Math.cos(a) * c * k, vx: 0, vy: 0, vz: 0, g: 0, life: 0.55, max: 0.55, size: 0.1 + 0.05 * f, col: [1.5 * f, 1.7 * f, 2.2 * f], a: 0, drag: 0, star: true }); }
+      return m.t < m.life; });
+  }
+  shoot() { const R = Math.random, [x, , z] = this.from ?? [0, 0, 1], way = R() < 0.5 ? -1 : 1; this.meteors.push({ t: 0, life: 0.6 + R() * 0.5, a: Math.atan2(-x, -z) - way * (0.1 + R() * 0.75), da: way * (0.7 + R() * 0.5), e: 0.62 + R() * 0.3, de: -0.25 - R() * 0.3 }); } // across the far side of the glass, where it can be seen
   blow(dt) {
     const { p, v, up, q } = this.f, t = this.time, E = this.wind; let air = 0;
     const k = 1 - Math.exp(-dt * (1.1 + E)), rest = [];
@@ -277,8 +291,8 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
       if (d > 9.6) { const s = 9.6 / d; p[o] *= s; p[o + 1] = BALL.y + (p[o + 1] - BALL.y) * s; p[o + 2] *= s; }
       if (p[o + 1] < 0.08) { if (E < 0.5) up[i] = 0; else { p[o + 1] = 0.1; v[o + 1] = 2 + E * 2; } }
     }
-    this.wind *= Math.exp(-dt / 1.9); if (air < DRIFT) rest.forEach((i) => this.release(i, 0.75 + Math.random() * 0.25));
-    this.air = air; const want = 1 - clamp((air - DRIFT) / (FLAKES - DRIFT) * 1.15); this.settled += (want - this.settled) * (1 - Math.exp(-dt * (want < this.settled ? 5 : 1.2)));
+    this.wind *= Math.exp(-dt / 1.9); if (air < this.drift) rest.forEach((i) => this.release(i, 0.75 + Math.random() * 0.25));
+    this.air = air; const want = 1 - clamp((air - this.drift - 2) / (FLAKES - this.drift) * 1.15); this.settled += (want - this.settled) * (1 - Math.exp(-dt * (want < this.settled ? 5 : 1.2)));
   }
   dust(x, y, z, n) { for (let i = 0; i < n && this.sparks.length < 2400; i++) { const a = Math.random() * TAU, s = Math.random() * 0.8; this.sparks.push({ x, y: y + 0.05, z, vx: Math.cos(a) * s, vy: 0.4 + Math.random() * 1.1, vz: Math.sin(a) * s, g: -4, life: 0.6, max: 0.6, size: 0.07 + Math.random() * 0.09, col: [0.9, 0.93, 1], a: 0.75, drag: 1.5 }); } }
   // Steam from the funnel: a fat puff at every beat of the wheels, and a wisp in between.
@@ -312,7 +326,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
 
   // ---------- time passes ----------
   update(dt, light) {
-    this.time += dt; this.dusk += (light - this.dusk) * (1 - Math.exp(-dt * 1.6)); this.aurora += ((this.wantAurora || 0) - this.aurora) * (1 - Math.exp(-dt)); this.light = mood(this.dusk);
+    this.time += dt; this.dusk += (light - this.dusk) * (1 - Math.exp(-dt * 1.6)); this.skies(dt); this.aurora += (this.lit - this.aurora) * (1 - Math.exp(-dt * 0.6)); this.light = mood(this.dusk);
     this.blow(dt); this.life.update(dt); for (const p of this.plots) { p.spun = (p.spun ?? 0) + p.boost * dt * 2; p.boost *= Math.exp(-dt * 0.9); }
     for (const a of this.actors) if (a.kind === 'walker') this.walk(a, dt);
     for (const p of this.plots) for (const s of p.smokes) {
@@ -366,7 +380,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * (s.quick ?? 4))); if (s.a) { const c = s.col ? white : white.map((v) => v * (s.tone ?? 0.85)), a = s.a * k; add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
     const { p, s, up } = this.f; for (let i = 0; i < FLAKES; i++) if (up[i]) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i], white[0], white[1], white[2], 0.92);
     const room = trs(0, 0, 0, yaw), on = this.table.items(room, still); clear.push(...on.clear);
-    return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, fade: this.fade };
+    return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, hue: this.hue, fade: this.fade };
   }
 
   // Which plot does this ray hit? Tall things count, not only the ground they stand on.
