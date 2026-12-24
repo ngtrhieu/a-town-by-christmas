@@ -2,11 +2,12 @@
 import { MAT, mix, trs } from './mesh.js';
 import { MODELS, conifer, person, garland, edge, V, mid, pick, windowAt, doorAt, eaveBulbs, gable, hip, chimney, lampPost, lampStone, bench, present, TAU, TRIM, WOOD, DARK, GOLD, RED, GREEN, SNOW, STONE, WALLS, ROOFS, BULBS } from './models.js';
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
-import { portalAt } from './rail.js';
+import { portalAt, rise, isUp, RISE } from './rail.js';
 import { rng } from './grid.js';
+import { HOMES } from './town.js';
 
 const ROCK = '#6f6a72';
-const along = (pts, t) => { const L = line(pts), p = L.at(L.L * t), d = L.dir(Math.min(L.L - 0.05, Math.max(0.05, L.L * t)), 0.05); return { x: p[0], z: p[1], d, ry: Math.atan2(d[0], d[1]) }; };
+const along = (pts, t) => { const L = line(pts), p = L.at(L.L * t), d = L.dir(Math.min(L.L - 0.05, Math.max(0.05, L.L * t)), 0.05); return { x: p[0], z: p[1], d, ry: Math.atan2(d[0], d[1]), t, pts }; };
 // Room beside a track or a stream: the roomier side, facing it.
 // How far a spot is from every line through the plot but the first.
 const spare = (ctx, x, z, skip = 0) => Math.min(9, ...ctx.track.filter((_, k) => k !== skip).flatMap((t) => t.map((p) => Math.hypot(p[0] - x, p[1] - z))));
@@ -183,8 +184,11 @@ const OUT = {
     const a = aside(ctx, ctx.track[0], 0.5, 0.8); if (r() < 0.45 && spare(ctx, a.x, a.z) > 0.34) { m.cyl(a.x, 0, a.z, 0.03, 0.025, 0.75, 6, DARK, MAT.metal); m.box(a.x, 0.62, a.z, 0.12, 0.26, 0.07, DARK, MAT.bare, 0, a.ry); m.gem(a.x, 0.82, a.z, 0.06, '#49d08a', MAT.bulb); m.gem(a.x, 0.69, a.z, 0.06, '#ff4b38', MAT.bulb, 0.6); } ctx.top = 0.05;
   },
   station(m, ctx) {
-    const { r, n } = ctx, a = siding(ctx, 0.8), wall = pick(r, ['#c96a3b', '#b93a2f', '#e2a13f']), H = n * 0.62;
-    m.at(a.x, 0, a.z, () => {
+    const { r, n } = ctx, up = ctx.lift(0, 0.5), a = siding(ctx, 0.8), wall = pick(r, ['#c96a3b', '#b93a2f', '#e2a13f']), H = n * 0.62;
+    if (up > 0.3) m.at(a.x, 0, a.z, () => { // the way up: a hall below, with the stairs outside it
+      const u = up / a.k; m.at(0, 0, 0.02, () => box(m, r, 1.3, 0.86, -0.05, u + 0.02, '#b9aea6')); m.at(0, 0, -0.42, () => doorAt(m, r, GREEN), { ry: Math.PI }); for (let k = 0; k < 7; k++) m.box(0.8, -0.05, -0.42 + k * 0.12, 0.26, u * (k + 1) / 7 + 0.05, 0.13, '#a39b98', MAT.bare); for (const [z, y] of [[-0.42, 0], [0.34, u]]) m.bar([0.92, y, z], [0.92, y + 0.26, z], 0.03, DARK, MAT.metal); m.bar([0.92, 0.26, -0.42], [0.92, u + 0.26, 0.34], 0.03, DARK, MAT.metal);
+    }, { ry: a.ry, s: a.k });
+    m.at(a.x, up, a.z, () => {
       m.box(0, -0.05, 0.22, 1.35, 0.17, 0.52, '#a39b98'); m.box(0, 0.115, 0.46, 1.35, 0.012, 0.04, '#ffd35c', MAT.bare);
       m.at(0, 0.1, -0.16, () => {
         for (let k = 0; k < n; k++) { box(m, r, 0.86, 0.44, k * 0.62, 0.62, wall); m.box(0, k * 0.62 + 0.6, 0, 0.9, 0.05, 0.48, TRIM); }
@@ -193,19 +197,43 @@ const OUT = {
         m.box(0, 0.5, 0.4, 1.2, 0.04, 0.4, pick(ctx.q, [GREEN, RED, '#2d5a80']), MAT.bare); m.snow([-0.6, 0.54, 0.6], [0.6, 0.54, 0.6], [0.6, 0.54, 0.22], [-0.6, 0.54, 0.22], 0.08, { g: 4 }); for (const x of [-0.55, 0, 0.55]) m.bar([x, 0, 0.56], [x, 0.5, 0.56], 0.035, TRIM, MAT.bare);
       });
       for (const x of [-0.42, 0.18, 0.4]) m.at(x, 0.12, 0.33 + r() * 0.06, () => person(m, r), { ry: r() - 0.5 }); m.at(0, 0.12, 0, () => present(m, r, -0.12, 0.34, 0.14));
-    }, { ry: a.ry, s: a.k }); ctx.mark = [a.x + (a.c.x - a.x) * 0.38, a.z + (a.c.z - a.z) * 0.38]; ctx.light(a.c.x, a.c.z, '#ffb45e', 2.2, 1.4); ctx.top = (H + 0.7) * a.k;
+    }, { ry: a.ry, s: a.k }); ctx.mark = [a.x + (a.c.x - a.x) * 0.38, a.z + (a.c.z - a.z) * 0.38]; ctx.light(a.c.x, a.c.z, '#ffb45e', 2.2, 1.4); ctx.top = (H + 0.7) * a.k + up;
   },
   avenue(m, ctx) {
     const { r } = ctx; for (const t of [0.12, 0.38, 0.64, 0.9]) { const c = along(ctx.track[0], t); for (const s of [-1, 1]) if (clear(ctx, c, s * 0.62)) conifer(m, r, c.x + c.d[1] * s * 0.62, c.z - c.d[0] * s * 0.62, 1.1 + r() * 0.5, { lights: true, snow: 0.7 }); }
     if (ctx.track.length === 2) for (const p of ctx.poly) if (spare(ctx, p[0] * 0.76, p[1] * 0.76, -1) > 0.4) conifer(m, r, p[0] * 0.76, p[1] * 0.76, 0.8 + r() * 0.3, { lights: true, snow: 0.7 }); ctx.light(0, 0, '#ffb96b', 2.2, 0.9); ctx.top = 1;
   },
   lightarch(m, ctx) {
-    const { r } = ctx; for (const [k, c] of spans(ctx, [0, 1, 2, 3, 4, 5].map((q) => 0.06 + q * 0.176), 0.5).entries()) { const R = 0.5, y = 0.55, p = (a) => [Math.cos(a) * R, y + Math.sin(a) * R * 1.05, 0]; m.at(c.x, 0, c.z, () => { for (const s of [-1, 1]) m.bar([s * R, -0.05, 0], [s * R, y, 0], 0.045, '#263a3a', MAT.metal); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI, b = ((i + 1) / 12) * Math.PI; m.bar(p(a), p(b), 0.03, '#263a3a', MAT.metal); m.gem(...p((a + b) / 2), 0.052, k % 2 ? '#ffd98a' : BULBS[(i + k) % 5], MAT.bulb, 0.05 + ((k * 0.17 + i * 0.03) % 0.9)); } for (const s of [-1, 1]) for (let i = 0; i < 4; i++) m.gem(s * R, 0.08 + i * 0.13, 0, 0.045, k % 2 ? '#ffd98a' : BULBS[(i + k) % 5], MAT.bulb, 0.1 + r() * 0.8); }, { ry: c.ry }); }
-    const c = along(ctx.track[0], 0.5); ctx.light(c.x, c.z, '#ffc46b', 2.8, 2); ctx.top = 1.2;
+    const { r } = ctx; let top = 0; for (const [k, c] of spans(ctx, [0, 1, 2, 3, 4, 5].map((q) => 0.06 + q * 0.176), 0.5).entries()) { const R = 0.5, y = 0.55, p = (a) => [Math.cos(a) * R, y + Math.sin(a) * R * 1.05, 0]; const up = ctx.lift(ctx.track.indexOf(c.pts), c.t); top = Math.max(top, up); m.at(c.x, up, c.z, () => { for (const s of [-1, 1]) m.bar([s * R, -0.05 - up, 0], [s * R, y, 0], 0.045, '#263a3a', MAT.metal); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI, b = ((i + 1) / 12) * Math.PI; m.bar(p(a), p(b), 0.03, '#263a3a', MAT.metal); m.gem(...p((a + b) / 2), 0.052, k % 2 ? '#ffd98a' : BULBS[(i + k) % 5], MAT.bulb, 0.05 + ((k * 0.17 + i * 0.03) % 0.9)); } for (const s of [-1, 1]) for (let i = 0; i < 4; i++) m.gem(s * R, 0.08 + i * 0.13, 0, 0.045, k % 2 ? '#ffd98a' : BULBS[(i + k) % 5], MAT.bulb, 0.1 + r() * 0.8); }, { ry: c.ry }); }
+    const c = along(ctx.track[0], 0.5); ctx.light(c.x, c.z, '#ffc46b', 2.8, 2); ctx.top = 1.2 + top;
   },
   icearch(m, ctx) {
-    const { r } = ctx; for (const [k, c] of spans(ctx, [0, 1, 2, 3, 4, 5, 6].map((q) => 0.05 + q * 0.15), 0.57).entries()) { m.at(c.x, -0.05, c.z, () => { for (let i = 0; i < 9; i++) { const a = ((i + (k % 2) * 0.12) / 9) * Math.PI, b = ((i + 0.93) / 9) * Math.PI, v = (t, R, z) => [Math.cos(t) * R, Math.sin(t) * R * 1.55, z], w = 0.66 + r() * 0.05, col = mix('#dff1ff', '#9fd0ee', r()); m.quad(v(a, w, -0.1), v(b, w, -0.1), v(b, w, 0.1), v(a, w, 0.1), col, MAT.ice, 0.5); for (const z of [-0.1, 0.1]) m.quad(v(a, 0.48, z), v(b, 0.48, z), v(b, w, z), v(a, w, z), col, MAT.ice, 0.45); } }, { ry: c.ry }); }
-    const c = along(ctx.track[0], 0.5); ctx.light(c.x, c.z, '#7cc9ff', 2.4, 1.4); ctx.top = 1.1;
+    const { r } = ctx; for (const [k, c] of spans(ctx, [0, 1, 2, 3, 4, 5, 6].map((q) => 0.05 + q * 0.15), 0.57).entries()) { const up = ctx.lift(ctx.track.indexOf(c.pts), c.t); if (up > 0.05) m.at(c.x, 0, c.z, () => { for (const s of [-1, 1]) m.box(s * 0.58, -0.05, 0, 0.17, up, 0.2, mix('#dff1ff', '#9fd0ee', r()), MAT.ice, 0.45); }, { ry: c.ry }); m.at(c.x, up - 0.05, c.z, () => { for (let i = 0; i < 9; i++) { const a = ((i + (k % 2) * 0.12) / 9) * Math.PI, b = ((i + 0.93) / 9) * Math.PI, v = (t, R, z) => [Math.cos(t) * R, Math.sin(t) * R * 1.55, z], w = 0.66 + r() * 0.05, col = mix('#dff1ff', '#9fd0ee', r()); m.quad(v(a, w, -0.1), v(b, w, -0.1), v(b, w, 0.1), v(a, w, 0.1), col, MAT.ice, 0.5); for (const z of [-0.1, 0.1]) m.quad(v(a, 0.48, z), v(b, 0.48, z), v(b, w, z), v(a, w, z), col, MAT.ice, 0.45); } }, { ry: c.ry }); }
+    const c = along(ctx.track[0], 0.5); ctx.light(c.x, c.z, '#7cc9ff', 2.4, 1.4); ctx.top = 1.1 + ctx.lift(0, 0.5);
+  },
+  // ----- and once the track is carried on arches -----
+  viaduct(m, ctx) { // room to walk through, so nothing much: drifts against the piers
+    const { r } = ctx, up = ctx.lift(0, 0.5); if (ctx.track.length === 1) for (const t of [0.25, 0.75]) for (const s of [-1, 1]) if (r() < 0.7) { const c = along(ctx.track[0], t), o = s * (0.44 + r() * 0.08); m.ball(c.x + c.d[1] * o, -0.06, c.z - c.d[0] * o, 0.13 + r() * 0.09, SNOW, MAT.cap, 0, 10, 0.6); } ctx.top = up + 0.3;
+  },
+  highstation(m, ctx) { OUT.station(m, ctx); },
+  treetops(m, ctx) { // the tips of them level with the carriage windows
+    const { r } = ctx; ctx.track.forEach((pts, k) => { for (const t of [0.1, 0.37, 0.63, 0.9]) { const c = along(pts, t); for (const s of [-1, 1]) if (spare(ctx, c.x + c.d[1] * s * 0.74, c.z - c.d[0] * s * 0.74, k) > 0.6) conifer(m, r, c.x + c.d[1] * s * 0.74, c.z - c.d[0] * s * 0.74, 1.5 + r() * 0.45, { lights: true, snow: 0.7, w: 0.21 }); } }); ctx.light(0, 0, '#ffb96b', 2.4, 1.1); ctx.top = 1.7;
+  },
+  icefall(m, ctx) { // water that froze on its way down from the arches, and the pool it never reached
+    const { r } = ctx, up = ctx.lift(0, 0.5); const pts = ctx.track[0], L = line(pts).L;
+    for (const c of spans(ctx, [0.12, 0.5, 0.88], 0.42)) m.at(c.x, up + 0.1, c.z, () => { for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI, b = ((i + 0.93) / 9) * Math.PI, v = (t, R, z) => [Math.cos(t) * R, Math.sin(t) * R * 1.95, z], w = 0.46 + r() * 0.04, col = mix('#dff1ff', '#9fd0ee', r()); m.quad(v(a, w, -0.07), v(b, w, -0.07), v(b, w, 0.07), v(a, w, 0.07), col, MAT.ice, 0.5); for (const z of [-0.07, 0.07]) m.quad(v(a, 0.36, z), v(b, 0.36, z), v(b, w, z), v(a, w, z), col, MAT.ice, 0.45); } }, { ry: c.ry }); const glow = along(pts, 0.5); ctx.light(glow.x, glow.z, '#7cc9ff', 2.4, 1.4);
+    for (const s of [-1, 1]) for (let i = 0; i < 26; i++) { const t = (i + 0.5) / 26, c = along(pts, t), mid = Math.abs(t - 0.5) < 0.17, o = s * (0.42 + r() * 0.05); if (spare(ctx, c.x + c.d[1] * o, c.z - c.d[0] * o) < 0.4) continue; const len = mid ? up * (0.3 + r() * 0.3) : up * (0.85 + r() * 0.15), w = L / 26; m.cyl(c.x + c.d[1] * o, up - len, c.z - c.d[0] * o, mid ? 0.004 : w * 0.75, w * 0.62, len, 6, mix('#e6f5ff', '#8fc8ee', r()), MAT.ice, 0.55); if (!mid && r() < 0.5) m.ball(c.x + c.d[1] * o * 1.15, -0.02, c.z - c.d[0] * o * 1.15, 0.09 + r() * 0.05, '#d9efff', MAT.ice, 0.4, 7, 0.6); }
+    ctx.top = up + 1;
+  },
+  arcade(m, ctx) { // a shop in the arch, with its door on both sides, and a barrow outside
+    const { r, q } = ctx, up = ctx.lift(0, 0.5), c = along(ctx.track[0], 0.5), P = line(ctx.track[0]).L, w = P * 0.41, H = up - 0.12, cloth = pick(q, [RED, GREEN, '#2d5a80']);
+    m.at(c.x, 0, c.z, () => { for (const side of [0, Math.PI]) m.at(0, 0, 0, () => {
+      const z = 0.29, arch = [...Array(13)].map((_, i) => { const x = i / 6 - 1; return [x * w / 2, H - 0.36 * (1 - Math.sqrt(1 - x * x)) + 0.02]; }); for (let i = 0; i < 12; i++) m.quad([arch[i][0], -0.05, z], [arch[i + 1][0], -0.05, z], [...arch[i + 1], z], [...arch[i], z], '#7b3a33', MAT.bare);
+      m.at(-w * 0.2, 0, z, () => doorAt(m, r, GREEN)); m.box(w * 0.2, 0.14, z, w * 0.44, 0.28, 0.02, '#ffc46b', MAT.window, 0.05); for (const k of [-1, 0, 1]) m.box(w * 0.2 + k * w * 0.21, 0.12, z + 0.015, 0.025, 0.32, 0.02, TRIM, MAT.bare); m.box(w * 0.2, 0.1, z + 0.04, w * 0.5, 0.03, 0.1, TRIM, MAT.bare);
+      for (let k = 0; k < 8; k++) { const a = (k / 8 - 0.5) * w * 1.1, b = ((k + 1) / 8 - 0.5) * w * 1.1; m.quad([a, 0.42, z + 0.27], [b, 0.42, z + 0.27], [b, 0.54, z + 0.05], [a, 0.54, z + 0.05], k % 2 ? TRIM : cloth, MAT.bare); m.quad([a, 0.36, z + 0.27], [b, 0.36, z + 0.27], [b, 0.42, z + 0.27], [a, 0.42, z + 0.27], k % 2 ? TRIM : cloth, MAT.bare); }
+      m.box(0, 0.585, z + 0.03, w * 0.5, 0.12, 0.04, WOOD, MAT.bare); m.gem(0, 0.645, z + 0.07, 0.05, GOLD, MAT.bulb); for (const k of [-1, 1]) m.gem(k * w * 0.4, 0.33, z + 0.28, 0.05, '#ffd48a', MAT.bulb);
+      m.box(w * 0.3, 0, z + 0.3, 0.3, 0.17, 0.17, WOOD, MAT.bare); for (let k = 0; k < 6; k++) m.ball(w * 0.3 + (k % 3 - 1) * 0.085, 0.19, z + 0.26 + (k > 2 ? 0.08 : 0), 0.042, ['#ff9a2e', '#c23a2e', '#ffd166'][(k + (side ? 1 : 0)) % 3], MAT.bare, 0, 6); m.at(-w * 0.52, 0, z + 0.34, () => person(m, r), { ry: 2.6 }); if (r() < 0.7) m.at(-w * 0.52 - 0.02, 0, z + 0.18, () => present(m, r, 0.16, 0, 0.13));
+    }, { ry: side }); }, { ry: c.ry + Math.PI / 2 }); for (const s of [-1, 1]) ctx.light(c.x + c.d[1] * s * 0.6, c.z - c.d[0] * s * 0.6, '#ffb45e', 1.7, 1.2); ctx.top = up + 0.3;
   },
 };
 Object.assign(MODELS, OUT);
@@ -269,29 +297,64 @@ function bridge(m, ctx, kind) {
 }
 
 // ---------- the track, all in one piece ----------
+// Who lives beside a plot, as far as the arches are concerned: wreaths for houses, greenery for trees, icicles for ice, bulbs for lights.
+export function doorstep(town, i) {
+  const by = {}; if (town.edition < 5) return by; for (const j of town.grid[i].near) { const c = town.cells[j]; if (!c || c.rail) continue; if (HOMES.has(c.kind)) by.home = 1; if (['pine', 'fir', 'treehouse', 'xmastree', 'alpine'].includes(c.kind)) by.tree = 1; if (['pond', 'hut', 'ship', 'castle', 'aurora', 'igloo', 'canal'].includes(c.kind)) by.ice = 1; if (['lamp', 'xmastree', 'balloon', 'carousel', 'bonfire', 'lanterns', 'skilift'].includes(c.kind)) by.light = 1; }
+  if (town.cells[i].kind === 'icearch') by.ice = 1; return by;
+}
 export function tracks(b, town) {
   const { grid, cells, land, look: { track } } = town, peak = (i) => land.kind[i] === 'peak';
-  const lay = (pts, gold, legs) => {
+  const lay = (pts, gold, legs, h = () => 0) => {
     const L = line(pts), n = Math.max(1, Math.round(L.L / 0.27)), col = gold ? '#ffcf5a' : '#8f959d', at = (s, o) => { const p = L.at(s), d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, s)), 0.04); return [p[0] + d[1] * o, p[1] - d[0] * o, d]; };
-    for (let i = 0; i < n; i++) { const [x, z, d] = at((i + 0.5) * L.L / n, 0); b.box(x, 0, z, 0.6, 0.05, 0.13, '#6b4a36', 0, 0, Math.atan2(d[0], d[1])); }
-    for (const o of [-0.18, 0.18]) for (let i = 0; i < n; i++) { const p = at(i * L.L / n, o), q = at((i + 1) * L.L / n, o); b.bar([p[0], 0.08, p[1]], [q[0], 0.08, q[1]], 0.045, col, MAT.metal); }
-    if (legs) for (const o of [-0.3, 0.3]) for (let i = 0; i <= 8; i++) { const p = at(i * L.L / 8, o); b.bar([p[0], 0.02, p[1]], [p[0], -0.6, p[1]], 0.07, WOOD, MAT.bare); b.bar([p[0], 0.02, p[1]], [p[0], 0.3, p[1]], 0.035, RED, MAT.bare); if (i < 8) { const q = at((i + 1) * L.L / 8, o); b.bar([p[0], 0.3, p[1]], [q[0], 0.3, q[1]], 0.035, RED, MAT.bare); b.bar([p[0], 0, p[1]], [q[0], -0.01, q[1]], 0.08, '#8a5a38', MAT.bare); b.bar([p[0], -0.5, p[1]], [q[0], -0.05, q[1]], 0.035, WOOD, MAT.bare); } }
+    for (let i = 0; i < n; i++) { const [x, z, d] = at((i + 0.5) * L.L / n, 0); b.at(x, h((i + 0.5) / n), z, () => b.box(0, 0, 0, 0.6, 0.05, 0.13, '#6b4a36'), { ry: Math.atan2(d[0], d[1]), rx: -Math.atan2(h((i + 1) / n) - h(i / n), L.L / n) }); }
+    for (const o of [-0.18, 0.18]) for (let i = 0; i < n; i++) { const p = at(i * L.L / n, o), q = at((i + 1) * L.L / n, o); b.bar([p[0], 0.08 + h(i / n), p[1]], [q[0], 0.08 + h((i + 1) / n), q[1]], 0.045, col, MAT.metal); }
+    if (legs) for (const o of [-0.3, 0.3]) for (let i = 0; i <= 8; i++) { const p = at(i * L.L / 8, o), H = h(i / 8), G = h((i + 1) / 8); b.bar([p[0], H + 0.02, p[1]], [p[0], -0.6, p[1]], 0.07, WOOD, MAT.bare); b.bar([p[0], H + 0.02, p[1]], [p[0], H + 0.3, p[1]], 0.035, RED, MAT.bare); if (i < 8) { const q = at((i + 1) * L.L / 8, o); b.bar([p[0], H + 0.3, p[1]], [q[0], G + 0.3, q[1]], 0.035, RED, MAT.bare); b.bar([p[0], H, p[1]], [q[0], G - 0.01, q[1]], 0.08, '#8a5a38', MAT.bare); b.bar([p[0], -0.5, p[1]], [q[0], -0.05, q[1]], 0.035, WOOD, MAT.bare); } }
   };
-  const portal = (x, z, n, mound, deep = 1) => b.at(x, 0, z, () => { // a stone mouth; +z is out into the open
+  // Stone arches under a stretch of track: one over the middle of the plot, to walk through, and half of one at each side,
+  // to meet the next. Where the track is low, or has nothing to meet, the wall is solid. `by` is who lives next door.
+  const W = 0.4, PIER = 0.045, viaduct = (pts, h, foot, { solid = false, ends = [0, 0], by = {}, thin = false, gold = false, others = [] } = {}) => {
+    const L = line(pts), spot = (f, o) => { const s = f * L.L, p = L.at(s), d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, s)), 0.04); return [p[0] + d[1] * o, p[1] - d[0] * o, Math.atan2(d[0], d[1])]; }, half = 0.25 - PIER;
+    const free = (f, o) => { if (!others.length) return true; const [x, z] = spot(f, o); return others.every((l) => l.every((p) => Math.hypot(p[0] - x, p[1] - z) > W + 0.02)); }; // no parapet across the other line where two meet
+    const wall = (f) => solid || h(f) < 0.5, under = (f, pier) => { if (pier || wall(f)) return foot; const x = Math.min(1, Math.min(f, Math.abs(f - 0.5), 1 - f) / half); return h(f) - 0.13 - (thin ? 0 : 0.42 * (1 - Math.sqrt(1 - x * x))); };
+    const run = (a, b, n, pier) => [...Array(n)].map((_, i) => [a + (b - a) * i / n, a + (b - a) * (i + 1) / n, pier]), V3 = (f, o, y) => { const p = spot(f, o); return [p[0], y, p[1]]; };
+    const bits = [...run(0, half, 6, ends[0] === 2), ...run(half, 0.25 + PIER, 1, true), ...run(0.25 + PIER, 0.75 - PIER, 12, false), ...run(0.75 - PIER, 1 - half, 1, true), ...run(1 - half, 1, 6, ends[1] === 2)];
+    bits.forEach(([f, g, pier], i) => {
+      const a = under(f + 1e-4, pier), c = under(g - 1e-4, pier), A = h(f), C = h(g), col = mix('#a89e98', '#8b828a', (i * 0.37) % 1), dark = '#6e666c';
+      for (const s of [-1, 1]) {
+        const o = s * W, cut = (q, r) => (A - a > 0.32 ? [Math.max(a, A - 0.3), Math.max(c, C - 0.3)] : [a, c])[r];
+        b.quad(V3(f, o, a), V3(g, o, c), V3(g, o, C + 0.02), V3(f, o, A + 0.02), col, MAT.bare); if (!pier && cut(0, 0) === a && !wall(f)) b.bar(V3(f, o * 1.02, a + 0.02), V3(g, o * 1.02, c + 0.02), 0.05, '#c9b9a4', MAT.bare); // the ring of the arch
+        if (!free((f + g) / 2, o * 1.07)) continue;
+        b.quad(V3(f, o * 1.14, A), V3(g, o * 1.14, C), V3(g, o * 1.14, C + 0.13), V3(f, o * 1.14, A + 0.13), gold ? '#d9a53c' : '#b9aea6', gold ? MAT.metal : MAT.bare); b.quad(V3(f, o, A), V3(g, o, C), V3(g, o, C + 0.13), V3(f, o, A + 0.13), '#9a9098', MAT.bare);
+        b.quad(V3(f, o * 1.14, A), V3(g, o * 1.14, C), V3(g, o, C - 0.05), V3(f, o, A - 0.05), dark, MAT.bare); b.quad(V3(f, o, A + 0.13), V3(g, o, C + 0.13), V3(g, o * 1.14, C + 0.13), V3(f, o * 1.14, A + 0.13), SNOW, MAT.cap, 0.05);
+      }
+      b.quad(V3(f, -W, A), V3(g, -W, C), V3(g, W, C), V3(f, W, A), '#d9dfe8', MAT.bare); if (!wall(f)) b.quad(V3(f, -W, a), V3(g, -W, c), V3(g, W, c), V3(f, W, a), dark, MAT.bare);
+      if (pier && !wall(f)) for (const q of [f, g]) b.quad(V3(q, -W, foot), V3(q, W, foot), V3(q, W, A - 0.13), V3(q, -W, A - 0.13), dark, MAT.bare);
+    });
+    [0, 1].forEach((f) => ends[f] && b.quad(V3(f, -W, foot), V3(f, W, foot), V3(f, W, h(f) + 0.02), V3(f, -W, h(f) + 0.02), '#8b828a', MAT.bare));
+    for (const f of [0.25, 0.75]) if (!wall(f)) for (const s of [-1, 1]) { const [x, z, ry] = spot(f, s * (W + 0.03)), y = h(f); b.box(x, foot, z, 0.1, y - foot - 0.1, 0.2, '#b3a8a2', MAT.bare, 0, ry); b.box(x, y - 0.12, z, 0.14, 0.06, 0.26, '#c9b9a4', MAT.bare, 0, ry);
+      if (by.home) b.at(x, y - 0.32, z, () => { for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; b.gem(0.07, Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.045, k % 3 ? GREEN : '#2f6b4f', MAT.bare); } b.gem(0.09, -0.09, 0, 0.045, RED, MAT.bare); }, { ry: ry + (s < 0 ? Math.PI : 0) }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 16; i++) { const f = (i + 0.5) / 16, [x, z] = spot(f, s * W * 1.19), sag = Math.abs(((f * 4) % 1) - 0.5) * 0.16, y = h(f) + 0.02 + sag; if (h(f) < 0.3 || !free(f, s * W * 1.07)) continue;
+      if (by.tree) { const [u, v] = spot((i + 1) / 16, s * W * 1.19), [p, q] = spot(i / 16, s * W * 1.19), sg = (e) => h(e) + 0.02 + Math.abs(((e * 4) % 1) - 0.5) * 0.16; b.bar([p, sg(i / 16), q], [u, sg((i + 1) / 16), v], 0.055, i % 2 ? '#2f6b4f' : GREEN, MAT.bare); if (i % 4 === 0) b.gem(p, sg(i / 16), q, 0.055, RED, MAT.bare); }
+      if (by.light) b.gem(x, y - 0.05, z, 0.045, BULBS[i % 5], MAT.bulb, (i * 0.13) % 0.9); if (by.ice) { const l = 0.1 + ((i * 7) % 5) * 0.045; b.cyl(x, h(f) - 0.02 - l, z, 0.002, 0.026, l, 5, '#cfeaff', MAT.ice, 0.5); } }
+  };
+  const portal = (x, z, n, mound, deep = 1, y0 = 0) => b.at(x, y0, z, () => { // a stone mouth; +z is out into the open
     const R = 0.44, y = 0.5, arc = [[R, 0], ...[...Array(9)].map((_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * R, y + Math.sin(a) * R]; }), [-R, 0]], big = arc.map(([p, q]) => [p * 1.42, q * 1.2 + (q ? 0.02 : 0)]);
     for (let i = 0; i < arc.length - 1; i++) { const c = mix(STONE, '#77727a', (i * 0.37) % 1); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...big[i + 1], 0], [...big[i], 0], c, MAT.bare); b.quad([...big[i], 0], [...big[i + 1], 0], [...big[i + 1], -deep], [...big[i], -deep], i > 1 && i < 8 ? SNOW : c, i > 1 && i < 8 ? MAT.cap : MAT.bare, 0.05); b.quad([...arc[i], 0], [...arc[i + 1], 0], [...arc[i + 1], -0.5], [...arc[i], -0.5], '#3b3840', MAT.bare); b.tri([...arc[i], -0.5], [...arc[i + 1], -0.5], [0, 0.3, -0.5], '#0b0a10', MAT.bare); b.tri([...big[i + 1], -deep], [...big[i], -deep], [0, 0.3, -deep], c, MAT.bare); }
-    b.gem(0, y + R * 1.42, 0.05, 0.065, '#ffd48a', MAT.bulb); for (const [px, py, pz, q] of deep < 1 ? [[0.9, -0.1, -0.36, 0.4], [-0.9, -0.1, -0.36, 0.4]] : [[0, 0, -0.56 - mound, mound], [1.02, -0.1, -0.75, 0.52], [-1.02, -0.1, -0.75, 0.52]]) b.ball(px, py, pz, q, SNOW, MAT.cap, 0, 14, 0.98); // heaped behind it, clear of the opening
+    b.gem(0, y + R * 1.42, 0.05, 0.065, '#ffd48a', MAT.bulb); for (const [px, py, pz, q] of y0 ? [] : deep < 1 ? [[0.9, -0.1, -0.36, 0.4], [-0.9, -0.1, -0.36, 0.4]] : [[0, 0, -0.56 - mound, mound], [1.02, -0.1, -0.75, 0.52], [-1.02, -0.1, -0.75, 0.52]]) b.ball(px, py, pz, q, SNOW, MAT.cap, 0, 14, 0.98); // heaped behind it, clear of the opening
   }, { ry: Math.atan2(n[0], n[1]) });
+  // A raised way into the dark stands on a wall of its own.
+  const plinth = (x, z, n, deep) => b.at(x, 0, z, () => { b.box(0, -0.2, -deep / 2, 1.3, RISE + 0.2, deep, '#8b828a', MAT.bare); for (const s of [-1, 1]) { b.box(s * 0.66, -0.2, -0.06, 0.18, RISE + 0.14, 0.2, '#b3a8a2', MAT.bare); b.ball(s * 0.92, -0.1, -deep * 0.6, 0.45, SNOW, MAT.cap, 0, 12, 1); } }, { ry: Math.atan2(n[0], n[1]) });
   track.forEach((t, i) => {
-    const { poly } = grid[i], gold = cells[i].rail === 2;
-    if (!peak(i)) t.pairs.forEach(([p, q]) => {
-      const pts = town.curveOf(i, p, q); lay(pts, gold, land.kind[i] === 'river');
-      if (q === null) { const e = pts.at(-1), f = pts.at(-2), ry = Math.atan2(e[0] - f[0], e[1] - f[1]); b.at(e[0], 0, e[1], () => { for (const s of [-0.18, 0.18]) b.bar([s, 0, -0.1], [s, 0.34, 0], 0.06, DARK, MAT.metal); for (let k = 0; k < 6; k++) b.box(-0.275 + k * 0.11, 0.24, 0.02, 0.11, 0.15, 0.06, k % 2 ? TRIM : RED, MAT.bare); b.gem(0, 0.45, 0.02, 0.06, '#ff4b38', MAT.bulb); }, { ry }); }
+    const { poly } = grid[i], gold = cells[i].rail === (town.edition > 4 ? 3 : 2), near = grid[i].near, by = doorstep(town, i);
+    if (!peak(i)) t.pairs.forEach(([p, q], k) => {
+      const pts = town.curveOf(i, p, q), high = t.high?.[k], h = (f) => rise(high, f), off = high && (high[0] || high[1][0] || high[2][0]), low = off && t.high.some((o) => o[0] !== high[0]), wet = land.kind[i] === 'river', stone = off && !(wet && !isUp(town, cells[i])); lay(pts, gold && (!low || high[0] > 0), wet && !stone, h);
+      const open = (s) => (s === null || !(t.exit === s || (near[s] >= 0 && cells[near[s]]?.rail)) ? 1 : 0); if (stone) viaduct(pts, h, wet ? -0.7 : -0.12, { ends: [open(p), open(q)], by, gold, thin: low, others: t.pairs.flatMap((o, n) => (n === k || t.high[n][0] !== high[0] ? [] : [line(town.curveOf(i, ...o))].map((l) => [...Array(41)].map((_, v) => l.at(l.L * v / 40))))) });
+      if (q === null) { const e = pts.at(-1), f = pts.at(-2), ry = Math.atan2(e[0] - f[0], e[1] - f[1]); b.at(e[0], h(1), e[1], () => { for (const s of [-0.18, 0.18]) b.bar([s, 0, -0.1], [s, 0.34, 0], 0.06, DARK, MAT.metal); for (let k = 0; k < 6; k++) b.box(-0.275 + k * 0.11, 0.24, 0.02, 0.11, 0.15, 0.06, k % 2 ? TRIM : RED, MAT.bare); b.gem(0, 0.45, 0.02, 0.06, '#ff4b38', MAT.bulb); }, { ry }); }
     });
     t.sides.forEach((s) => {
-      const m = sideMid(poly, s), n = sideIn(poly, s), j = grid[i].near[s];
-      if (s === t.exit && j < 0) { if (!peak(i)) { const k = portalAt(town) - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; if (k > 0.05) lay([m, e], gold, false); portal(e[0], e[1], n, 0.8, town.edition < 4 ? 1 : 0.6); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
-        const r = rng(i * 7 + s), P = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]; portal(...P, n, 1.05); b.at(P[0], 0, P[1], () => { for (const k of [-1, 1]) rock(b, r, k * 0.86, -0.2, 0.26, 0.5, -0.1); rock(b, r, 0.25, -1.5, 0.4, 0.75, 0.55); }, { ry: Math.atan2(n[0], n[1]) });
+      const m = sideMid(poly, s), n = sideIn(poly, s), j = grid[i].near[s], y = t.high?.[t.pairs.findIndex((p) => p.includes(s))]?.[0] ?? 0, h = () => y, up = (pts) => y && viaduct(pts, h, -0.12, { solid: true, gold });
+      if (s === t.exit && j < 0) { if (!peak(i)) { const k = portalAt(town) - Math.hypot(...m), e = [m[0] - n[0] * k, m[1] - n[1] * k]; if (k > 0.05) { lay([m, e], gold, false, h); up([m, e]); } const deep = town.edition < 4 ? 1 : 0.6; if (y) plinth(e[0], e[1], n, deep); portal(e[0], e[1], n, 0.8, deep, y); } } else if (!peak(i) && peak(j)) { // snow and rock heaped over the back of it, up against the slope
+        const r = rng(i * 7 + s), P = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3]; if (y) plinth(...P, n, 1); portal(...P, n, 1.05, 1, y); b.at(P[0], y, P[1], () => { for (const k of [-1, 1]) rock(b, r, k * 0.86, -0.2, 0.26, 0.5, -0.1); rock(b, r, 0.25, -1.5, 0.4, 0.75, 0.55); }, { ry: Math.atan2(n[0], n[1]) });
       }
     });
   });

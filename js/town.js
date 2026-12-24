@@ -38,6 +38,7 @@ const TRACKSIDE = ['station', 'avenue', 'icearch', 'lightarch'];
 export const HOMES = new Set(['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill']);
 export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora']);
 const TREES = new Set(['pine', 'fir']);
+const ALOFT = { rail: 'viaduct', station: 'highstation', avenue: 'treetops', icearch: 'icefall' }; // how things beside the track look once the track is carried on arches
 
 export const WONDERS = [
   ['clocktower', 'The Clock Tower', 'Keep adding storeys until somebody asks the time.'],
@@ -87,7 +88,13 @@ export const WONDERS = [
   ['trestle', 'The Railway Bridge', 'The railway does not get its feet wet.'],
   ['crossing', 'The Crossing', 'Two lines, one plot, four ways out.'],
   ['roundtrip', 'The Round Trip', 'Bring the railway back to where it began.'],
-  ['express', 'The Christmas Express', 'Lay track on track, in gold.'],
+  ['viaduct', 'The Viaduct', 'Lay track on track, and up it goes.'],
+  ['arcade', 'The Shops Under the Arches', 'A house beneath the raised railway.'],
+  ['highstation', 'The Station in the Sky', 'Raise the track, and the platform goes with it.'],
+  ['treetops', 'The Treetop Line', 'Raise the track among the trees.'],
+  ['icefall', 'The Frozen Falls', 'Pour ice from the raised railway.'],
+  ['flyover', 'The Flyover', 'Where two lines cross, lift one over the other.'],
+  ['express', 'The Christmas Express', 'Three layers of track. The last one is gold.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
 export const wonder = (id) => WONDERS.find((w) => w.id === id);
 
@@ -136,7 +143,7 @@ export class Town {
     if (mat === RAIL) return this.track(now, land);
     if (land !== 'flat') return this.wild(now, mat, land);
     if (now?.rail) {
-      if (now.kind === 'rail') return { ...now, kind: TRACKSIDE[mat] };
+      if (now.kind === 'rail') return { ...now, kind: mat === 0 && this.edition > 4 && now.rail > 1 ? 'arcade' : TRACKSIDE[mat] };
       if (now.kind === 'station' && mat === 0 && now.n < 3) return { ...now, n: now.n + 1 };
       return now.kind === 'avenue' && mat === 3 ? { ...now, kind: 'lightarch' } : null;
     }
@@ -160,7 +167,7 @@ export class Town {
   offer(cell, mat) { return this.why(cell, mat) ? null : this.after(cell, mat); }
 
   track(now, land) {
-    if (now?.rail) return now.rail < 2 ? { ...now, rail: 2 } : null;
+    if (now?.rail) return now.rail < (this.edition > 4 ? 3 : 2) ? { ...now, rail: now.rail + 1 } : null; // up on arches, and then in gold; until the fifth edition, only the gold
     if (land === 'peak') return { kind: 'tunnel', n: 1, ...now, rail: 1 }; // under whatever stands there
     if (land === 'river') return !now ? { kind: 'trestle', n: 1, rail: 1 } : ['canal', 'lanterns', 'swanboat'].includes(now.kind) ? { ...now, rail: 1 } : null;
     if (!now) return { kind: 'rail', n: 1, rail: 1 };
@@ -212,6 +219,7 @@ export class Town {
         return homes || near.some((j) => kind(j)) ? 'edge' : 'empty';
       }
       if (cell.kind === 'chapel' && near.some((j) => WATER.has(kind(j)))) return 'lighthouse';
+      if (this.edition > 4 && cell.rail > 1 && ALOFT[cell.kind]) return ALOFT[cell.kind];
       return cell.kind === 'tunnel' ? 'crag' : cell.kind === 'trestle' ? 'stream' : cell.kind;
     });
     // Several of one thing side by side: the oldest stays what it is, the others become what goes with it.
@@ -234,7 +242,7 @@ export class Town {
       track = tiles(this); lines = routes(this, track);
       const first = (id, test) => { const i = cells.findIndex((c, k) => c && test(c, k)); if (i >= 0) wonders.set(id, i); };
       first('tunnel', (c, k) => c.rail && (land.kind[k] === 'peak' || land.kind[grid[k].near[track.get(k).exit]] === 'peak')); first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
-      first('express', (c) => c.rail === 2); first('crossing', (_, k) => track.get(k)?.sides.length === 4);
+      first('express', (c) => c.rail === (this.edition > 4 ? 3 : 2)); if (this.edition > 4) { first('viaduct', (c) => c.rail > 1); first('flyover', (_, k) => { const h = track.get(k)?.high; return h?.length === 2 && h[0][0] !== h[1][0]; }); } first('crossing', (_, k) => track.get(k)?.sides.length === 4);
       if (lines[0]) wonders.set('railway', lines[0].cells[0]);
       if (lines[0]?.loop) wonders.set('roundtrip', lines[0].cells[0]);
     }
@@ -260,7 +268,7 @@ export class Town {
   }
 
   get population() {
-    const souls = { house: 3, clocktower: 1, chapel: 2, glasshouse: 1, igloo: 2, treehouse: 2, hut: 1, ship: 7, castle: 1, balloon: 2, carousel: 1, lodge: 4, hotel: 18, observatory: 1, yeti: 1, watermill: 2, ponte: 6, houseboat: 2, station: 2, skilift: 1, cablecar: 2 };
+    const souls = { house: 3, clocktower: 1, chapel: 2, glasshouse: 1, igloo: 2, treehouse: 2, hut: 1, ship: 7, castle: 1, balloon: 2, carousel: 1, lodge: 4, hotel: 18, observatory: 1, yeti: 1, watermill: 2, ponte: 6, houseboat: 2, station: 2, arcade: 2, skilift: 1, cablecar: 2 };
     return this.cells.reduce((s, c) => s + (c ? (souls[c.kind] || 0) * (['house', 'lodge', 'station'].includes(c.kind) ? c.n : 1) : 0), 0) + (this.look.wonders.has('market') ? 5 : 0);
   }
 
@@ -282,7 +290,7 @@ export class Town {
 
 // A town nobody planned: a railway from one side of the world to the other or into the mountain, and plausible taps
 // around it that lean towards making wonders.
-export const LATEST = 4; // the edition new towns belong to
+export const LATEST = 5; // the edition new towns belong to
 export const SAMPLES = [661, 261, 760, 830, 857]; // towns of the second edition worth looking at
 export function dream(seed, edition = 2) {
   const town = new Town(seed, [], edition), r = rng(seed + 5), { grid, land } = town, luck = grid.map(() => r());
@@ -291,8 +299,9 @@ export function dream(seed, edition = 2) {
   const into = r() < 0.5 && land.peaks.length > 0, cost = (j) => (land.kind[j] === 'peak' || (into && j === land.river?.cells[0]) ? 99 : 1 + luck[j] * 1.5 + (land.kind[j] === 'river' ? 2.5 : 0) + (grid[j].near.includes(-1) ? 1.5 : 0));
   const line = way(grid, gate(up + 1.6 + r() * 0.8), into ? land.peaks[0] : gate(up - 1.6 - r() * 0.8), cost).filter((i) => land.kind[i] !== 'peak');
   const halt = line.filter((i) => land.kind[i] === 'flat').sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c))[0], todo = [...line.map((i) => [i, RAIL]), [halt, 0]];
+  if (edition > 4) { const low = line.filter((i) => land.kind[i] === 'river' || i !== halt), k = Math.floor(r() * Math.max(1, low.length - 3)), up = low.slice(k, k + 3), shop = up.find((i) => land.kind[i] === 'flat'); todo.push(...up.map((i) => [i, RAIL])); if (shop !== undefined) todo.push([shop, Math.floor(r() * 4)]); }
   while (!town.done) {
-    if (todo.length && town.taps.length >= 6 && town.taps.length % 3 === 0) { town.place(...todo.shift()); continue; }
+    if (todo.length && town.taps.length >= 6 && town.taps.length % (edition > 4 ? 2 : 3) === 0) { town.place(...todo.shift()); continue; }
     let best = null;
     const used = [0, 0, 0, 0], built = town.taps.filter(([, m]) => m < RAIL).length;
     town.taps.forEach(([, m]) => m < RAIL && used[m]++);

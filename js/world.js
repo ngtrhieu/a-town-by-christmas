@@ -2,8 +2,9 @@
 import { signed, SIGN } from './words.js';
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { grounds } from './fun.js';
+import { rise, isUp } from './rail.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
-import { tracks } from './outdoors.js';
+import { doorstep, tracks } from './outdoors.js';
 import './districts.js';
 import { Life, REACT, RUNS, piste } from './life.js';
 import { line, sideMid, WATERLINE } from './land.js';
@@ -33,7 +34,7 @@ export function mood(t) {
   return out;
 }
 
-const INDOORS = { home: ['house', 'townhall', 'hotel', 'lodge', 'keeper', 'treehouse', 'igloo', 'hut', 'houseboat', 'watermill'], market: ['market', 'stalls', 'treelot'], ride: ['carousel', 'ferris', 'helter', 'swings'], bath: ['spring', 'spa', 'bathhouse'], fire: ['bonfire', 'tents', 'cookout'], school: ['school', 'library'] }; // where to knock
+const INDOORS = { home: ['house', 'townhall', 'hotel', 'lodge', 'keeper', 'treehouse', 'igloo', 'hut', 'houseboat', 'watermill'], market: ['market', 'stalls', 'treelot', 'arcade'], ride: ['carousel', 'ferris', 'helter', 'swings'], bath: ['spring', 'spa', 'bathhouse'], fire: ['bonfire', 'tents', 'cookout'], school: ['school', 'library'] }; // where to knock
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
 const FLAKES = 3400, DRIFT = 420;
 
@@ -151,27 +152,27 @@ export class World {
         return { kind: k, home: HOMES.has(k), wall: cell?.kind === 'house' && k === 'house' ? town.cells[j].n : 0, water: WATER.has(k) && WATER.has(cell?.kind), road: j >= 0 && !k && land.kind[j] === 'flat' };
       });
       const look = this.grounds.clear.has(i) ? 'yard' : looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15) ? 'woods' : looks[i]; // the forest creeps in
-      const rails = track.get(i)?.pairs, clear = lanes.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9), sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails, clear.map((p) => p.map((v) => +v.toFixed(2)))]);
+      const rails = track.get(i)?.pairs, high = track.get(i)?.high, clear = lanes.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9), sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails, high, clear.map((p) => p.map((v) => +v.toFixed(2)))]);
       if (this.plots[i]?.sig === sig) return;
       const old = this.plots[i], same = old && old.look === look && old.n === cell?.n;
       if (old) this.drop(old);
-      this.plots[i] = this.build(i, g, look, cell, sides, sig, rails, clear);
+      this.plots[i] = this.build(i, g, look, cell, sides, sig, rails, clear, high);
       this.plots[i].born = !pop ? -9 : same ? old.born : this.time;
     });
-    const key = JSON.stringify([...track].map(([i, t]) => [i, t.pairs, town.cells[i].rail]));
+    const key = JSON.stringify([...track].map(([i, t]) => [i, t.pairs, town.cells[i].rail, t.high, doorstep(town, i)]));
     if (key !== this.trackKey) { this.trackKey = key; this.gfx.free(this.track?.mesh); this.track = track.size ? { mesh: this.make((b) => tracks(b, town)) } : null; }
     this.populate(town);
     this.lamps(Math.floor(town.day)); this.name(town.name);
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
   drop(p) { this.gfx.free(p.mesh); p.parts.forEach((q) => this.gfx.free(q.mesh)); }
-  build(i, g, look, cell, sides, sig, rails, clear = []) {
+  build(i, g, look, cell, sides, sig, rails, clear = [], high = null) {
     const { town } = this, { land } = town, near = (pts) => pts.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]), peak = land.kind[i] === 'peak', base = peak ? land.h[i] : 0, down = peak ? land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4) : [0, 0], aim = Math.atan2(down[0] - g.c[0], down[1] - g.c[1]);
     const r = rng(this.town.seed * 131 + i * 977 + (cell ? 7 : 3)), b = new Builder();
     const open = [0, 1, 2, 3].filter((k) => sides[k].road), wet = [0, 1, 2, 3].filter((k) => sides[k].water || (look === 'lighthouse' && WATER.has(sides[k].kind)));
     const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9, y: base, poke: -9, boost: 0 };
     const ctx = {
-      r, q: rng(this.town.seed * 389 + i * 7919 + 17), n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], spring: i === land.source, ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE, free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r), back: peak ? ((g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1]) > 0 : false, down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
+      r, q: rng(this.town.seed * 389 + i * 7919 + 17), n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], spring: i === land.source, ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE, free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r), back: peak ? ((g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1]) > 0 : false, down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, lift: (k, f) => rise(high?.[Math.max(0, k)], f) / SIZE, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
       light: (x, z, col, rad, k, fire = false) => plot.lights.push({ x: x * SIZE, z: z * SIZE, col: rgb(col), rad: rad * SIZE, k, fire, ph: r() * 9 }),
       smoke: (x, y, z, kind) => plot.smokes.push({ x: x * SIZE, y: y * SIZE, z: z * SIZE, kind, wait: r() }),
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
@@ -233,7 +234,8 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
       list.push({ kind: 'sleigh', mesh: this.stock('sleigh', (b) => sleigh(b, rng(4))), move: (t) => fly(t, 0) });
       for (let k = 0; k < 3; k++) for (const s of k === 2 ? [0] : [-0.17, 0.17]) list.push({ kind: 'team', mesh: this.stock(k === 2 ? 'rudolph' : 'd1', (b) => deer(b, rng(4), { glow: k === 2 })), move: (t) => mul(fly(t, -0.2 - k * 0.125), trs(s, Math.sin(t * 7 + k * 2 + s * 9) * 0.05, 0, 0, Math.sin(t * 7 + k * 2 + s * 9) * 0.12, 0, 0.62)) });
     } else this.sleighBorn = undefined;
-    this.life.populate(town, roads);
+    this.under = new Set(); this.life.populate(town, roads);
+    grid.forEach((g, i) => { const t = town.look.track.get(i); if (looks[i] === 'viaduct' && town.land.kind[i] === 'flat' && t.pairs.length === 1 && t.pairs[0][1] !== null && (t.pairs[0][1] - t.pairs[0][0]) % 2 === 0 && t.high[0][0] && !t.high[0][1][0] && !t.high[0][2][0]) { this.under.add(i); roads[i] = true; } }); // a way through, under the arches
     this.actors = list; this.fireAt = wonders.has('fireworks') ? town.grid[wonders.get('fireworks')].c : null;
   }
   // On Christmas Eve the sleigh calls at the chimneys.
@@ -246,11 +248,13 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     const high = pts.findIndex((p) => p[1] > 12 * this.tuck) * 16, start = cum[Math.max(0, high)];
     return (t, lag) => { const s = start + (t - this.sleighBorn) * 3.1 - lag * 7.4, p = at(s), a = at(s - 0.35), b = at(s + 0.35), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return trs(p[0], p[1], p[2], Math.atan2(b[0] - a[0], b[2] - a[2]), -Math.atan2(b[1] - a[1], l), 0, 1.25 * clamp((this.time - this.sleighBorn) * 0.8)); };
   }
+  // Whether one can walk from one plot to the next: under the railway only straight through, never along it.
+  way(i, j) { const { grid, look: { track } } = this.town, along = (p, q) => this.under.has(p) && track.get(p).pairs[0].includes(grid[p].near.indexOf(q)); return this.roads[j] && !along(i, j) && !along(j, i) && !(this.under.has(i) && this.under.has(j)); }
   walk(a, dt) {
     if (a.pause > 0) { a.pause -= dt; return; }
     const g = this.town.grid, p = g[a.to].c, tx = p[0] + a.off[0] * 0.5, tz = p[1] + a.off[1] * 0.5, dx = tx - a.x, dz = tz - a.z, l = Math.hypot(dx, dz);
     if (l < 0.06) {
-      a.at = a.to; const next = g[a.at].near.filter((j) => j >= 0 && this.roads[j]);
+      a.at = a.to; const next = g[a.at].near.filter((j) => j >= 0 && this.way(a.at, j));
       if (next.length) a.to = next[Math.floor(Math.random() * next.length)];
       a.off = [Math.random() - 0.5, Math.random() - 0.5]; a.pause = Math.random() < 0.4 ? Math.random() * 3 : 0; a.still = !next.length; return;
     }
@@ -308,7 +312,7 @@ const on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1
     const n = Math.floor(beat / 0.42); if (n !== this.beat && v > 0.1) { this.beat = n; for (let k = 0; k < 7; k++) puff(0.2 + R() * 0.2, 1.8 + R() * 1.3, 0.95, 0.8 + R() * 1.1); }
     if (R() < dt * (v > 0.1 ? 14 : 6)) puff(0.18, 1.4 + R() * 0.8, 0.85, 0.7 + R() * 0.5);
   }
-  jets(m) { for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const R = Math.random; this.sparks.push({ x: m[9] + m[6] * 0.4 + m[0] * s * 0.2, y: 0.2, z: m[11] + m[8] * 0.4 + m[2] * s * 0.2, vx: m[0] * s * (0.7 + R()), vy: 0.15 + R() * 0.4, vz: m[2] * s * (0.7 + R()), g: 0, life: 1.3, max: 1.3, size: 0.16, grow: 0.5, col: null, tone: 1.3, a: 0.75, drag: 1.8 }); } }
+  jets(m) { for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const R = Math.random; this.sparks.push({ x: m[9] + m[6] * 0.4 + m[0] * s * 0.2, y: m[10] + 0.14, z: m[11] + m[8] * 0.4 + m[2] * s * 0.2, vx: m[0] * s * (0.7 + R()), vy: 0.15 + R() * 0.4, vz: m[2] * s * (0.7 + R()), g: 0, life: 1.3, max: 1.3, size: 0.16, grow: 0.5, col: null, tone: 1.3, a: 0.75, drag: 1.8 }); } }
   steam(x, y, z) { for (let i = 0; i < 14; i++) this.sparks.push({ x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.9 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2, g: 0, life: 1.8, max: 1.8, size: 0.2, grow: 0.6, col: null, a: 0.5, drag: 1.1 }); }
   puff(cell, n = 34) { const [x, z] = this.town.grid[cell].c, py = this.plots[cell]?.y ?? 0; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1.2 + Math.random() * 1.8; this.sparks.push({ x: x + Math.cos(a) * 0.7, y: py + 0.1, z: z + Math.sin(a) * 0.7, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 2.2, vz: Math.sin(a) * s, g: -4, life: 0.9, max: 0.9, size: 0.2 + Math.random() * 0.3, col: [0.9, 0.93, 1], a: 0.65, drag: 1.5 }); } }
   rocket() { // up from somewhere in the town, and open over it

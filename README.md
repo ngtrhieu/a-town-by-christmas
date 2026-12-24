@@ -27,7 +27,16 @@ Materials change each other, and order matters: a light on a pine is a Christmas
 
 **The train** comes once the track makes a loop, or runs from one way out to another: the edge of the globe, or the mountain. There is only one, it takes the longest way round it can find, and it never backs up. Track that leads nowhere waits. Lines may cross. A railway bridge needs the river to itself, and nobody lays track across a pond.
 
-There are 48 wonders to find. The stamp binder keeps a riddle for each.
+**Track on track** goes up on arches, and a third layer is gold. The track on either side makes the slope. Where two lines cross, raise the crossing and one goes over the other, so a loop can pass over itself. People, swans and boats go underneath, and the arches wear what is next door: wreaths for a house, greenery for a tree, icicles for ice, bulbs for a lamp.
+
+| Add to raised track | |
+| --- | --- |
+| House | shops under the arches (or raise a station, for one in the sky) |
+| Pine | a line through the treetops |
+| Ice | a frozen waterfall |
+| Light | the tunnel of lights, up in the air |
+
+There are 54 wonders to find. The stamp binder keeps a riddle for each.
 
 ## Lean in
 
@@ -89,7 +98,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 
 | File | What it does |
 | --- | --- |
-| `js/town.js` | the rules, the 48 wonders, the town's name |
+| `js/town.js` | the rules, the 54 wonders, the town's name |
 | `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
 | `js/words.js` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |

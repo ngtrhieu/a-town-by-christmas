@@ -47,6 +47,7 @@ test('every wonder can be built', () => {
   put(...[mid, ...grid[mid].near].map((i) => [i, T])); for (let s = 0; s < 6; s++) keep(dream(s));
   for (const e of near(mid)) for (const f of near(mid)) { const g = e !== f && grid[e].near.find((i) => i !== mid && grid[f].near.includes(i) && flat.includes(i)); if (g) put([mid, T], [e, T], [g, T], [f, T]); }
   const rim = flat.filter((i) => grid[i].near.includes(-1)), one = rim[0], two = rim.find((i) => i !== one && !grid[i].near.includes(one)); put([one, T], [two, T]);
+  for (const m of [H, P, I]) keep(new Town(1, [[mid, T], [mid, T], [mid, m]], LATEST)); { const t = new Town(1, [], LATEST), all = plots(t, 'flat'), x = all.find((i) => t.grid[i].near.every((j) => all.includes(j))); keep(new Town(1, [[x, T], [x, H], [x, T]], LATEST)); keep(new Town(1, [x, ...t.grid[x].near, x, x].map((i) => [i, T]), LATEST)); }
   assert.deepEqual(WONDERS.map((w) => w.id).filter((id) => !seen.has(id)), []); assert.equal(new Set(WONDERS.map((w) => w.id)).size, WONDERS.length);
 });
 
@@ -275,7 +276,7 @@ test('presents go from one front door to another, along open plots', async () =>
     assert.notEqual(way.a.h, way.b.h); assert.equal(way.cells[0], way.a.j); assert.equal(way.cells.at(-1), way.b.j); assert.equal(grid[way.b.j].near[way.b.side], way.b.h);
     way.cells.forEach((c, k) => { assert.ok(roads[c]); if (k) assert.ok(grid[way.cells[k - 1]].near.includes(c)); });
   }
-  assert.ok(found > 25, `${found}`);
+  assert.ok(found > 20, `${found}`);
 });
 
 test('playgrounds and dogs keep to empty level ground, and stay where they are while the town grows', async () => {
@@ -292,4 +293,40 @@ test('playgrounds and dogs keep to empty level ground, and stay where they are w
     if (was.play.length && was.fetch.length) some++;
   }
   assert.ok(some > 18, `${some} towns have both`); assert.ok(moved < kept / 8, `${moved} moved, ${kept} kept`);
+});
+
+test('a loop that crosses itself goes over and then under, and no slope has a step in it', async () => {
+  const { RISE, rise } = await import('../js/rail.js'); let eights = 0;
+  for (let seed = 0; seed < 40; seed++) {
+    const land = new Town(seed, [], LATEST), { grid } = land, flat = new Set(plots(land, 'flat')), meet = (a, b, x) => grid[a].near.find((j) => j !== x && flat.has(j) && grid[b].near.includes(j));
+    for (const x of flat) {
+      const [n, e, s, w] = grid[x].near; if (![n, e, s, w].every((j) => flat.has(j))) continue; const ne = meet(n, e, x), sw = meet(s, w, x); if (ne === undefined || sw === undefined) continue;
+      const town = new Town(seed, [x, n, ne, e, s, sw, w, x].map((c) => [c, T]), LATEST), [line] = town.look.lines; if (!line?.loop || line.span.length !== 8) continue; eights++; assert.ok(town.found.has('flyover')); assert.ok(town.found.has('viaduct'));
+      const over = line.span.filter((v) => v.cell === x).map((v) => line.y((v.from + v.to) / 2)); assert.deepEqual(over.sort(), [0, RISE], 'once over, once under');
+      for (let q = 0; q < line.L; q += 0.1) assert.ok(Math.abs(line.y(q + 0.1) - line.y(q)) < 0.22, `seed ${seed}: a step at ${q}`); break;
+    }
+    const wild = new Town(seed, [], LATEST); for (let i = 0; i < 46; i++) { const cell = (seed * 7 + i * i * 13) % grid.length; if (wild.offer(cell, i % 7 ? T : H)) wild.place(cell, i % 7 ? T : H); }
+    const { track } = wild.look, at = (i, side) => { const t = track.get(i), k = t.pairs.findIndex((p) => p.includes(side)); return rise(t.high[k], t.pairs[k][0] === side ? 0 : 1); };
+    for (const [i, t] of track) for (const side of t.sides) { const j = grid[i].near[side]; if (side !== t.exit && j >= 0) assert.ok(Math.abs(at(i, side) - at(j, grid[j].near.indexOf(i))) < 1e-9, `seed ${seed}: plots ${i} and ${j} do not meet`); }
+  }
+  assert.ok(eights > 15, `${eights} loops`);
+});
+
+test('track on track: up, then gold, and links from before are left on the ground', () => {
+  for (const edition of [2, 3, 4]) { const town = new Town(5, [], edition), at = plots(town, 'flat')[2]; town.place(at, T); town.place(at, T); assert.equal(town.offer(at, T), null); assert.ok(town.found.has('express')); assert.ok(!town.found.has('viaduct')); assert.equal(town.look.looks[at], 'rail'); assert.equal(town.after(at, H).kind, 'station'); assert.equal(town.look.track.get(at).high, undefined); }
+  const town = new Town(5, [], LATEST), at = plots(town, 'flat')[2]; town.place(at, T); town.place(at, T); assert.ok(town.found.has('viaduct') && !town.found.has('express')); assert.equal(town.after(at, H).kind, 'arcade'); town.place(at, T); assert.ok(town.found.has('express')); assert.equal(town.offer(at, T), null);
+  let high = 0; for (let seed = 0; seed < 20; seed++) { const full = dream(seed, LATEST), back = decode(encode(full, { to: '', from: '', msg: '' })), again = new Town(back.seed, back.taps, back.edition, back.called); assert.equal(back.edition, LATEST); assert.deepEqual(again.cells, full.cells); if (full.found.has('viaduct')) high++; } assert.ok(high > 15, `${high} raised`);
+});
+
+test('people walk through under the arches, never along them, and every kind of raised track can be drawn', async () => {
+  const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
+  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../js/world.js');
+  const gfx = { mesh: (d) => { assert.ok(d.every(Number.isFinite), 'a broken shape'); return { n: d.length / 11 }; }, free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
+  let through = 0, ways = 0; for (let seed = 0; seed < 9; seed++) {
+    const bare = new Town(seed, [], LATEST), { grid } = bare, flat = new Set(plots(bare, 'flat')), x = [...flat].find((i) => grid[i].near.every((j) => flat.has(j) && !grid[j].near.includes(-1))); if (x === undefined) continue;
+    const [n, e, s, w] = grid[x].near, line = [n, x, s], doors = [e, w].flatMap((j) => grid[j].near.filter((k) => k !== x && flat.has(k) && !line.includes(k))), world = new World(gfx), town = new Town(seed, [...line, ...line].map((c) => [c, T]).concat([...new Set(doors)].map((c) => [c, H])), LATEST); world.show(town, { pop: false });
+    if (!world.under.has(x)) continue; ways++; const seen = new Set(); for (let i = 0; i < 1300; i++) { world.update(0.05, 1); for (const a of world.actors) if (a.kind === 'walker') { if (a.at === x && a.to !== x) { assert.ok([e, w].includes(a.to), 'along the arches'); seen.add(a); } } } through += seen.size;
+    for (const m of ALL) { const other = new Town(seed, [...town.taps, [x, m], [n, m], [n, T]], LATEST); world.show(other, { pop: false }); world.update(0.05, 1); world.scene({ yaw: 1 }); }
+  }
+  assert.ok(ways > 4 && through > ways, `${through} people, ${ways} ways through`);
 });

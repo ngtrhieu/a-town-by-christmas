@@ -91,9 +91,9 @@ export function fetch(life, i, from, to) { // `to` is where a good throw comes d
 
 // ---------- presents ----------
 // From one front door to another, along whatever plots are open: the plots on the way, or null.
-export function errand(grid, roads, homes, from) {
+export function errand(grid, roads, homes, from, way = (i, j) => roads[j]) {
   const doors = homes.flatMap((h) => grid[h].near.filter((j) => j >= 0 && roads[j]).map((j) => ({ h, j, side: grid[j].near.indexOf(h) }))).filter((q) => q.side >= 0), a = doors.find((q) => from && q.h === from.h && q.j === from.j) ?? some(doors); if (!a) return null;
-  const back = new Map([[a.j, -1]]), queue = [a.j]; for (const i of queue) for (const j of grid[i].near) if (j >= 0 && roads[j] && !back.has(j)) { back.set(j, i); queue.push(j); }
+  const back = new Map([[a.j, -1]]), queue = [a.j]; for (const i of queue) for (const j of grid[i].near) if (j >= 0 && way(i, j) && !back.has(j)) { back.set(j, i); queue.push(j); }
   const b = some(doors.filter((q) => q.h !== a.h && back.has(q.j))); if (!b) return null; const cells = []; for (let i = b.j; i !== -1; i = back.get(i)) cells.unshift(i); return { a, b, cells };
 }
 const heap = (b, seed, all) => { const r = rng(seed); for (const [x, y, z, s] of all) b.at(0, y, 0, () => present(b, r, x, z, s)); };
@@ -105,7 +105,7 @@ export function porter(life, k) {
     : kind === 1 ? [0, 1, 2].map((n) => held(`tower${n}`, [[0, 0, 0, [0.24, 0.2, 0.15][n]]], (t) => mul(lead.move(t), trs(lean(t, n + 1), 0.12 + [0, 0.2, 0.36][n], 0.2, n, 0, lean(t, n + 1) * -2)))) // can they see where they are going?
       : kind === 2 ? [{ kind: 'parcel', mesh: w.stock('giftsled', (b) => { for (const e of [-0.11, 0.11]) { b.bar([e, 0.03, -0.26], [e, 0.03, 0.22], 0.03, GOLD, MAT.metal); b.bar([e, 0.03, 0.22], [e, 0.17, 0.32], 0.03, GOLD, MAT.metal); b.bar([e, 0.17, 0.32], [e * 0.4, 0.24, 0.6], 0.012, DARK, MAT.bare); } b.box(0, 0.08, -0.02, 0.28, 0.03, 0.5, WOOD, MAT.bare); heap(b, 8, [[-0.05, 0.11, -0.14, 0.18], [0.06, 0.11, 0.08, 0.2], [0, 0.25, -0.1, 0.15], [0.03, 0.27, 0.06, 0.12]]); }), move: () => { const q = s - 0.58; if (!path || out(q)) return null; const p = spot(q), d = path.dir(clamp(q, 0.1, path.L - 0.1)); return trs(p[0], life.y(...p), p[1], Math.atan2(d[0], d[1])); } }]
         : [held('bigbox', [[0, 0, 0, 0.42]], (t) => { const [a, b] = crew; return b.hide ? null : trs((a.x + b.x) / 2, 0.13 + Math.abs(Math.sin(t * 7)) * 0.02, (a.z + b.z) / 2, Math.atan2(a.x - b.x, a.z - b.z), 0, Math.sin(t * 7) * 0.03); })];
-  const set = () => { const { grid } = w.town; way = errand(grid, w.roads, life.homes, way && { h: way.b.h, j: way.b.j }); if (!way) { rest = 3; return; } const door = (q) => { const m = sideMid(grid[q.j].poly, q.side), n = sideIn(grid[q.j].poly, q.side); return [[m[0] - n[0] * 0.25, m[1] - n[1] * 0.25], [m[0] + n[0] * 0.2, m[1] + n[1] * 0.2]]; }, [a0, a1] = door(way.a), [b0, b1] = door(way.b); path = line([a0, a1, ...way.cells.map((i) => [grid[i].c[0] + (R() - 0.5) * 0.5, grid[i].c[1] + (R() - 0.5) * 0.5]), b1, b0]); s = 0; life.say('door', ...a1, 0.5); };
+  const set = () => { const { grid } = w.town; way = errand(grid, w.roads, life.homes, way && { h: way.b.h, j: way.b.j }, (i, j) => w.way(i, j)); if (!way) { rest = 3; return; } const door = (q) => { const m = sideMid(grid[q.j].poly, q.side), n = sideIn(grid[q.j].poly, q.side); return [[m[0] - n[0] * 0.25, m[1] - n[1] * 0.25], [m[0] + n[0] * 0.2, m[1] + n[1] * 0.2]]; }, [a0, a1] = door(way.a), [b0, b1] = door(way.b); path = line([a0, a1, ...way.cells.map((i) => [grid[i].c[0] + (R() - 0.5) * 0.5, grid[i].c[1] + (R() - 0.5) * 0.5]), b1, b0]); s = 0; life.say('door', ...a1, 0.5); };
   return { cast: [...crew, ...load], tick: (dt) => {
     if (path && !way.cells.every((i) => w.roads[i])) { path = way = null; rest = 0.5; crew.forEach((a) => { a.hide = true; }); } // somebody has built on the way there
     if (!path) { if ((rest -= dt) < 0) set(); return; }

@@ -2,6 +2,7 @@
 // a busier one. Whatever happens is also reported to `world.hear`, which turns it into sound.
 import { MAT, trs, mul, mix } from './mesh.js';
 import { person, wagon, conifer } from './models.js';
+import { rise } from './rail.js';
 import { chair, gondola, sledger, skier, swan, fish, fishTail, FISH, lantern, LIFT, JUMP } from './outdoors.js';
 import { line, sideMid, sideIn, WATERLINE } from './land.js';
 import { HOMES } from './town.js';
@@ -47,7 +48,7 @@ export const REACT = {
   gifts: ['hop', 'jingle', 'stars'], treelot: ['lean', 'jingle', 'snow'], nutcrackers: ['hop', 'clank', 'stars'], snowfamily: ['hop', 'laugh', 'snow'], snowwip: ['none', 'laugh', 'snow'], lookout: ['lean', 'laugh', 'snow'], firs: ['lean', 'hoot', 'snow'],
   townhall: ['hop', 'cheer', 'stars'], library: ['hop', 'doorbell', 'snow'], nativity: ['shiver', 'chime', 'stars'], school: ['hop', 'bell', 'snow'], keeper: ['hop', 'doorbell', 'smoke'], orangery: ['shiver', 'glass', 'stars'], garden: ['none', 'rustle', 'snow'], huskies: ['none', 'laugh', 'snow'], iceslide: ['shiver', 'honk', 'snow'],
   fishers: ['none', 'splash', 'splash'], skiff: ['wave', 'splash', 'splash'], harbour: ['wave', 'creak', 'splash'], sloop: ['wave', 'horn', 'snow'], icegate: ['shiver', 'glass', 'stars'], icegarden: ['shiver', 'chime', 'stars'], trilithon: ['shiver', 'chime', 'stars'], spa: ['none', 'splash', 'splash'], stargazers: ['none', 'chime', 'stars'], yetikids: ['hop', 'laugh', 'snow'],
-  rail: ['shiver', 'clank', 'snow'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], yard: ['none', 'laugh', 'snow'], empty: ['none', 'thup', 'snow'],
+  rail: ['shiver', 'clank', 'snow'], viaduct: ['shiver', 'clank', 'snow'], highstation: ['shiver', 'bell', 'snow'], treetops: ['lean', 'jingle', 'snow'], icefall: ['shiver', 'glass', 'stars'], arcade: ['hop', 'doorbell', 'stars'], lightarch: ['wave', 'jingle', 'stars'], icearch: ['shiver', 'glass', 'stars'], market: ['hop', 'cheer', 'stars'], street: ['none', 'laugh', 'snow'], edge: ['none', 'thup', 'snow'], yard: ['none', 'laugh', 'snow'], empty: ['none', 'thup', 'snow'],
 };
 const ANSWER = { fox: 'yip', squirrel: 'chitter', rabbit: 'thup', robin: 'chirp', owl: 'hoot', deer: 'jingle', penguin: 'honk', dog: 'woof', train: 'whistle', swan: 'honk', fish: 'splash', sleigh: 'hoho', team: 'jingle', lantern: 'chime' };
 
@@ -113,13 +114,13 @@ export class Life {
     // The river, between one frozen stretch and the next.
     if (land.river) {
       const { cells: path, span } = land.river, ice = path.filter((i) => FROZEN.has(kind(i))), after = (s) => Math.min(land.river.L - 0.9, ...ice.map((i) => span.get(i)[0]).filter((v) => v > s)), before = (s) => Math.max(0.7, ...ice.map((i) => span.get(i)[1]).filter((v) => v < s));
-      const low = path.filter((i) => cells[i]?.rail || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
+      const low = path.filter((i) => (cells[i]?.rail && !town.look.track.get(i).high?.every((h) => h[0])) || OVER.has(kind(i))).map((i) => span.get(i)), up_ = (s, a) => Math.max(a, ...low.map((v) => v[1]).filter((v) => v <= s)), down = (s, b) => Math.min(b, ...low.map((v) => v[0]).filter((v) => v >= s)); // a swan holds its head too high for a bridge
       path.forEach((i) => { const s = (span.get(i)[0] + span.get(i)[1]) / 2, a = before(s), b = after(s); if (kind(i) === 'lanterns' || kind(i) === 'swanboat') add(`float${i}:${b.toFixed(1)}`, () => this.floats(s, b)); if (kind(i) === 'swanboat') { const c = up_(s, a), d = down(s, b); add(`swan${i}:${c.toFixed(1)}:${d.toFixed(1)}`, () => this.swans(c + 0.4, d - 0.4)); } });
       { let a = 0.9, open = [0, 0]; for (const i of [...ice, -1]) { const [from, to] = i < 0 ? [land.river.L - 0.7, 0] : span.get(i); if (from - a > 1) { const s = a, e = from; add(`floes${s.toFixed(1)}:${e.toFixed(1)}`, () => this.floes(s, e)); if (e - s > open[1] - open[0]) open = [s, e]; } a = Math.max(a, to); } if (open[1]) add(`fish${open.map((v) => v.toFixed(1))}`, () => this.fishes(...open)); }
       for (let k = 0; k < path.length; k++) if (kind(path[k]) === 'canal' && kind(path[k - 1]) !== 'canal') { let e = k; while (kind(path[e + 1]) === 'canal') e++; add(`skate${k}:${e}`, () => this.skaters(span.get(path[k])[0] + 0.15, span.get(path[e])[1] - 0.15, 3 + (e - k) * 2)); }
     }
     this.railway(town, lines);
-    lines.forEach((l) => l.span.forEach((v) => { if (kind(v.cell) === 'station') add(`wait${v.cell}`, () => this.passengers(v.cell)); }));
+    lines.forEach((l) => l.span.forEach((v) => { if (kind(v.cell) === 'station') add(`wait${v.cell}:${rise(v.high, 0.5).toFixed(2)}`, () => this.passengers(v.cell)); }));
     for (const [key, act] of this.acts) if (!want.has(key)) act.gone?.();
     this.acts = want; this.homes = homes;
   }
@@ -299,7 +300,7 @@ export class Life {
   }
   car(t, i) { // the engine always leads; out of sight beyond the glass and under the mountain
     const { route: r } = t, s = t.s - i * 1.02, k = r.loop ? 1 : clamp((s - 0.35) * 3) * clamp((r.L - 0.35 - s) * 3); if (k < 0.02 || r.inside(r.loop ? ((s % r.L) + r.L) % r.L : s)) return null;
-    const p = r.at(r.loop ? s : clamp(s, 0, r.L)), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); return trs(p[0], 0.06, p[1], Math.atan2(d[0], d[1]), 0, 0, 0.9 * k);
+    const p = r.at(r.loop ? s : clamp(s, 0, r.L)), d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32)); const q = r.loop ? s : clamp(s, 0, r.L), a = r.y(q - 0.3), z = r.y(q + 0.3); return trs(p[0], 0.06 + (a + z) / 2, p[1], Math.atan2(d[0], d[1]), -Math.atan2(z - a, 0.6), 0, 0.9 * k);
   }
   drive(t, dt) {
     const { route: r } = t, m = this.car(t, 0); if (t.fresh) { t.fresh = false; const p = r.at(r.loop ? 0 : 1); this.say('whistle', p[0], p[1], 1.2); }
@@ -311,8 +312,8 @@ export class Life {
     if ((t.chuff -= dt * t.v) < 0) { t.chuff = 0.42; if (m) this.say('chuff', m[9], m[11], 0.8); }
   }
   passengers(i) { // they wait, they board, others take their place
-    const { w } = this, p = w.plots[i], on = [0, 1].map((k) => (p.mark ? p.mark[k] : p.c[k])), track = p.c, who = [0, 1, 2, 3].map((k) => { const x = on[0] + (R() - 0.5) * 0.7, z = on[1] + (R() - 0.5) * 0.7; return this.kid(k + i + 2, x, z, { s: 0.92, y: 0.14, base: [x, z], ry: toward([x, z], track), state: 0, f: 0 }); }); let seen = 0;
-    return { cast: who, tick: (dt, t) => { const c = this.called; if (c && c.cell === i && c.at > seen) { seen = c.at; who.forEach((a) => { if (R() < 0.75) { a.state = 1; a.f = -R() * 0.8; } }); this.say('chatter', ...on, 0.8); } who.forEach((a) => { if (!a.state) { a.rz = Math.sin(t * 1.2 + a.ph) * 0.03; return; } a.f += dt * (a.state === 1 ? 0.7 : 0.4); const f = clamp(a.f), g = a.state === 1 ? f : 1 - f; a.hide = a.state === 1 ? f >= 1 : a.f < 0; a.x = a.base[0] + (track[0] - a.base[0]) * g * 0.75; a.z = a.base[1] + (track[1] - a.base[1]) * g * 0.75; a.y = 0.14 + Math.abs(Math.sin(a.f * 20)) * 0.04; if (a.f >= 1) { if (a.state === 1) { a.state = 2; a.f = -2 - R() * 7; } else { a.state = 0; } } }); } };
+    const { w } = this, p = w.plots[i], up = rise(w.town.look.track.get(i)?.high?.[0], 0.5), wide = up ? 0.4 : 0.7, on = [0, 1].map((k) => (p.mark ? p.mark[k] : p.c[k])), track = p.c, who = [0, 1, 2, 3].map((k) => { const x = on[0] + (R() - 0.5) * wide, z = on[1] + (R() - 0.5) * wide; return this.kid(k + i + 2, x, z, { s: 0.92, y: 0.14 + up, base: [x, z], ry: toward([x, z], track), state: 0, f: 0 }); }); let seen = 0;
+    return { cast: who, tick: (dt, t) => { const c = this.called; if (c && c.cell === i && c.at > seen) { seen = c.at; who.forEach((a) => { if (R() < 0.75) { a.state = 1; a.f = -R() * 0.8; } }); this.say('chatter', ...on, 0.8); } who.forEach((a) => { if (!a.state) { a.rz = Math.sin(t * 1.2 + a.ph) * 0.03; return; } a.f += dt * (a.state === 1 ? 0.7 : 0.4); const f = clamp(a.f), g = a.state === 1 ? f : 1 - f; a.hide = a.state === 1 ? f >= 1 : a.f < 0; a.x = a.base[0] + (track[0] - a.base[0]) * g * 0.75; a.z = a.base[1] + (track[1] - a.base[1]) * g * 0.75; a.y = 0.14 + up + Math.abs(Math.sin(a.f * 20)) * 0.04; if (a.f >= 1) { if (a.state === 1) { a.state = 2; a.f = -2 - R() * 7; } else { a.state = 0; } } }); } };
   }
 
   // ---------- being touched ----------

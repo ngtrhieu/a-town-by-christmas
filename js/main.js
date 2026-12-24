@@ -1,5 +1,6 @@
 import { Renderer, camera, rayOf, FOV } from './render.js';
 import { World } from './world.js';
+import { sideMid } from './land.js';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
@@ -81,9 +82,11 @@ function portrait(id, w = 220, h = 280) { // a stamp-sized picture of one wonder
   const { sleighBorn, railBorn, k } = world; world.sleighBorn = world.railBorn = world.time - 3; // no half-arrived trains
   const cell = town.found.get(id), [x, z] = town.grid[cell].c.map((v) => v * k), plot = world.plots[cell], hill = plot.y > 0; let target = [x, (plot.y + plot.top * 0.46) * k, z], dist = Math.max(8.5, (plot.top + 1.5) / (2 * FOV)) * k, yaw = hill ? 0.3 : Math.atan2(x, z) + 0.3, pitch = hill ? 0.3 : 0.36;
   if (['skilift', 'cablecar', 'toboggan', 'skijump'].includes(id)) { dist *= 1.7; target = target.map((v, i) => (i === 1 ? v * 0.8 : v * 0.86)); }
-  if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11 * k; if (id === 'crossing' || id === 'trestle' || id === 'tunnel') pitch = 0.6;
+  if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11 * k; if (id === 'crossing' || id === 'trestle' || id === 'tunnel') pitch = 0.6; if (['viaduct', 'arcade', 'icefall', 'highstation', 'flyover', 'treetops'].includes(id)) { const p = town.look.track.get(cell).pairs[0], [a, b] = p.map((s) => (s === null ? town.grid[cell].c : sideMid(town.grid[cell].poly, s))); const across = Math.atan2(b[1] - a[1], a[0] - b[0]), c = town.grid[cell].c; pitch = id === 'flyover' ? 0.42 : 0.26;
+    const hidden = (q) => world.plots.reduce((s, p, i) => { const u = p.c[0] - c[0], v = p.c[1] - c[1], d = u * Math.sin(q) + v * Math.cos(q), o = Math.abs(u * Math.cos(q) - v * Math.sin(q)); return i === cell || d < 0.8 || d > 7 || o > 1.5 ? s : s + Math.max(0, p.y + p.top - 0.4 - d * Math.tan(pitch)); }, 0.2 * (1 - Math.cos(q - Math.atan2(x, z)))); // from whichever side nothing stands in the way
+    yaw = [0.35, -0.35, 0.7, -0.7].flatMap((v) => [across + v, across + v + Math.PI]).sort((p, q) => hidden(p) - hidden(q))[0]; }
   if (HIGH[id]) { target = [0, 6.4, 0]; dist = 27; pitch = 0.1; }
-  if (['railway', 'roundtrip', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = world.life.trains[0], t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, 0.7 * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
+  if (['railway', 'roundtrip', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = world.life.trains[0], t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, (m[10] + 0.64) * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
   if (id === 'sleigh') { const t = world.actors.find((a) => a.kind === 'sleigh'); if (t) { const m = t.move(world.time); target = [m[9] * k, (m[10] + 0.3) * k, m[11] * k]; dist = 9 * k; yaw = Math.atan2(m[9], m[11]); } }
   const born = plot.born; plot.born = -9;
   const pic = shot({ w, h, yaw, pitch, dist, target, glass: false, bright: 1 }); plot.born = born; Object.assign(world, { sleighBorn, railBorn });

@@ -1,6 +1,6 @@
 // A whole town, name and all, is 64 bytes, so it travels inside the link with the message. Nothing is uploaded.
 // Links from the first edition start with t= and hold 24 taps of one byte; those with w= (the second),
-// v= (the third, where the land differs more) and x= (the fourth, which reaches the glass) hold the seed, the name and 48 taps of ten bits.
+// v= (the third, where the land differs more) x= (the fourth, which reaches the glass) and y= (the fifth, where track on track goes up on arches) hold the seed, the name and 48 taps of ten bits.
 // A name somebody wrote themselves comes after it, as n=.
 import { DEFAULT_WAY } from './words.js';
 import { DAYS, RAIL, NAMES } from './town.js';
@@ -18,14 +18,14 @@ export function encode(town, card) {
   if (town.edition === 1) return `#t=${pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, k]) => c * 4 + k)])}&m=${m}`;
   const bytes = new Uint8Array(SIZE); bytes.set([town.seed >> 8, town.seed & 255, town.called >> 8, town.called & 255]);
   town.taps.forEach(([c, k], i) => { const v = c * 8 + k; for (let b = 0; b < 10; b++) if ((v >> b) & 1) { const at = i * 10 + b; bytes[4 + (at >> 3)] |= 1 << (at & 7); } });
-  return `#${{ 2: 'w', 3: 'v', 4: 'x' }[town.edition]}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
+  return `#${{ 2: 'w', 3: 'v', 4: 'x', 5: 'y' }[town.edition]}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
 }
 
 export function decode(hash) {
-  const t = /[#&]([twvx])=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash), n = /[#&]n=([\w-]+)/.exec(hash);
+  const t = /[#&]([twvxy])=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash), n = /[#&]n=([\w-]+)/.exec(hash);
   if (!t) return null;
   try {
-    const bytes = unpack(t[2]), edition = { t: 1, w: 2, v: 3, x: 4 }[t[1]]; let taps;
+    const bytes = unpack(t[2]), edition = { t: 1, w: 2, v: 3, x: 4, y: 5 }[t[1]]; let taps;
     if (bytes.length !== (edition === 1 ? DAYS + 2 : SIZE)) return null;
     if (edition === 1) taps = [...bytes.slice(2)].map((b) => [b >> 2, b & 3]);
     else {
