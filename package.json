@@ -1,0 +1,9 @@
+{
+  "name": "a-town-by-christmas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test"
+  }
+}
