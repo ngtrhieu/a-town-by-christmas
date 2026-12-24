@@ -55,11 +55,11 @@ function touched(px, py) { // something on the table or the stand?
 }
 view.frame = framing();
 let quality = matchMedia('(pointer: coarse)').matches ? 0.8 : 1;
-function resize() {
+function resize() { // this wipes the picture, so always draw straight after it: otherwise the screen blinks black
   const k = Math.min(devicePixelRatio || 1, 2) * quality, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
-addEventListener('resize', () => { resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room()); if (held === 'binder') binder.lay(); });
+addEventListener('resize', () => { resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room()); if (held === 'binder') binder.lay(); if (world.town) { cam = eye(); gfx.draw(world.scene({ yaw: cam.yaw }), cam); } });
 
 // Render the live globe at any size, off to one side of the visible frame.
 function shot({ w, h, glass = true, bright = 0, ...cam }) {
@@ -406,8 +406,8 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  frames++; if (dt > 0.03) slow++; if (frames >= 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
   step(dt); coach.update(); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
-  frames++; if (dt > 0.03) slow++; if (frames === 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());

@@ -8,6 +8,7 @@ const HALF = 10; // the height map and light field cover this many units each wa
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DShadow;
+vec3 sane(vec3 c){ return any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800000u))) ? vec3(0.) : c; } // no NaN, no infinity: one bad pixel would spread through the bloom. By its bits, since some phones compile isnan away
 `;
 const COMMON = `
 uniform vec3 uCam, uSun, uSunCol, uAmbS, uAmbG, uSkyT, uSkyB, uRoomT, uRoomB;
@@ -110,7 +111,7 @@ void main(){
   if (uAurora>0. && N.y>.2) c += alb*mix(vec3(.05,.42,.27),vec3(.42,.14,.30),uHue)*uAurora*uNight*N.y*.35*inside*(.7+.3*sin(vP.x*.5+uTime*.6));
   // the water in the globe is very slightly milky
   float far = clamp((dot(vP-BC, normalize(uCam-BC))*-1.+6.)/20.,0.,1.); c = mix(c, mix(uSkyB,uSkyT,.35), far*.22*inside);
-  o = vec4(any(isnan(c))||any(isinf(c)) ? vec3(0.) : clamp(c,0.,24.),1.); // one bad pixel would spread through the bloom
+  o = vec4(clamp(sane(c),0.,24.),1.);
 }`;
 
 const FULL_VS = `${HEAD} out vec2 vUv; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
@@ -184,7 +185,7 @@ void main(){
     c+=win*mix(vec3(1.),uSkyB,.35)*mix(.30,.085,uNight)*(.6+.8*nr.y);
     float low=smoothstep(.93,.99,length(vec2(nr.x+.0,nr.y)))*smoothstep(.2,.9,nr.x)*smoothstep(.35,-.3,nr.y); c+=low*mix(uRoomT,vec3(1.,.75,.5),uNight)*.35*edge;
   } }
-  o=vec4(c,1.);
+  o=vec4(sane(c),1.);
 }`;
 
 const POINT_VS = `${HEAD}
@@ -194,7 +195,7 @@ const POINT_FS = `${HEAD} in vec4 vC; out vec4 o; void main(){ float d=length(gl
 const GLOW_FS = `${HEAD} in vec4 vC; out vec4 o; void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.)discard; float f=1.-d*d; o=vec4(vC.rgb*f*f/(1.+d*d*7.),1.); }`;
 const DEPTH_FS = `${HEAD} in vec3 vP; flat in float vM; out vec4 o; void main(){ if(vM==9.||vM==10.||vM==12.)discard; o=vec4(vP.y,0.,0.,1.); }`;
 const DOWN_FS = `${HEAD} in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx; uniform float uFirst;
-vec3 s(vec2 d){ vec3 c=texture(uTex,vUv+d*uPx).rgb; if(uFirst>0.){ if(any(isnan(c))) c=vec3(0.); float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.,1.9,l)*min(1.,7./max(l,.001)); } return c; }
+vec3 s(vec2 d){ vec3 c=texture(uTex,vUv+d*uPx).rgb; if(uFirst>0.){ c=sane(c); float l=max(c.r,max(c.g,c.b)); c*=smoothstep(1.,1.9,l)*min(1.,7./max(l,.001)); } return c; }
 void main(){ o=vec4((s(vec2(0))*4.+s(vec2(-1))+s(vec2(1))+s(vec2(1,-1))+s(vec2(-1,1)))/8.,1.); }`;
 const UP_FS = `${HEAD} in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPx;
 void main(){ vec3 c=vec3(0.); for(int i=-1;i<2;i++)for(int j=-1;j<2;j++) c+=texture(uTex,vUv+vec2(i,j)*uPx).rgb*float((2-abs(i))*(2-abs(j))); o=vec4(c/16.,1.); }`;
