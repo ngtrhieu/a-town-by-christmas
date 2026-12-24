@@ -155,10 +155,12 @@ function shake(power = 1) { world.stir(power); song.whoosh(power); play('jingle'
 const cast = (t) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
 const LOUD = 1.15; // the accompaniment once the building is done
 function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, cast(town)); }
+// A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts with the first touch, since browsers allow no sound before that.
+let sung = false; function serenade() { if (gift && state === 'title' && !sung) { sung = true; perform(); } }
 function replay(g) { // a town that arrived by post builds itself in time with the music
   const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
-  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('cue').textContent = 'The postcard and the stamps are yours to keep.'; $('again').textContent = 'Build one of your own'; } };
+  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('cue').textContent = 'The postcard and the stamps are yours to keep.'; $('again').textContent = 'Watch it go up again'; } };
   song.band(show.at, 0.9, cast(whole));
 }
 function conduct() {
@@ -197,7 +199,7 @@ let lifted = -1, pressed = 0, leaning = false, pressedOn = null; addEventListene
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; const dlg = $(what); if (what === 'card') { document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); }, still ? 0 : what === 'binder' ? 800 : 380);
+  dlg.classList.add('down'); if (what === 'binder') $('book').classList.add('shut'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
   const came = !!gift; $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg']) { $(k).value = message[k]; $(k).disabled = came; } $('msg').placeholder = DEFAULT_MSG;
@@ -271,7 +273,7 @@ function rattle(dx, dy) {
   swing.run += Math.abs(d); swing.turns = swing.turns.filter((t) => now - t < 2200);
   if (swing.turns.length >= 5) { swing.turns = []; moved = 99; view.free = false; shaken(1.3); } return swing.turns.length > 1;
 }
-function shaken(power) { if (state === 'title') begin(); else if (state !== 'shaken') shake(power); }
+function shaken(power) { if (state === 'title' && !gift) begin(); else if (state !== 'shaken') { shake(power); serenade(); } }
 const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); pair = fingers.size > 1 ? both() : null; canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => world.point(-1));
 // A tap: something on the table, or something to build, or somebody to say hello to.
@@ -303,9 +305,9 @@ addEventListener('keydown', (e) => {
 });
 document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.m)));
 $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
-function begin() { song.wake(); if (gift) { message = gift.card; replay(gift); } else start(); }
+function begin() { song.wake(); start(); }
 $('begin').onclick = begin;
-$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? start() : perform()); addEventListener('visibilitychange', () => song.sleep(document.hidden));
+$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : perform()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
 $('sound').onclick = () => volume();
 $('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
@@ -345,14 +347,15 @@ function frame(now) {
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
-if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}, and you can watch it go up again, day by day.`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
+if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built this town${message.to ? ` for ${message.to}` : ''}${message.to ? '.' : ', and sent it to you.'}`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
-if (gift) $('begin').textContent = 'or watch it without shaking';
+if (gift) { $('begin').textContent = 'Build another town'; $('begin').className = 'primary'; $('watch').hidden = false; }
 const fonts = Promise.all([document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"')]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
-  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; });
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
+function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
 if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
