@@ -29,9 +29,9 @@ let raw = null, soonest = [];
 export const awake = () => raw?.state === 'running';
 export const soon = (fn) => { if (ctx) fn(); else if (raw) soonest.push([performance.now(), fn]); };
 export const events = { wake: null };
-export function wake(own) { // `own` lets a test bring an offline context
+export function wake(own, eager) { // `own` lets a test bring an offline context; `eager` asks before anybody has touched anything, which some browsers allow
   if (own) { build(own, true); return; }
-  if (!raw) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; raw = new AudioContext(); raw.onstatechange = up; }
+  if (!raw) { if (!eager && navigator.userActivation && !navigator.userActivation.hasBeenActive) return; raw = new AudioContext(); raw.onstatechange = up; }
   if (raw.state !== 'running' && !document.hidden) raw.resume().then(up, () => {}); // an iPhone also calls it 'interrupted', after a phone call
   up();
 }

@@ -159,7 +159,7 @@ function shake(power = 1, hush = false) { world.stir(power, hush); song.soon(() 
 const cast = (t) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
 const LOUD = 1.15; // the accompaniment once the building is done
 function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, cast(town)); }
-// A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts with the first touch, since browsers allow no sound before that.
+// A globe that came by post is there to be looked at: shaking it only stirs the snow. Its song starts at once if the browser lets it, and otherwise with the first touch, whatever that lands on: the card is still up.
 let sung = false; function serenade(asked) { if ((gift || asked) && state === 'title' && !sung) { sung = true; perform(); } }
 function replay(g) { // a town that arrived by post builds itself in time with the music
   const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2, true); go('replay'); view.want = 1;
@@ -372,7 +372,7 @@ function aloud() { loud = true; store.set('loud', true); if (session) try { sess
 function ask() { $('listen').hidden = !phone || !world.table.level || (song.awake() && (!session || loud)); $('listen').lastChild.textContent = song.awake() ? 'No sound? Tap here' : 'Turn on the sound'; }
 for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, (e) => { if (e.target.closest?.('#listen') && k !== 'pointerdown') aloud(); if (!song.awake()) song.wake(); }, { capture: true, passive: true });
 $('listen').onclick = () => { play('jingle', 0.5); serenade(true); };
-song.events.wake = () => setTimeout(ask, 350); if (loud) aloud(); ask();
+song.events.wake = () => { if (song.awake()) serenade(); setTimeout(ask, 350); }; if (loud) aloud(); ask();
 $('leaf').onclick = (e) => { if (e.target.closest('.seal')) { if (!still) e.target.closest('.seal').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 450, easing: 'ease-out' }); reshuffle(); } else if (e.target.closest('.corner') || e.target.closest('#picture') || gift) { turned = true; turn(face === 'back' ? 'front' : 'back'); } };
 $('write').addEventListener('focusin', (e) => { if (e.target.matches('input, textarea')) $('card').dataset.near = e.target.id; }); $('write').addEventListener('focusout', (e) => { if (!e.relatedTarget?.matches('#write input, #write textarea')) delete $('card').dataset.near; });
 $('write').oninput = () => { ink(); if (posted || $('write').classList.contains('landing')) post(''); }; $('write').onsubmit = (e) => e.preventDefault(); $('postage').onclick = send; $('fresh').onclick = () => { if (performance.now() - skipped > 900) start(); };
@@ -420,6 +420,6 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); count(); for (const k of ['card', 'binder']) world.table.show(k); $('tocard').textContent = 'Read the postcard'; $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
-requestAnimationFrame(frame);
+requestAnimationFrame(frame); if (gift) song.wake(null, true);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
 if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
