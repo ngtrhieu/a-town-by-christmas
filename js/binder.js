@@ -23,10 +23,14 @@ export class Binder {
     this.list.slice(i * 6, i * 6 + 6).forEach((w, k) => { const li = make('li'), name = make('b'); if (w.pic) { const img = typeof w.pic === 'string' ? Object.assign(new Image(), { src: w.pic, alt: '', draggable: false }) : w.pic; if (img.tagName === 'CANVAS') { const c = make('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); li.append(c); } else li.append(img); li.firstChild.style.rotate = `${Math.sin((i * 6 + k) * 7) * 2.6}deg`; } else li.append(make('i', '', '?')); if (w.old) li.className = 'old'; name.textContent = w.pic ? w.name : ''; li.append(make('p', '', name, w.hint)); ol.append(li); });
     p.append(ol, make('span', 'folio', `${i + 1}`)); return p;
   }
+  // A page as it lies in the open book: with a corner to turn it by, if there is somewhere to turn to. `at` is the first page of the spread.
+  leafed(i, at) {
+    const p = this.page(i), two = this.step === 2; if (at > 0 && (!two || i === at)) p.append(this.corner(-1)); if (at + this.step < this.pages && (!two || i > at)) p.append(this.corner(1)); return p;
+  }
   corner(d) { const b = make('button', `corner ${d > 0 ? 'fore' : 'aft'}`); b.type = 'button'; b.dataset.d = d; b.setAttribute('aria-label', d > 0 ? 'Turn to the next page' : 'Turn back a page'); return b; }
   lay() {
-    const two = this.step === 2, last = Math.min(this.pages, this.at + this.step), had = document.activeElement?.dataset?.d; this.leaf = null; this.book.querySelector('.leaf')?.remove(); this.book.classList.toggle('two', two);
-    const l = two ? this.page(this.at) : make('div', 'page'), r = this.page(two ? this.at + 1 : this.at); if (this.can(-1)) (two ? l : r).append(this.corner(-1)); if (this.can(1)) r.append(this.corner(1));
+    const two = this.step === 2, last = Math.min(this.pages, this.at + this.step), had = document.activeElement?.dataset?.d ?? this.had; this.had = null; this.leaf = null; this.book.querySelector('.leaf')?.remove(); this.book.classList.toggle('two', two);
+    const l = two ? this.leafed(this.at, this.at) : make('div', 'page'), r = this.leafed(two ? this.at + 1 : this.at, this.at);
     this.left.replaceChildren(l); this.right.replaceChildren(r); this.no.textContent = two && last > this.at + 1 ? `Pages ${this.at + 1} and ${last} of ${this.pages}` : `Page ${this.at + 1} of ${this.pages}`;
     if (had) this.book.querySelector(`.corner[data-d="${had}"]`)?.focus({ preventScroll: true });
   }
@@ -34,10 +38,10 @@ export class Binder {
   // One leaf, printed on both sides, over what will be seen once it has turned. It is cut into upright
   // strips, each hinged on the one before, so that the whole sheet can curve.
   lift(d) {
-    const two = this.step === 2, from = this.at, to = from + d * this.step, leaf = make('div', 'leaf'), front = this.page(d > 0 ? from + (two ? 1 : 0) : two ? to + 1 : to), back = two ? this.page(d > 0 ? to : from) : make('div', 'page'); back.classList.add('verso');
+    const two = this.step === 2, from = this.at, to = from + d * this.step, leaf = make('div', 'leaf'), low = Math.min(from, to), high = Math.max(from, to), front = this.leafed(two ? low + 1 : low, low), back = two ? this.leafed(high, high) : make('div', 'page'); back.classList.add('verso'); this.had = document.activeElement?.dataset?.d;
     const copy = (p) => { const q = p.cloneNode(true), was = p.querySelectorAll('canvas'); q.querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(was[i], 0, 0)); return q; };
     this.strips = []; let on = leaf; for (let k = 0; k < STRIPS; k++) { const faces = [front, back].map((p, side) => { const f = make('div', side ? 'slice under' : 'slice', copy(p)); f.style.setProperty('--k', side ? STRIPS - 1 - k : k); return f; }), strip = make('div', 'strip', ...faces); on.append(strip); this.strips.push(strip); on = strip; }
-    if (two) this.left.replaceChildren(this.page(d > 0 ? from : to)); this.right.replaceChildren(this.page(two ? (d > 0 ? to + 1 : from + 1) : d > 0 ? to : from));
+    if (two) this.left.replaceChildren(this.leafed(low, low)); this.right.replaceChildren(this.leafed(two ? high + 1 : high, high));
     this.book.append(leaf); this.leaf = leaf; this.bend(d, 0);
   }
   bend(d, f) { // the outer edge is what you hold, so it goes first, and the spine comes after

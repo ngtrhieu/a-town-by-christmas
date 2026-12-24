@@ -346,6 +346,7 @@ function cardLessons() {
   if (steps.length) coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' }); // the note about the stamp takes it from there
 }
 function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
+for (const how of ['keydown', 'pointerdown']) addEventListener(how, () => document.body.classList.toggle('keys', how === 'keydown'), true);
 addEventListener('keydown', (e) => {
   if (state !== 'play' || document.querySelector('dialog[open]') || e.ctrlKey && e.key !== 'z' || e.metaKey && e.key !== 'z') return;
   if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'z') { $('undo').click(); return; }
@@ -405,7 +406,7 @@ function step(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt); coach.update(); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
+  step(dt); coach.update(); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
   frames++; if (dt > 0.03) slow++; if (frames === 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
@@ -421,4 +422,4 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };

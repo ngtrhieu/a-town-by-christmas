@@ -54,7 +54,7 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Close the binder | tap the table | Escape |
 | Write on the card | tap the line | Tab |
 | Another picture, or something to write | the dice on the card | Tab to it |
-| Turn the card over, put it down | its curled corner, the table | Tab to it, Escape |
+| Turn the card over, put it down | its curled corner (one you were sent: anywhere on it), the table | Tab to it, Escape |
 | Post it | the stamp | Tab to it |
 
 ## The postcard
