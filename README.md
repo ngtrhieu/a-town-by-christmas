@@ -48,8 +48,8 @@ What you build decides who turns up: snowball fights by the lamps, children in a
 | Move along, once you are close | drag with two fingers, or the middle button, or hold Shift and drag | Shift and `W` `A` `S` `D` |
 | Undo | the tray | Backspace |
 | Build anything, anywhere | | `R`; hold it to race through the whole town |
-| Name the town yourself | tap the letters on the nameplate and write | Tab to "rename" |
-| Roll another name | tap the die on the nameplate | the die beside what you write |
+| Name the town yourself | tap the nameplate and write | Tab to "rename" |
+| Roll another name | tap the nameplate, then the die | the die beside what you write |
 | Sound: high, low, off | the switch on the stand, where the air trembles | Tab to "sound" |
 | Read the card, open the binder | tap them | `P` and `B` |
 | Turn a page of the binder | its curled corner, or swipe | left and right arrows |

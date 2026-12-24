@@ -35,13 +35,14 @@ export function mood(t) {
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
 const FLAKES = 3400, DRIFT = 420;
 
-// A die, thrown afresh each time: it lies differently and shows another face.
-const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]; let face = 4;
-function dice(c, x, y, size) { // cut into the brass like the letters: a dark groove, with light on its lower lip
-  face = 2 + (face - 1 + Math.floor(Math.random() * 3)) % 4; const r = size / 2, k = size * 0.2; c.save(); c.translate(x, y); c.lineWidth = size * 0.125;
+// A pencil, cut into the brass like the letters: a dark groove, with light on its lower lip.
+const PENCIL = [[-0.62, -0.2, 0.36, -0.2, 0.36, 0.2, -0.62, 0.2, 1], [0.36, -0.2, 0.74, 0, 0.36, 0.2], [-0.38, -0.2, -0.38, 0.2]]; // the wood, the point, and the band of the rubber
+function pencil(c, x, y, size) {
+  c.save(); c.translate(x, y); c.lineWidth = size * 0.1; c.lineJoin = c.lineCap = 'round';
   for (const [dx, dy, col] of [[size * 0.03, size * 0.055, '#f7dfa6'], [0, 0, '#5a2410']]) {
-    c.fillStyle = c.strokeStyle = col; c.beginPath(); c.roundRect(-r + dx, -r + dy, size, size, k); c.stroke();
-    for (const p of PIPS[face]) { c.beginPath(); c.arc((p % 3 - 1) * size * 0.25 + dx, (Math.floor(p / 3) - 1) * size * 0.25 + dy, size * 0.092, 0, 7); c.fill(); }
+    c.save(); c.translate(dx, dy); c.rotate(2.36); c.strokeStyle = c.fillStyle = col;
+    for (const l of PENCIL) { c.beginPath(); for (let i = 0; i + 1 < l.length; i += 2) c.lineTo(l[i] * size, l[i + 1] * size); if (l.length % 2) c.closePath(); c.stroke(); }
+    c.beginPath(); c.moveTo(0.76 * size, 0); c.lineTo(0.58 * size, -0.1 * size); c.lineTo(0.58 * size, 0.1 * size); c.fill(); c.restore();
   } c.restore();
 }
 // What a ski run had better not go through on its way out of the mountain.
@@ -121,15 +122,15 @@ export class World {
       b.at(x * 10.36, -2.2, z * 10.36, () => { b.at(0, 0, 0, () => b.lathe([[0.25, 0], [0.27, 0.07], [0.19, 0.09]], 14, '#d9a441', MAT.metal), { rx: Math.PI / 2 - 0.35 }); b.ball(0, 0, 0.07, 0.19, i < day ? (i % 2 ? '#ffc766' : '#ff7a4a') : '#4a2024', i < day ? MAT.bulb : MAT.bare, 0, 12); }, { ry: a });
     } }) };
   }
-  name(text) { // with a die beside it, while the name is yours to change
-    const key = `${text}|${this.sealed}`; if (key === this.plaqueText) return; this.plaqueText = key; const die = text && !this.sealed;
+  name(text) { // with a pencil beside it, while the name is yours to change
+    const key = `${text}|${this.sealed}`; if (key === this.plaqueText) return; this.plaqueText = key; const open = text && !this.sealed;
     const cv = Object.assign(document.createElement('canvas'), { width: 1024, height: 160 }), c = cv.getContext('2d');
     const g = c.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, '#f0cf86'); g.addColorStop(0.5, '#d8a64c'); g.addColorStop(1, '#b98232');
     c.fillStyle = g; c.fillRect(0, 0, 1024, 160); c.strokeStyle = '#7a4a1c'; c.lineWidth = 5; c.strokeRect(14, 14, 996, 132);
     for (const x of [38, 986]) { c.fillStyle = '#7a4a1c'; c.beginPath(); c.arc(x, 80, 9, 0, 7); c.fill(); }
     if (text) {
-      const tall = signed(text) === SIGN.vi && /[\u00c0-\u1fff]/.test(text), word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text.toUpperCase(), 512, tall ? 58 : 46, tall ? 54 : 68, { font: signed(text), fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: die ? 700 : 860, weight: 1.9 }) ?? {};
-      c.drawImage(word, die ? -58 : 0, 0); this.die = 2; if (die) { dice(c, 512 - 58 + w / 2 + 84, 80, 78); this.die = (512 - 58 + w / 2 + 84 - 58) / 1024; } // where on the plate the die begins
+      const tall = signed(text) === SIGN.vi && /[\u00c0-\u1fff]/.test(text), word = document.createElement('canvas'); word.width = 1024; word.height = 160; const { w = 0 } = drawWord(word.getContext('2d'), text.toUpperCase(), 512, tall ? 58 : 46, tall ? 54 : 68, { font: signed(text), fill: '#5a2410', shade: '#f7dfa6', edge: '#d8a64c', snow: false, maxWidth: open ? 700 : 860, weight: 1.9 }) ?? {};
+      c.drawImage(word, open ? -58 : 0, 0); if (open) pencil(c, 512 - 58 + w / 2 + 84, 80, 78);
     }
     this.gfx.setPlaque(cv);
   }

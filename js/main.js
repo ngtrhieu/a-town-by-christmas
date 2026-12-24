@@ -237,10 +237,8 @@ function openBinder() { // yours has a riddle for every empty space; one that ca
   const list = WONDERS.map((w) => ({ ...w, name: t(w.name), hint: t(w.hint), pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
-// The die on the plate throws another name, and the letters are for writing your own over.
-function plate(x, y) { const q = world.table.corners('plate').map((p) => seen(eye(), p)), [dx, dy] = [0, 1].map((k) => q[1][k] - q[0][k]); if (((x - q[0][0]) * dx + (y - q[0][1]) * dy) / (dx * dx + dy * dy) >= world.die) rename(); else naming(); }
+// The plate is for writing your own name on, and there is a die beside what you write.
 const fixed = () => gift || !['play', 'finale'].includes(state);
-function rename() { if (fixed()) { play('clank', 0.6); return; } town.rename(); renamed(); }
 function naming() {
   if (fixed()) { play('clank', 0.6); return; } if (held || $('naming').open) return; const { own, called } = town, e = $('called'); world.point(-1);
   const show = () => { world.name(town.name); lettering(false); }, born = () => new Town(town.seed, [], town.edition, town.called).name; let keep = true; play('clank', 0.6);
@@ -255,7 +253,7 @@ function renamed() {
   world.name(town.name); lettering(); play('clank', 0.8); play('chime', 0.4); tell(); if (posted) post(''); if (state === 'finale') { put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif'); fronts = {}; print(); }
 }
 function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); put($('sound'), 'Sound: {v}', { v: say(['off', 'low', 'high'][v]) }); song.events.wake?.(); } // high, low, off, and round again
-const use = { plate, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
+const use = { plate: naming, switch: () => { aloud(); volume(); }, card: () => pick('card'), binder: () => pick('binder') };
 
 // ---------- in other words ----------
 // Everything printed changes with the language. What is written on the card does not, whether by hand or by the dice.
@@ -355,7 +353,7 @@ const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { under = null; world.point(-1); });
 // A tap: something on the table, or something to build, or somebody to say hello to.
 function press(e) {
-  const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](e.clientX, e.clientY); return; } if (state === 'shaken') return;
+  const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](); return; } if (state === 'shaken') return;
   const cell = plotAt(e); if (state === 'play' && mat >= 0 && cell >= 0 && (town.offer(cell, mat) || town.why(cell, mat) || !town.cells[cell])) { build(cell); return; }
   const cam = eye(), who = world.meet(cam.pos, rayOf(cam, ...at(e))); if (who) { world.life.touch(who); return; } if (cell < 0) return;
   if (state === 'play' && mat >= 0) build(cell); else world.poke(cell);
