@@ -166,7 +166,7 @@ function build(cell, what = mat) {
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; dealt = null; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname + location.search); if (held) down();
+  world.sealed = false; town = new Town(seed, [], LATEST); gift = null; count(); document.body.classList.remove('gift'); film = []; after = null; stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '', pic: 0 }; dealt = null; posted = ''; $('tocard').hidden = true; history.replaceState(null, '', location.pathname + location.search); if (held) down();
   document.activeElement?.blur?.(); shake(1.8, true); taught = {}; show = moment = null; view.spin = 0; [view.yaw, view.pitch] = facing(); view.home = null; view.want = 1;
   go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); lessons(); }, 850); song.band(song.clock() + 1, softly());
 }
@@ -227,11 +227,14 @@ function atNight(take) {
   const { dusk, light, wind, sparks, settled, aurora, hue } = world; Object.assign(world, { dusk: 1, wind: 0, sparks: sparks.filter((s) => !s.a && !s.star), settled: 1 }); world.update(0.0001, 1); Object.assign(world, { aurora: world.wantAurora, hue: 0 });
   const got = take(); Object.assign(world, { dusk, light, wind, sparks, settled, aurora, hue }); return got;
 }
-const print = () => atNight(() => {
+let film = [], after = null; // one picture at a time, between two frames: a whole town of them at once is more than a phone can take
+const develop = (all) => { if (!film.length) return; atNight(() => { do { const id = film.shift(), pic = portrait(id, 260, 320); stamps.push({ id, pic }); pics[id] = stampImage(pic, 300); } while (all && film.length); }); if (!film.length) { const then = after; after = null; then?.(); if (held === 'card') backside(); } };
+const print = (then) => {
+  fronts = {}; pics = {}; stamps = []; after = then;
   const order = ['hotel', 'carousel', 'balloon', 'cablecar', 'xmastree', 'market', 'lighthouse', 'ponte', 'ship', 'castle', 'chapel', 'railway'];
-  stamps = [...town.found.keys()].filter((id) => town.look.wonders.has(id)).sort((a, b) => (order.indexOf(b) >= 0) - (order.indexOf(a) >= 0) || order.indexOf(a) - order.indexOf(b)).map((id) => ({ id, pic: portrait(id, 260, 320) }));
-  pics = Object.fromEntries(stamps.map((s) => [s.id, stampImage(s.pic, 300)])); fronts = {}; world.table.picture(front(message.pic)); world.table.cover(`${town.found.size}`);
-});
+  film = [...town.found.keys()].filter((id) => town.look.wonders.has(id)).sort((a, b) => (order.indexOf(b) >= 0) - (order.indexOf(a) >= 0) || order.indexOf(a) - order.indexOf(b));
+  atNight(() => world.table.picture(front(message.pic))); world.table.cover(`${town.found.size}`); develop();
+};
 function front(n) { if (!fronts[n]) { fronts[n] = document.createElement('canvas'); drawFront(fronts[n], whose(), shot, n); } return fronts[n]; }
 // Pick something up off the table: it flies from where it lies to the middle of the screen, and back.
 function pick(what) {
@@ -265,7 +268,7 @@ function provenance(id) { // what is written under a stamp, and what there is to
   return { when: when(d.at), notes: [t('Collected {when}', { when: when(d.at) }), d.post ? (d.by ? t('Sent by {from}, from {town}', { from: d.by, town: d.town }) : t('Came by post from {town}', { town: d.town })) : t('Built in {town}', { town: d.town })] };
 }
 function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
-  recall(); if (!gift) { const more = [...town.look.wonders.keys()].filter((id) => !pics[id]); if (more.length) atNight(() => more.forEach((id) => { pics[id] = stampImage(portrait(id, 260, 320), 300); })); }
+  develop(true); recall(); if (!gift) { const more = [...town.look.wonders.keys()].filter((id) => !pics[id]); if (more.length) atNight(() => more.forEach((id) => { pics[id] = stampImage(portrait(id, 260, 320), 300); })); }
   const list = WONDERS.map((w) => ({ ...w, ...provenance(w.id), name: t(w.name), hint: t(w.hint), pic: ((gift || town.look.wonders.has(w.id)) && pics[w.id]) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
   if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); const f = world.table.front, c = $('cover'); c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0); binder.open(list, gift ? t('Stamps from {town}', { town: sent.name }) : t('Stamps of {town}', { town: town.name }));
 }
@@ -555,10 +558,20 @@ function step(dt) {
   view.zoom += (view.want - view.zoom) * (1 - Math.exp(-dt * 9)); if (view.want <= 1.001) view.at = view.at.map((v) => v * Math.exp(-dt * 4));
   world.fade += ((state === 'play' && mat >= 0 ? 1 : 0) - world.fade) * k; world.table.update(dt); world.update(dt, light); cam = eye(); world.from = cam.pos; ears(dt);
 }
+// Phones sometimes take the graphics away, or the whole page. A town that is being built is noted down as it goes, and stands there again afterwards.
+// Leaving the page on purpose clears the note, so only what was cut short comes back.
+let cut = false; const now = (v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('atbc.now')); if (v) sessionStorage.setItem('atbc.now', JSON.stringify(v)); else sessionStorage.removeItem('atbc.now'); } catch { /* then it cannot be kept */ } return null; };
+const note = () => { if (cut) return; const mine = !gift && town?.taps.length && ['play', 'moment', 'finale', 'card'].includes(state); now(mine ? { seed: town.seed, taps: town.taps, edition: town.edition, called: town.called, own: town.own, message } : null); };
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); note(); cut = true; });
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+addEventListener('pagehide', () => { if (!cut) now(null); }); addEventListener('pageshow', (e) => { if (e.persisted) note(); });
+function resume(was) {
+  town = revive(was); if (was.message) message = was.message; world.sealed = false; world.show(town, { pop: false }); [view.yaw, view.pitch] = facing(); count(); tell(); if (town.done) finish(); else { go('play'); song.band(song.clock() + 1, softly()); }
+}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame); if (cut) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frames++; if (dt > 0.03) slow++; if (frames >= 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
-  step(dt); coach.update(); chatter.update(dt, world.everyone(), !!held || coach.on || !town || state === 'shaken' || (state === 'title' && !gift) || !!moment || $('naming').open); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
+  if (film.length && frames % 2) develop(); step(dt); coach.update(); chatter.update(dt, world.everyone(), !!held || coach.on || !town || state === 'shaken' || (state === 'title' && !gift) || !!moment || $('naming').open); document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
@@ -570,9 +583,10 @@ tongue(lang);
 const fonts = Promise.all([fetchFont(), document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
   lettering();
-  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(); receive(); count(); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; print(() => { receive(); count(); }); for (const k of ['card', 'binder']) world.table.show(k); put($('tocard'), 'Read the postcard'); $('tocard').hidden = false; setTimeout(bring, still ? 300 : 1500); });
 } else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
+const before = gift ? null : now(); if (before) { quality *= 0.75; resize(); fonts.then(() => resume(before)); } setInterval(note, 2000);
 addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
-if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, portrait, Photographer, album, dates, get pics() { return pics; }, get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, develop, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, portrait, Photographer, album, dates, get pics() { return pics; }, get show() { return show; }, resize };

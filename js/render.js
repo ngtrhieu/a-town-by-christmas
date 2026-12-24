@@ -313,7 +313,8 @@ export class Renderer {
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]].forEach(([i, n, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, o); });
     gl.bindVertexArray(null);
-    return { vao, buf, n: data.length / STRIDE };
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < data.length; i += STRIDE) for (let k = 0; k < 3; k++) { const v = data[i + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+    return { vao, buf, n: data.length / STRIDE, mid: lo.map((v, k) => (v + hi[k]) / 2), reach: Math.hypot(...hi.map((v, k) => (v - lo[k]) / 2)) + 0.3 }; // a ball around it, with room for flames and settled snow
   }
   free(m) { if (m) { this.gl.deleteBuffer(m.buf); this.gl.deleteVertexArray(m.vao); } }
   dynamic(max) {
@@ -337,6 +338,14 @@ export class Renderer {
   items(list) {
     const gl = this.gl, u = this.now.u.uModel.at;
     for (const it of list) { if (it.tex) this.bind(7, it.tex); gl.uniformMatrix4fv(u, false, it.m ? four(it.m) : this.identity); gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, it.mesh.n); }
+  }
+  // Leave out what cannot be in the picture, which in a close one is most of the town; and, given `back`, what is further away than that.
+  within(list, cam, back = Infinity) {
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tx = cam.tan[0] * (1 + Math.abs(cam.shift[0])), ty = cam.tan[1] * (1 + Math.abs(cam.shift[1])), sx = Math.hypot(1, tx), sy = Math.hypot(1, ty);
+    return list.filter(({ mesh: { mid: c, reach }, m = null }) => {
+      if (!c) return true; const p = m ? [0, 1, 2].map((k) => m[k] * c[0] + m[3 + k] * c[1] + m[6 + k] * c[2] + m[9 + k]) : c, r = reach * (m ? Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[3], m[4], m[5]), Math.hypot(m[6], m[7], m[8])) : 1);
+      const d = p.map((v, k) => v - cam.pos[k]), z = dot(d, cam.F); return z > -r && z - r < back && Math.abs(dot(d, cam.R)) - z * tx < r * sx && Math.abs(dot(d, cam.U)) - z * ty < r * sy;
+    });
   }
   // Very small pictures of who is where, side by side and read back in one go: red is the plot, green the thing being looked for.
   survey(views, w, h, spot, time) {
@@ -377,7 +386,7 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     this.bind(1, this.shadow.tex); this.bind(2, this.height.tex); this.bind(3, this.light.tex); this.bind(7, this.plaque);
     this.use(this.town, { ...base, uVP: cam.vp, uSunVP: sunVP, uShadow: 1, uHeight: 2, uGlow: 3, uPlaque: 7, uFade: scene.fade });
-    this.items(scene.solid); this.items(scene.outside);
+    this.items(slot === 'shot' ? this.within(scene.solid, cam) : scene.solid); this.items(scene.outside);
     gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.items(scene.clear);
     this.upload(this.points); this.use(this.point, { uVP: cam.vp, uScale: h / (2 * FOV) }); gl.bindVertexArray(this.points.vao); gl.drawArrays(gl.POINTS, 0, this.points.n);

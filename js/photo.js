@@ -7,6 +7,8 @@ const W = 52, H = 64, ASPECT = 260 / 320, FILL = 0.74;
 export class Photographer {
   constructor(gfx, solid, own, spot, time) { this.gfx = gfx; this.spot = spot; this.time = time; this.all = solid.map((it) => ({ mesh: it.mesh, m: it.m, id: (it.of ?? -1) + 1, own: own(it) })); this.alone = this.all.filter((it) => it.own); this.without = new Set(); this.mine = new Set(this.alone.map((it) => it.id - 1)); }
   see(views) { return this.gfx.survey(views, W, H, this.spot, this.time); }
+  // How far away the far side of it is: whatever is behind that hides nothing.
+  back(c) { return Math.max(...this.alone.map(({ own, mesh: { mid: q, reach }, m }) => (own > 1 ? Infinity : reach * Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[3], m[4], m[5]), Math.hypot(m[6], m[7], m[8])) + [0, 1, 2].reduce((s, k) => s + (m[k] * q[0] + m[3 + k] * q[1] + m[6 + k] * q[2] + m[9 + k] - c.pos[k]) * c.F[k], 0)))); }
   // The outline of the thing on its own, from each side: [middle to left, down, right, up], in units at the target. Null if there is nothing to see.
   outline(cams) {
     const px = this.see(cams.map((c) => ({ vp: c.vp, list: this.alone, alone: true })));
@@ -18,23 +20,25 @@ export class Photographer {
       const cams = ways.map(([yaw, pitch]) => camera({ aspect: ASPECT, yaw, pitch, dist: far, target: base.target })), all = this.outline(cams); if (go < 3 && all.some((o) => o?.edge)) continue;
       return all.map((o, i) => {
         const [yaw, pitch] = ways[i]; if (!o) return null; const c = cams[i], tall = 2 * FOV * far, wide = tall * ASPECT, u = ((o.l + o.r) / 2 / W - 0.5) * wide, v = ((o.b + o.t) / 2 / H - 0.5) * tall;
-        return { yaw, pitch, target: base.target.map((q, k) => q + c.R[k] * u + c.U[k] * v), dist: Math.max(least, ((o.t - o.b) / H) * far / FILL, ((o.r - o.l) / W) * far / FILL), };
+        return { yaw, pitch, target: base.target.map((q, k) => q + c.R[k] * u + c.U[k] * v), dist: Math.max(least, ((o.t - o.b) / H) * far / FILL, ((o.r - o.l) / W) * far / FILL) };
       });
     }
   }
   // Of each picture: how much of the thing is not behind something else, how much of its outline runs off the edge, and which plots are in the way.
   judge(shots) {
-    const cams = shots.map((s) => camera({ aspect: ASPECT, ...s })), rest = this.all.filter((it) => !this.without.has(it.id - 1) || it.own), px = this.see([...cams.map((c) => ({ vp: c.vp, list: this.alone, alone: true })), ...cams.map((c) => ({ vp: c.vp, list: rest }))]);
+    const cams = shots.map((s) => camera({ aspect: ASPECT, ...s })), rest = this.all.filter((it) => !this.without.has(it.id - 1) || it.own), px = this.see([...cams.map((c) => ({ vp: c.vp, list: this.alone, alone: true })), ...cams.map((c) => ({ vp: c.vp, list: this.gfx.within(rest, c, this.back(c)) }))]);
     return shots.map((s, i) => { const a = px[i], b = px[i + shots.length], by = new Map(); let n = 0, seen = 0, cut = 0; for (let k = 1; k < a.length; k += 4) if (a[k]) { const x = (k >> 2) % W, y = Math.floor((k >> 2) / W); if (!x || !y || x === W - 1 || y === H - 1) cut++; n++; if (b[k]) seen++; else by.set(b[k - 1] - 1, (by.get(b[k - 1] - 1) ?? 0) + 1); } return { clear: n ? seen / n : 0, cut, n, by }; });
   }
   // From where it is always taken if it can be seen from there; or else from the side, or from above; and if it is walled in,
   // whatever is still in front of it is left out of the picture.
   compose(base, least) {
     const first = this.frame([[base.yaw, base.pitch]], base, least)[0]; if (!first) return null; const [f] = this.judge([first]); let best = { ...first, ...f }; if (f.clear >= 0.9) return this.closer(best, least);
-    const ways = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8, 2.45, -2.45, Math.PI].flatMap((d) => [base.pitch, 0.58, 0.85].map((p) => [base.yaw + d, Math.max(base.pitch, p), 0.015 * Math.abs(d) + 0.15 * Math.max(0, p - base.pitch)])), shots = this.frame(ways, base, least), seen = this.judge(shots.map((s) => s ?? first));
-    let score = f.clear; shots.forEach((s, i) => { const v = seen[i].clear - ways[i][2]; if (s && v > score) { score = v; best = { ...s, ...seen[i] }; } });
+    const ways = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8, 2.45, -2.45, Math.PI].flatMap((d) => [base.pitch, 0.58, 0.85].map((p) => [base.yaw + d, Math.max(base.pitch, p), 0.015 * Math.abs(d) + 0.15 * Math.max(0, p - base.pitch)])).sort((a, b) => a[2] - b[2]); let score = f.clear;
+    for (let at = 0; at < ways.length && score < 0.88; at += 6) { // the smallest moves first, a few at a time, and no more than it takes: a phone has to do this too
+      const some = ways.slice(at, at + 6), shots = this.frame(some, base, least), seen = this.judge(shots.map((s) => s ?? first)); shots.forEach((s, i) => { const v = seen[i].clear - some[i][2]; if (s && v > score) { score = v; best = { ...s, ...seen[i] }; } });
+    }
     for (let go = 0; go < 3 && best.clear < 0.82; go++) { const most = [...best.by].filter(([i, n]) => i >= 0 && !this.mine.has(i) && n > best.n * 0.04); if (!most.length) break; most.forEach(([i]) => this.without.add(i)); Object.assign(best, this.judge([best])[0]); }
     return this.closer(best, least);
   }
-  closer(best, least) { const near = this.frame([[best.yaw, best.pitch]], { target: best.target, dist: best.dist * 0.65 }, least)[0]; return near ? { ...best, ...near } : best; } // once more from where it is taken, since what is near looks larger
+  closer(best, least) { best = { ...best, ...this.judge([best])[0] }; const near = this.frame([[best.yaw, best.pitch]], { target: best.target, dist: best.dist * 0.65 }, least)[0]; const seen = near && this.judge([near])[0]; return seen && seen.clear > best.clear - 0.04 ? { ...best, ...near, ...seen } : best; } // once more from where it is taken, since what is near looks larger; but not from behind a wall
 }
