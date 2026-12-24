@@ -674,3 +674,5 @@ export function sleigh(b, r) {
   b.ball(0, 0.5, -0.32, 0.26, '#8a5a38', MAT.bare, 0, 9); for (let i = 0; i < 4; i++) b.at(0, 0.62, -0.32, () => present(b, r, (r() - 0.5) * 0.3, (r() - 0.5) * 0.2, 0.15));
   b.at(0, 0.2, 0.12, () => { b.ball(0, 0.25, 0, 0.19, RED, MAT.bare, 0, 10, 1.1); b.at(0, 0.2, 0, () => b.lathe([[0.195, 0], [0.195, 0.05]], 10, DARK, MAT.bare)); b.ball(0, 0.53, 0.01, 0.1, SKIN[0], MAT.bare, 0, 9); b.ball(0, 0.46, 0.06, 0.1, SNOW, MAT.bare, 0, 9); b.at(0, 0.58, 0, () => { b.lathe([[0.115, 0], [0.115, 0.05]], 10, SNOW, MAT.bare); b.lathe([[0.1, 0.04], [0.06, 0.16], [0, 0.26]], 10, RED, MAT.bare); b.ball(0.0, 0.27, 0, 0.04, SNOW, MAT.bare, 0, 6); }); for (const s of [-1, 1]) b.bar([s * 0.15, 0.35, 0], [s * 0.1, 0.3, 0.24], 0.08, RED, MAT.bare); });
 }
+
+export { edge, V, mid, pick, windowAt, doorAt, eaveBulbs, gable, hip, chimney, lampPost, lampStone, bench, present, shore, fence, TAU, TRIM, WOOD, DARK, GOLD, RED, GREEN, SNOW, STONE, WALLS, ROOFS, BULBS };

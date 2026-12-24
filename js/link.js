@@ -1,29 +1,38 @@
-// A whole town is 26 bytes, so it travels inside the link with the message. Nothing is uploaded.
-import { DAYS } from './town.js';
+// A whole town, name and all, is 64 bytes, so it travels inside the link with the message. Nothing is uploaded.
+// Links from the first edition start with t= and hold 24 taps of one byte; now they start with w=
+// and hold the seed, the name and 48 taps of ten bits.
+import { DAYS, RAIL, NAMES } from './town.js';
 
 export const LIMIT = { to: 40, from: 40, msg: 280 };
+const TAPS = DAYS * 2, SIZE = 4 + (TAPS * 10) / 8;
 const tidy = (v, k) => [...(typeof v === 'string' ? v : '').trim()].slice(0, LIMIT[k]).join('');
 const pack = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unpack = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 export function encode(town, card) {
-  const t = pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, m]) => c * 4 + m)]);
   const m = pack(new TextEncoder().encode(JSON.stringify([tidy(card.to, 'to'), tidy(card.from, 'from'), tidy(card.msg, 'msg')])));
-  return `#t=${t}&m=${m}`;
+  if (town.edition === 1) return `#t=${pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, k]) => c * 4 + k)])}&m=${m}`;
+  const bytes = new Uint8Array(SIZE); bytes.set([town.seed >> 8, town.seed & 255, town.called >> 8, town.called & 255]);
+  town.taps.forEach(([c, k], i) => { const v = c * 8 + k; for (let b = 0; b < 10; b++) if ((v >> b) & 1) { const at = i * 10 + b; bytes[4 + (at >> 3)] |= 1 << (at & 7); } });
+  return `#w=${pack(bytes)}&m=${m}`;
 }
 
 export function decode(hash) {
-  const t = /[#&]t=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash);
+  const t = /[#&]([tw])=([\w-]+)/.exec(hash), m = /[#&]m=([\w-]+)/.exec(hash);
   if (!t) return null;
   try {
-    const bytes = unpack(t[1]);
-    if (bytes.length !== DAYS + 2) return null;
-    const taps = [...bytes.slice(2)].map((b) => [b >> 2, b & 3]);
+    const bytes = unpack(t[2]), edition = t[1] === 't' ? 1 : 2; let taps;
+    if (bytes.length !== (edition === 1 ? DAYS + 2 : SIZE)) return null;
+    if (edition === 1) taps = [...bytes.slice(2)].map((b) => [b >> 2, b & 3]);
+    else {
+      taps = [...Array(TAPS)].map((_, i) => { let v = 0; for (let b = 0; b < 10; b++) { const at = i * 10 + b; v |= ((bytes[4 + (at >> 3)] >> (at & 7)) & 1) << b; } return [v >> 3, v & 7]; });
+      if (taps.some(([, k]) => k > RAIL)) return null;
+    }
     let card = { to: '', from: '', msg: '' };
     try {
       const [to, from, msg] = JSON.parse(new TextDecoder().decode(unpack(m[1])));
       card = { to: tidy(to, 'to'), from: tidy(from, 'from'), msg: tidy(msg, 'msg') };
     } catch { /* a town with an unreadable message is still a town */ }
-    return { seed: bytes[0] * 256 + bytes[1], taps, card };
+    return { edition, seed: bytes[0] * 256 + bytes[1], called: edition === 1 ? null : (bytes[2] * 256 + bytes[3]) % NAMES, taps, card };
   } catch { return null; }
 }

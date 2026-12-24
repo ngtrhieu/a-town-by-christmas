@@ -1,10 +1,14 @@
 import { Renderer, camera, rayOf, FOV } from './render.js';
 import { World } from './world.js';
-import { Town, WONDERS, DAYS, dream, wonder } from './town.js';
+import { Town, WONDERS, DAYS, SAMPLES, dream, wonder } from './town.js';
+import { Binder } from './binder.js';
+import { play, murmur } from './sounds.js';
 import { encode, decode } from './link.js';
 import { drawFront, drawBack, drawStamp, DEFAULT_MSG } from './card.js';
 import { drawWord } from './letters.js';
 import * as song from './song.js';
+const { BARS } = song;
+
 
 const $ = (id) => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,21 +18,38 @@ try { gfx = new Renderer(canvas); world = new World(gfx); } catch (e) {
   console.error(e); $('lede').textContent = 'This snow globe needs WebGL2, which this browser does not offer. Try a recent Chrome, Edge, Firefox or Safari.'; $('begin').hidden = true; throw e;
 }
 
-let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'globe', message = { to: '', from: '', msg: '' };
-const view = { yaw: 0.5, pitch: 0.3, zoom: 1, spin: 0, sx: 0, sy: 0, fit: 1, jolt: 0, joltV: 0 };
+let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'globe', message = { to: '', from: '', msg: '' }, pics = {}, fronts = {}, held = null;
+const view = { yaw: 0.5, pitch: 0.3, zoom: 1, want: 1, at: [0, 0], spin: 0, sx: 0, sy: 0, fit: 1, jolt: 0, joltV: 0 };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('atbc.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('atbc.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const album = store.get('album', {});
 
 // ---------- the eye ----------
 const wide = () => innerWidth > 760 && innerWidth > innerHeight;
 function framing() { // where the globe sits on screen in each state: x, y shift and the share of the screen it may fill
-  if (state === 'title') return wide() ? [0.4, 0.09, 0.86, 0.6] : [0, 0.36, 0.6, 0.98];
-  if (state === 'play' || state === 'finale') return wide() ? [0, 0.22, 0.7, 1] : [0, 0.05, 0.8, 1.04]; // keeps the nameplate clear of the words
-  return wide() ? [0, 0.1, 0.84, 1] : [0, 0.06, 0.8, 1.04];
+  if (state === 'title' && gift && wide()) return [0, 0.16, 0.71, 1]; // room for what came with it
+  if (state === 'title') return wide() ? [0.4, 0.09, 0.86, 0.6] : gift && low() ? [0, 0.56, 0.5, 0.86] : [0, gift ? 0.43 : 0.36, 0.6, 0.98];
+  if (state === 'play' || state === 'finale') return wide() ? [0, 0.22, 0.7, 1] : low() ? [0, 0.24, 0.66, 0.9] : [0, 0.15, 0.8, 1.04]; // keeps the nameplate clear of the words
+  return wide() ? [0, 0.22, 0.7, 1] : [0, 0.15, 0.8, 1.04];
 }
+const low = () => innerHeight < 740; // a short phone: a smaller globe leaves the table free
 function eye() {
-  const aspect = canvas.width / canvas.height, [, , fh, fw] = view.frame, dist = Math.max(9.6 / (FOV * fh), 11.7 / (FOV * aspect * fw)) / view.zoom, z = Math.min(1, (view.zoom - 1) / 1.2);
-  return camera({ yaw: view.yaw + view.jolt * 0.05, pitch: view.pitch, dist, target: [0, 4.9 - z * 3.6, 0], shift: [view.frame[0] + view.jolt * 0.03, view.frame[1]], aspect });
+  // Zooming in moves the eye towards whatever was under the finger, right through the glass.
+  const aspect = canvas.width / canvas.height, z = Math.min(1, (view.zoom - 1) / 1.6), [x, y] = view.at, h = Math.max(0, town?.land.at(x / world.k, y / world.k) ?? 0) * world.k;
+  return camera({ yaw: view.yaw + view.jolt * 0.05, pitch: Math.max(view.pitch, 0.32 * z), dist: far() / view.zoom, target: [x * z, 4.9 + (h * 0.8 - 4) * z, y * z], shift: [view.frame[0] * (1 - z) + view.jolt * 0.03, view.frame[1] * (1 - z)], aspect });
+}
+const far = () => { const [, , fh, fw] = view.frame; return Math.max(9.6 / (FOV * fh), 11.7 / (FOV * (canvas.width / canvas.height) * fw)); };
+const room = () => far() * FOV * (canvas.width / canvas.height); // half the width of the table you can see
+const nearest = () => far() / 13; // the most you can zoom
+// Where a point of the room is on the screen, in CSS pixels.
+function seen(cam, [x, y, z]) { const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), p = [c * x + s * z, y, -s * x + c * z, 1], o = [0, 1, 3].map((r) => p.reduce((t, v, k) => t + v * cam.vp[k * 4 + r], 0)); return o[2] > 0 ? [(o[0] / o[2] + 1) / 2 * innerWidth, (1 - o[1] / o[2]) / 2 * innerHeight] : null; }
+function touched(px, py) { // something on the table or the stand?
+  if (view.zoom > 1.7) return null; const cam = eye();
+  for (const name of ['switch', 'card', 'binder', 'plate']) {
+    const q = world.table.corners(name)?.map((p) => seen(cam, p)); if (!q || q.includes(null)) continue; const c = [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4), pad = name === 'switch' ? 14 : 5;
+    const g = q.map((p) => { const l = Math.hypot(p[0] - c[0], p[1] - c[1]) || 1; return p.map((v, k) => v + ((v - c[k]) / l) * pad); });
+    if (g.every((a, i) => { const b = g[(i + 1) % 4]; return (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]) <= 0; })) return name;
+  }
+  return null;
 }
 view.frame = framing();
 let quality = matchMedia('(pointer: coarse)').matches ? 0.8 : 1;
@@ -36,13 +57,13 @@ function resize() {
   const k = Math.min(devicePixelRatio || 1, 2) * quality, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
-addEventListener('resize', () => { resize(); view.frame = framing(); logo(); });
+addEventListener('resize', () => { resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room()); if (held === 'binder') binder.lay(); });
 
 // Render the live globe at any size, off to one side of the visible frame.
 function shot({ w, h, glass = true, bright = 0, ...cam }) {
   const out = Object.assign(document.createElement('canvas'), { width: w, height: h }), cw = canvas.width, ch = canvas.height;
   if (cw < w || ch < h) { canvas.width = Math.max(cw, w); canvas.height = Math.max(ch, h); }
-  const s = world.scene({ still: true });
+  const s = world.scene({ still: true, yaw: cam.yaw });
   if (bright) { s.light = { ...s.light, ambS: s.light.ambS.map((v) => v * 1.7 + 0.05), sunCol: s.light.sunCol.map((v) => v * 1.35) }; }
   gfx.draw(s, camera({ aspect: w / h, ...cam }), { w, h, slot: 'shot', glass, vignette: glass ? 0.5 : 0.25 });
   out.getContext('2d').drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
@@ -51,12 +72,13 @@ function shot({ w, h, glass = true, bright = 0, ...cam }) {
 }
 const HIGH = { sleigh: 9.6, aurora: 5, fireworks: 7 };
 function portrait(id, w = 220, h = 280) { // a stamp-sized picture of one wonder
-  const { sleighBorn, railBorn } = world; world.sleighBorn = world.railBorn = world.time - 3; // no half-arrived trains
-  const cell = town.found.get(id), [x, z] = town.grid[cell].c, plot = world.plots[cell]; let target = [x, plot.top * 0.46, z], dist = Math.max(8.5, (plot.top + 1.5) / (2 * FOV)), yaw = Math.atan2(x, z) + 0.3, pitch = 0.36;
-  if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11;
+  const { sleighBorn, railBorn, k } = world; world.sleighBorn = world.railBorn = world.time - 3; // no half-arrived trains
+  const cell = town.found.get(id), [x, z] = town.grid[cell].c.map((v) => v * k), plot = world.plots[cell], hill = plot.y > 0; let target = [x, (plot.y + plot.top * 0.46) * k, z], dist = Math.max(8.5, (plot.top + 1.5) / (2 * FOV)) * k, yaw = hill ? 0.3 : Math.atan2(x, z) + 0.3, pitch = hill ? 0.3 : 0.36;
+  if (['skilift', 'cablecar', 'toboggan', 'skijump'].includes(id)) { dist *= 1.7; target = target.map((v, i) => (i === 1 ? v * 0.8 : v * 0.86)); }
+  if (id === 'market' || id === 'skaters' || id === 'penguins' || id === 'reindeer') dist = 11 * k; if (id === 'crossing' || id === 'trestle' || id === 'tunnel') pitch = 0.6;
   if (HIGH[id]) { target = [0, 6.4, 0]; dist = 27; pitch = 0.1; }
-  if (id === 'railway') { const t = world.actors.find((a) => a.kind === 'train' && a.i === 1); if (t) { const m = t.move(world.time); target = [m[9] * 0.94, 0.7, m[11] * 0.94]; dist = 8.5; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
-  if (id === 'sleigh') { const t = world.actors.find((a) => a.kind === 'sleigh'); if (t) { const m = t.move(world.time); target = [m[9], m[10] + 0.3, m[11]]; dist = 9; yaw = Math.atan2(m[9], m[11]); } }
+  if (['railway', 'twotrains', 'express'].includes(id)) { const all = [...world.everyone()].filter((a) => a.kind === 'train'), T = id === 'twotrains' ? world.life.trains[1] : world.life.trains.find((t) => id === 'railway' || t.route.express), t = T ? T.cast[1] ?? T.cast[0] : all.find((a) => a.i === 1), m = t?.move(world.time); if (m) { target = [m[9] * 0.94 * k, 0.7 * k, m[11] * 0.94 * k]; dist = 8.5 * k; pitch = 0.62; yaw = Math.atan2(m[9], m[11]) + 0.75; } }
+  if (id === 'sleigh') { const t = world.actors.find((a) => a.kind === 'sleigh'); if (t) { const m = t.move(world.time); target = [m[9] * k, (m[10] + 0.3) * k, m[11] * k]; dist = 9 * k; yaw = Math.atan2(m[9], m[11]); } }
   const born = plot.born; plot.born = -9;
   const pic = shot({ w, h, yaw, pitch, dist, target, glass: false, bright: 1 }); plot.born = born; Object.assign(world, { sleighBorn, railBorn });
   return pic;
@@ -74,10 +96,10 @@ function logo() {
 }
 const hint = (t) => { $('hint').textContent = t; };
 function tell() {
-  const d = town.day, n = Math.min(DAYS, state === 'play' ? d + 1 : Math.max(1, d));
-  $('date').textContent = n === 24 ? 'Christmas Eve' : `December ${n}`;
-  $('place').textContent = d ? `${town.name}, population ${town.population}` : 'Nobody lives here yet';
-  $('count').textContent = `${town.found.size}`; $('undo').disabled = !d || state !== 'play';
+  const d = town.day, n = Math.min(DAYS, state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))), late = state === 'play' && d % 1;
+  $('date').textContent = n === 24 ? 'Christmas Eve' : `December ${n}${late ? ', evening' : ''}`;
+  $('place').textContent = d ? `${town.name}, population ${town.population}` : `Nobody lives in ${town.name} yet`;
+  world.table.cover(`${town.found.size}`); $('undo').disabled = !d || state !== 'play';
   document.body.dataset.tone = d / DAYS > 0.5 || state === 'finale' ? 'dark' : 'light';
 }
 function found(ids) {
@@ -86,135 +108,205 @@ function found(ids) {
     if (first) { album[id] = pic.toDataURL('image/webp', 0.8); store.set('album', album); }
     setTimeout(() => {
       const el = document.createElement('div'), img = new Image(), txt = document.createElement('p'); el.className = 'found'; img.src = pic.toDataURL(); img.alt = '';
-      txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = w.name; txt.lastChild.textContent = first ? `New in your album: ${Object.keys(album).length} of 24` : 'Already in your album';
+      txt.innerHTML = '<b></b><span></span>'; txt.firstChild.textContent = w.name; txt.lastChild.textContent = first ? `New in your binder: ${Object.keys(album).length} of ${WONDERS.length}` : 'You have built this before';
       el.append(img, txt); $('toast').append(el); while ($('toast').children.length > 2) $('toast').firstChild.remove();
       setTimeout(() => el.classList.add('gone'), 4200); setTimeout(() => el.remove(), 4800);
     }, i * 500);
   });
-  if (ids.length) song.chime();
+  if (ids.length) { song.chime(); world.table.props.binder.nudge = world.time; }
 }
 
 // ---------- building ----------
 let cursor = -1;
 const softly = () => 0.4 + 0.25 * (town.day / DAYS); // the music comes a little nearer as the town grows
-const HINTS = { 0: 'Tap the snow to build.', 1: 'Try building on top of something.', 2: 'Every material does something different to every other.', 4: 'Drag to turn the globe. Pinch or scroll to come closer.', 9: 'Neighbours matter too.', 17: 'One week left.', 22: 'Two days left.', 23: 'Christmas Eve. Make it a good one.' };
+const HINTS = {
+  0: 'Tap the snow to build. Two things go up each day.', 1: 'Try building on top of something. Light on a pine is a Christmas tree.', 3: 'The mountain and the river turn everything into something else.',
+  5: 'Lay track from the edge of the world, or in a loop, and a train will come.', 8: 'Pinch or scroll to lean in. You can hear them.', 11: 'Tap your material again to empty your hand, then touch things.', 15: 'The binder on the table has a riddle for every stamp.',
+  20: 'Not the right name? Tap the plate on the stand.', 26: 'Neighbours matter too. The busier the town, the more they get up to.', 34: 'One week left.', 44: 'Two days left.', 46: 'Christmas Eve. Two more. Make them good ones.',
+};
 function build(cell) {
   if (state !== 'play' || cell < 0 || town.done) return;
   const res = town.place(cell, mat);
-  if (!res) { song.no(); world.hop(cell); hint('That one is finished. Try another spot, or another material.'); return; }
-  world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.day] ?? '');
+  if (!res) { song.no(); world.poke(cell); hint('It does not want one of those. Try another spot, or another material.'); return; }
+  world.show(town); world.puff(cell); song.thud(); tell(); hint(HINTS[town.taps.length] ?? '');
   song.join(mat); song.swell(softly()); if (town.day === DAYS - 1) song.toll();
   world.point(-1); found(res.fresh.filter((id) => id !== 'sleigh'));
   if (town.done) ring();
 }
 function start(seed = Math.floor(Math.random() * 65536)) {
-  town = new Town(seed); gift = null; stamps = []; message = { to: '', from: '', msg: '' }; history.replaceState(null, '', location.pathname); if ($('card').open) $('card').close();
-  shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.zoom = 1; view.pitch = wide() ? 0.4 : 0.56;
-  setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
+  town = new Town(seed); gift = null; document.body.classList.remove('gift'); stamps = []; pics = {}; fronts = {}; world.table.show('card', false); world.table.show('binder'); message = { to: '', from: '', msg: '' }; history.replaceState(null, '', location.pathname); if (held) down();
+  shake(1.8); show = null; view.spin = 0; view.yaw = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2 + 0.12; view.want = 1; view.pitch = wide() ? 0.4 : 0.56;
+  go('shaken'); setTimeout(() => { world.show(town, { pop: false }); go('play'); tell(); hint(HINTS[0]); }, 850); song.band(song.clock() + 1, softly());
 }
 // Christmas Eve is over: the bells ring, and every building jumps to one of them.
 function ring() {
   song.hush(1.6); const { strikes, end } = song.peal(), t = song.clock();
-  if (!still) strikes.forEach((s, i) => setTimeout(() => (i < 16 ? [town.taps[i][0]] : town.taps.map(([c]) => c)).forEach((c) => world.hop(c)), (s - t) * 1000));
+  if (!still) strikes.forEach((s, i) => setTimeout(() => (i < 16 ? [town.taps[i * 3][0]] : town.taps.map(([c]) => c)).forEach((c) => world.hop(c)), (s - t) * 1000));
   const ours = town; setTimeout(() => town === ours && finish(end), 1500);
 }
 function finish(at) {
-  $('tocard').textContent = 'Make the postcard';
-  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']);
+  $('tocard').textContent = 'Write the postcard'; $('again').textContent = 'Play the song again';
+  go('finale'); tell(); $('bye').textContent = `Merry Christmas from ${town.name}`; perform(at); found(['sleigh']); print(); world.table.show('card'); world.table.props.card.nudge = world.time + 1;
 }
-function shake(power = 1) { world.stir(power); song.whoosh(power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
+function shake(power = 1) { world.stir(power); song.whoosh(power); play('jingle', 0.5 * power); if (!still) view.joltV += 26 * power; if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40); }
 
 // The town plays its own arrangement; each plot hops on the bar it was built.
+const cast = (t) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
 const LOUD = 1.15; // the accompaniment once the building is done
-function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, town.taps.map(([, m]) => m)); }
+function perform(at) { song.wake(); show = { at: at ?? song.clock() + 0.6, bar: 0, build: null }; song.band(show.at, LOUD, cast(town)); }
 function replay(g) { // a town that arrived by post builds itself in time with the music
-  const taps = g.taps; town = new Town(g.seed); shake(2); go('replay');
+  const taps = g.taps, whole = sent; town = new Town(g.seed, [], g.edition, g.called); shake(2); go('replay'); view.want = 1;
   setTimeout(() => { world.show(town, { pop: false }); tell(); }, 850);
-  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('tocard').textContent = 'Read the postcard'; setTimeout(() => state === 'finale' && openCard(), 1600); } };
-  song.band(show.at, 0.9, taps.map(([, m]) => m));
+  show = { at: song.clock() + 3, bar: 0, build: taps, then: () => { go('finale'); world.table.props.card.nudge = world.time + 0.5; tell(); $('bye').textContent = message.from ? `${town.name}, with love from ${message.from}` : `Merry Christmas from ${town.name}`; $('tocard').textContent = 'Read the postcard'; $('again').textContent = 'Build one of your own'; } };
+  song.band(show.at, 0.9, cast(whole));
 }
 function conduct() {
-  if (!show) return; const t = song.clock(), taps = show.build || town.taps;
-  while (show && show.bar < DAYS && t >= show.at + show.bar * song.BAR) {
+  if (!show) return; const t = song.clock(), taps = show.build || town.taps, n = DAYS * town.per;
+  while (show && show.bar < n && t >= show.at + show.bar * song.BAR / town.per) {
     const tap = taps[show.bar++]; if (!tap) continue;
     if (show.build) { town.place(...tap); world.show(town); world.puff(tap[0], 20); tell(); } else if (!still) world.hop(tap[0]);
   }
-  if (show.bar >= DAYS && t > show.at + DAYS * song.BAR + 0.4) { const f = show.then; show = null; song.swell(LOUD, 0.45); f?.(); } // then round again, more quietly
+  if (show.bar >= n && t > show.at + DAYS * song.BAR + 0.4) { const f = show.then; show = null; song.swell(LOUD, 0.45); f?.(); } // then round again, more quietly
 }
 
-// ---------- the postcard ----------
-function openCard() {
-  if ($('card').open) return; if (show && !show.build) { show = null; song.swell(LOUD, 0.45); }
-  const sent = !!gift; $('card').classList.toggle('received', sent);
-  world.dusk = 1; world.light = undefined; world.update(0.0001, 1); world.wind = 0; world.sparks = world.sparks.filter((s) => !s.a); world.settled = 1;
-  const order = ['carousel', 'balloon', 'xmastree', 'market', 'lighthouse', 'ship', 'castle', 'chapel', 'railway'];
+// ---------- on the table ----------
+let sent = null; // the whole town that came by post, whatever stage of rebuilding this one is at
+const whose = () => (gift ? sent : town);
+const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called);
+// Photograph the finished town: the front of the card, and a stamp of every wonder. Always at night,
+// with the snow settled, whatever the weather is doing in there right now.
+function print() {
+  const { dusk, light, wind, sparks, settled } = world; Object.assign(world, { dusk: 1, wind: 0, sparks: sparks.filter((s) => !s.a), settled: 1 }); world.update(0.0001, 1);
+  const order = ['hotel', 'carousel', 'balloon', 'cablecar', 'xmastree', 'market', 'lighthouse', 'ponte', 'ship', 'castle', 'chapel', 'railway'];
   stamps = [...town.found.keys()].filter((id) => town.look.wonders.has(id)).sort((a, b) => (order.indexOf(b) >= 0) - (order.indexOf(a) >= 0) || order.indexOf(a) - order.indexOf(b)).map((id) => ({ id, pic: portrait(id, 260, 320) }));
-  $('to').value = message.to; $('from').value = message.from; $('msg').value = message.msg; $('msg').placeholder = DEFAULT_MSG;
-  $('send').textContent = sent ? 'Build one of your own' : 'Copy link to send'; $('fresh').hidden = sent; $('note').hidden = sent;
-  fronts = {}; ink(); turn('globe'); $('card').showModal(); if (sent) setTimeout(() => $('card').open && turn('back'), 2600);
+  pics = Object.fromEntries(stamps.map((s) => [s.id, stampImage(s.pic, 168)])); fronts = {}; front('globe'); if (gift) front('letters'); world.table.picture(fronts.globe); world.table.cover(`${town.found.size}`);
+  Object.assign(world, { dusk, light, wind, sparks, settled });
 }
-let fronts = {};
+function front(style) { if (!fronts[style]) { fronts[style] = document.createElement('canvas'); drawFront(fronts[style], whose(), shot, style); } return fronts[style]; }
+// Pick something up off the table: it flies from where it lies to the middle of the screen, and back.
+function pick(what) {
+  if (held) return; const q = world.table.corners(what)?.map((p) => seen(eye(), p)); if (what === 'card' && !fronts.globe) return;
+  held = document.body.dataset.held = what; const dlg = $(what), box = what === 'card' ? $('flip') : $('book'); play('page', 0.9); world.point(-1);
+  if (what === 'card') openCard(); else openBinder(); dlg.classList.remove('down'); dlg.showModal(); lifted = performance.now();
+  const r = box.getBoundingClientRect(), c = q && !q.includes(null) ? [0, 1].map((k) => q.reduce((t, p) => t + p[k], 0) / 4) : [innerWidth / 2, innerHeight * 1.3], w = q && !q.includes(null) ? Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) : r.width * 0.4;
+  box.style.setProperty('--dx', `${c[0] - r.left - r.width / 2}px`); box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`); box.style.setProperty('--ds', w / r.width); if (world.table.props[what]) world.table.props[what].held = true;
+}
+// On a phone the tap that picks something up arrives a second time, as a click on whatever has just opened under the finger.
+let lifted = -1, pressed = 0; addEventListener('pointerdown', () => (pressed = performance.now()), true);
+addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+function down() {
+  const what = held; if (!what) return; const dlg = $(what); if (what === 'card' && !gift && face !== 'back') world.table.picture(fronts[face]); play('page', 0.9);
+  dlg.classList.add('down'); setTimeout(() => { dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); }, still ? 0 : 380);
+}
+function openCard() {
+  const came = !!gift; $('card').classList.toggle('received', came); view.want = 1;
+  $('to').value = message.to; $('from').value = message.from; $('msg').value = message.msg; $('msg').placeholder = DEFAULT_MSG; $('note').textContent = NOTE; ink(); turn('globe'); if (came) setTimeout(() => held === 'card' && face === 'globe' && turn('back'), 1900);
+}
+const NOTE = $('note').textContent, binder = new Binder($('binder')); binder.onturn = () => play('page', 0.9);
+function openBinder() { // yours has a riddle for every empty space; one that came by post holds what was sent
+  const list = WONDERS.map((w) => ({ ...w, pic: (whose().found.has(w.id) && (pics[w.id] ??= gift ? null : stampImage(portrait(w.id), 168))) || (gift ? null : album[w.id]) || null, old: !whose().found.has(w.id) })).filter((w) => !gift || w.pic);
+  if (!gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye()); binder.open(list, gift ? `Stamps from ${sent.name}` : `Stamps of ${town.name}`);
+}
+function rename() {
+  if (gift || !['play', 'finale'].includes(state)) { play('clank', 0.6); return; }
+  town.rename(); world.name(town.name); play('clank', 0.8); play('chime', 0.4); tell(); if (state === 'finale') { $('bye').textContent = `Merry Christmas from ${town.name}`; fronts = {}; print(); }
+}
+function volume(v = (world.table.level + 2) % 3) { world.table.level = v; play('click', 0.9); song.setVolume(v); store.set('volume', v); $('sound').textContent = `Sound: ${['off', 'low', 'high'][v]}`; } // high, low, off, and round again
+const use = { plate: rename, switch: () => volume(), card: () => pick('card'), binder: () => pick('binder') };
+
+// ---------- the postcard ----------
 function ink() {
   message = { to: $('to').value.trim(), from: $('from').value.trim(), msg: $('msg').value.trim() };
-  drawBack($('back'), town, message, stamps); $('back').setAttribute('aria-label', `To ${message.to || 'you'}. ${message.msg || DEFAULT_MSG} ${message.from}`);
+  drawBack($('back'), whose(), message, stamps); $('back').setAttribute('aria-label', `To ${message.to || 'you'}. ${message.msg || DEFAULT_MSG} ${message.from}`);
 }
 function turn(next) {
-  face = next; if (next !== 'back') { if (!fronts[next]) { fronts[next] = document.createElement('canvas'); drawFront(fronts[next], town, shot, next); } const f = $('front'); f.width = fronts[next].width; f.height = fronts[next].height; f.getContext('2d').drawImage(fronts[next], 0, 0); f.setAttribute('aria-label', `Greetings from ${town.name}`); }
-  gfx.draw(world.scene(), eye()); // the pictures were taken on the visible canvas, so put the view back
+  if (next !== face) play('page', 0.6); face = next; if (next !== 'back') { const src = front(next), f = $('front'); f.width = src.width; f.height = src.height; f.getContext('2d').drawImage(src, 0, 0); f.setAttribute('aria-label', `Greetings from ${whose().name}`); }
+  gfx.draw(world.scene({ yaw: eye().yaw }), eye()); // the pictures were taken on the visible canvas, so put the view back
   $('leaf').classList.toggle('over', next === 'back'); document.querySelectorAll('#styles button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.face === next));
 }
 async function send() {
-  if (gift) { start(); return; }
   ink(); const url = location.origin + location.pathname + encode(town, message);
-  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'A town for you', text: `Somebody built you a town: ${town.name}`, url }); else { await navigator.clipboard.writeText(url); $('send').textContent = 'Link copied'; setTimeout(() => { if (!gift) $('send').textContent = 'Copy link to send'; }, 2200); } }
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'A town for you', text: `Somebody built you a town: ${town.name}`, url }); else { await navigator.clipboard.writeText(url); $('send').textContent = 'Link copied'; setTimeout(() => { $('send').textContent = 'Copy link to send'; }, 2200); } }
   catch (e) { if (e.name !== 'AbortError') { history.replaceState(null, '', url); $('note').textContent = 'The browser would not copy the link, so it is in the address bar now. Copy it from there.'; } }
 }
 function save() { const cv = face === 'back' ? $('back') : fronts[face]; cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${town.name.toLowerCase()}-${face}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); }
-function openAlbum() {
-  $('wonders').replaceChildren(...WONDERS.map((w) => { const li = document.createElement('li'), has = album[w.id], pic = document.createElement(has ? 'img' : 'i'), p = document.createElement('p'); if (has) { pic.src = has; pic.alt = ''; const b = document.createElement('b'); b.textContent = w.name; p.append(b); } else pic.textContent = '?'; p.append(w.hint); li.append(pic, p); return li; }));
-  $('album').showModal();
-}
-
 // ---------- hands ----------
 const fingers = new Map(); let moved = 0, pinch = 0;
 const at = (e) => [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
 const plotAt = (e) => { const cam = eye(); return world.pick(cam.pos, rayOf(cam, ...at(e))); };
-canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) moved = 0; else { moved = 99; const [a, b] = [...fingers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 1) { moved = 0; view.free = true; } else { moved = 99; const [a, b] = [...fingers.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
 canvas.addEventListener('pointermove', (e) => {
   const was = fingers.get(e.pointerId);
-  if (!was) { if (state === 'play' && e.pointerType === 'mouse') aim(plotAt(e)); return; }
+  if (!was) { if (e.pointerType === 'mouse') { const on = touched(e.clientX, e.clientY); canvas.classList.toggle('over', !!on); if (state === 'play') aim(on ? -1 : plotAt(e)); } return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; fingers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom(d / (pinch || d)); pinch = d; return; }
-  moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; canvas.classList.add('turning'); world.point(-1);
-  const turnBy = -(dx / Math.min(innerWidth, 900)) * 4.2; view.yaw += turnBy; view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * 1.6));
-  const v = turnBy * 60, jerk = Math.abs(v - view.spin); view.spin += (v - view.spin) * 0.4; if (jerk > 9) { world.stir(Math.min(0.5, jerk * 0.012)); }
+  if (fingers.size > 1) { // two fingers: closer, and along
+    const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom(d / (pinch || d), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; view.zoom = view.want; slide(dx / 2, dy / 2); return;
+  }
+  moved += Math.abs(dx) + Math.abs(dy); if (moved < 9) return; canvas.classList.add('turning'); world.point(-1); if (!view.free) return;
+  const rough = rattle(dx, dy), turnBy = -(dx / Math.min(innerWidth, 900)) * (view.zoom > 2 ? 2.4 : 4.2) * (rough ? 0.25 : 1); view.yaw += turnBy; view.pitch = Math.min(0.95, Math.max(0.08, view.pitch + (dy / innerHeight) * (rough ? 0.2 : 1.6)));
+  if (rough) view.joltV += dx * 0.25; view.spin += (turnBy * 60 - view.spin) * 0.4;
 });
-const lift = (e) => { const tap = fingers.size === 1 && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); canvas.classList.remove('turning'); if (tap) build(plotAt(e)); };
+// Grab it and drag hard, back and forth, three times: that is a shake.
+const swing = { way: 0, run: 0, t0: 0, turns: [] };
+function rattle(dx, dy) {
+  const d = Math.abs(dx) > Math.abs(dy) ? dx : dy, now = performance.now(), way = Math.sign(d); if (!way) return swing.turns.length > 1;
+  if (way !== swing.way) { if (swing.run > Math.min(80, innerWidth * 0.14) && now - swing.t0 < 420) { swing.turns.push(now); if (swing.turns.length > 1) world.stir(0.12 * swing.turns.length); } swing.way = way; swing.run = 0; swing.t0 = now; }
+  swing.run += Math.abs(d); swing.turns = swing.turns.filter((t) => now - t < 2200);
+  if (swing.turns.length >= 5) { swing.turns = []; moved = 99; view.free = false; shaken(1.3); } return swing.turns.length > 1;
+}
+function shaken(power) { if (state === 'title') begin(); else if (state !== 'shaken') shake(power); }
+const lift = (e) => { const tap = fingers.size === 1 && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => world.point(-1));
-const zoom = (k) => { view.zoom = Math.min(2.4, Math.max(1, view.zoom * k)); };
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
-function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && !!town.after(cell, mat)); }
-function choose(m) { mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
+// A tap: something on the table, or something to build, or somebody to say hello to.
+function press(e) {
+  const thing = touched(e.clientX, e.clientY); if (thing) { use[thing](); return; } if (state === 'shaken') return;
+  const cell = plotAt(e); if (state === 'play' && mat >= 0 && cell >= 0 && (town.after(cell, mat) || !town.cells[cell])) { build(cell); return; }
+  const cam = eye(), who = world.meet(cam.pos, rayOf(cam, ...at(e))); if (who) { world.life.touch(who); return; } if (cell < 0) return;
+  if (state === 'play' && mat >= 0) build(cell); else world.poke(cell);
+}
+const zoom = (k, px = innerWidth / 2, py = innerHeight / 2) => {
+  const was = view.want; view.want = Math.min(nearest(), Math.max(1, was * k)); if (view.want <= was) return;
+  const cam = eye(), d = rayOf(cam, (px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2); if (d[1] >= -0.02) return; const t = (0.5 - cam.pos[1]) / d[1], p = [cam.pos[0] + d[0] * t, cam.pos[2] + d[2] * t], f = Math.min(1, (1 - was / view.want) * 1.5); aimAt(view.at.map((v, i) => v + (p[i] - v) * f));
+};
+const aimAt = (p) => { const l = Math.hypot(...p), k = l > 7.2 ? 7.2 / l : 1; view.at = p.map((v) => v * k); };
+function slide(dx, dy) { const u = (2 * FOV * far()) / view.zoom / innerHeight, c = Math.cos(view.yaw), s = Math.sin(view.yaw), v = dy / Math.max(0.4, Math.sin(Math.max(0.32, view.pitch))); aimAt([view.at[0] - (dx * c + v * s) * u, view.at[1] - (-dx * s + v * c) * u]); }
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
+function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !!town.after(cell, mat))); }
+function choose(m) { if (m === mat && state === 'play') { m = -1; hint('Nothing in your hand. Touch anything.'); } mat = m; document.querySelectorAll('#tray [data-m]').forEach((b) => { const on = +b.dataset.m === m; b.setAttribute('aria-checked', on); b.tabIndex = on || (m < 0 && b.dataset.m === '0') ? 0 : -1; }); if (world.hover >= 0) aim(world.hover); }
 addEventListener('keydown', (e) => {
   if (state !== 'play' || document.querySelector('dialog[open]') || e.ctrlKey && e.key !== 'z' || e.metaKey && e.key !== 'z') return;
-  if ('1234'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'z') { $('undo').click(); return; }
+  if ('12345'.includes(e.key)) { choose(+e.key - 1); return; } if (e.key === 'z') { $('undo').click(); return; }
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-  if (document.activeElement?.closest('#tray') && dir) { choose((mat + (dir[0] + dir[1] + 4)) % 4); document.querySelector(`[data-m="${mat}"]`).focus(); e.preventDefault(); return; }
+  if (document.activeElement?.closest('#tray') && dir) { choose((mat + (dir[0] + dir[1] + 5)) % 5); document.querySelector(`[data-m="${mat}"]`).focus(); e.preventDefault(); return; }
   if (dir) {
     e.preventDefault(); if (cursor < 0) { aim(town.grid.reduce((b, g, i) => (Math.hypot(...g.c) < Math.hypot(...town.grid[b].c) ? i : b), 0)); return; }
     const c = Math.cos(view.yaw), s = Math.sin(view.yaw), wx = dir[0] * c + dir[1] * s, wz = -dir[0] * s + dir[1] * c, from = town.grid[cursor].c; let best = [-1, 1e9];
     town.grid.forEach((g, i) => { const dx = g.c[0] - from[0], dz = g.c[1] - from[1], f = dx * wx + dz * wz, o = Math.abs(dx * wz - dz * wx); if (i !== cursor && f > 0.4 && o < f * 1.3 && f + o * 1.6 < best[1]) best = [i, f + o * 1.6]; }); if (best[0] >= 0) aim(best[0]);
-  } else if ((e.key === 'Enter' || e.key === ' ') && !document.activeElement?.closest('button')) { e.preventDefault(); build(cursor); aim(cursor); }
+  } else if ((e.key === 'Enter' || e.key === ' ') && !document.activeElement?.closest('button')) { e.preventDefault(); if (mat < 0) world.poke(Math.max(0, cursor)); else build(cursor); aim(cursor); }
 });
 document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.m)));
-$('undo').onclick = () => { if (state !== 'play' || !town.day || town.done) return; town.undo(); world.show(town); tell(); hint(town.day ? '' : HINTS[0]); };
-$('begin').onclick = () => { song.wake(); if (gift) { message = gift.card; replay(gift); } else start(); };
-$('shake').onclick = () => { song.wake(); shake(1.1); }; $('stamps').onclick = openAlbum; $('tocard').onclick = openCard; $('again').onclick = () => perform(); addEventListener('visibilitychange', () => song.sleep(document.hidden));
-$('sound').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); song.setMuted(!on); store.set('mute', !on); };
+$('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
+function begin() { song.wake(); if (gift) { message = gift.card; replay(gift); } else start(); }
+$('begin').onclick = begin;
+$('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = rename; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? start() : perform()); addEventListener('visibilitychange', () => song.sleep(document.hidden));
+$('sound').onclick = () => volume();
 $('leaf').onclick = () => turn(face === 'back' ? 'globe' : 'back'); document.querySelectorAll('#styles button').forEach((b) => (b.onclick = () => turn(b.dataset.face)));
 $('write').oninput = () => { ink(); if (face !== 'back') turn('back'); }; $('write').onsubmit = (e) => e.preventDefault(); $('send').onclick = send; $('save').onclick = save; $('fresh').onclick = () => start();
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-let shook = 0; addEventListener('devicemotion', (e) => { const a = e.acceleration; if (!a || state === 'title') return; const f = Math.hypot(a.x || 0, a.y || 0, a.z || 0); if (f > 17 && performance.now() - shook > 500) { shook = performance.now(); shake(0.8); } });
+for (const d of document.querySelectorAll('dialog')) { d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('.down-again')) down(); }); d.addEventListener('cancel', (e) => { e.preventDefault(); down(); }); }
+let jolts = [], shook = 0; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
+  const a = e.acceleration, now = performance.now(); if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
+});
+if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { $('motion').hidden = false; $('motion').onclick = async () => { try { $('motion').textContent = (await DeviceMotionEvent.requestPermission()) === 'granted' ? 'Now shake it' : 'Drag it back and forth instead'; } catch { $('motion').hidden = true; } }; } // iPhones ask first
+
+// ---------- ears ----------
+let cam = null, listen = 0;
+const near = (x, z) => { const k = world.k, d = Math.hypot(x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]); return Math.min(1, Math.max(0, (36 - d) / 22)) ** 1.4; };
+world.hear = (kind, x, z, loud = 1) => { if (!cam) return; const k = world.k, v = [x * k - cam.pos[0], 0.8 - cam.pos[1], z * k - cam.pos[2]], pan = v.reduce((t, n, i) => t + n * cam.R[i], 0) / Math.hypot(...v) * 2.4; play(kind, Math.max(near(x, z) * Math.min(1, loud), loud > 1.1 ? 0.3 * loud : 0), pan); };
+function ears(dt) { // what never stops: water, fire, voices, wind, and the carol singers
+  if ((listen -= dt) > 0 || !cam) return; listen = 0.25; const { grid, cells, land } = town, close = (list) => Math.max(0, ...list.map((i) => near(...grid[i].c))), kinds = (...k) => grid.map((_, i) => i).filter((i) => k.includes(cells[i]?.kind));
+  let crowd = 0; for (const a of world.everyone()) if (a.folk && a.last) crowd += near(a.last[0], a.last[2]) ** 2; const quiet = document.hidden ? 0 : 1;
+  murmur({ river: quiet * close((land.river?.cells ?? []).filter((i) => cells[i]?.kind !== 'canal')), fire: quiet * close(kinds('bonfire', 'balloon', 'lanterns')), crowd: quiet * Math.min(1, crowd / 14), wind: quiet * close(land.peaks.slice(0, 3)) }); song.nearChoir(Math.max(0, ...[...world.life.acts.values()].filter((a) => a.choir).map((a) => near(...a.at))) * 0.9);
+}
 
 // ---------- the loop ----------
 let last = performance.now(), slow = 0, frames = 0;
@@ -225,18 +317,24 @@ function step(dt) {
   if (!fingers.size) { view.yaw += view.spin * dt; view.spin *= Math.exp(-dt * 3.5); }
   view.joltV += (-view.jolt * 420 - view.joltV * 7) * dt; view.jolt += view.joltV * dt;
   const to = view.to || view.frame, k = 1 - Math.exp(-dt * 2.6); view.frame = view.frame.map((v, i) => v + (to[i] - v) * k);
-  world.fade += ((state === 'play' ? 1 : 0) - world.fade) * k; world.update(dt, light);
+  view.zoom += (view.want - view.zoom) * (1 - Math.exp(-dt * 9)); if (view.want <= 1.001) view.at = view.at.map((v) => v * Math.exp(-dt * 4));
+  world.fade += ((state === 'play' && mat >= 0 ? 1 : 0) - world.fade) * k; world.table.update(dt); world.update(dt, light); cam = eye(); ears(dt);
 }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if ($('card').open) { conduct(); return; }
-  step(dt); gfx.draw(world.scene(), eye());
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  step(dt); gfx.draw(world.scene({ yaw: cam.yaw }), cam);
   frames++; if (dt > 0.03) slow++; if (frames === 60) { if (slow > 35 && quality > 0.5) { quality *= 0.8; resize(); } frames = slow = 0; } // ease off on slower machines
 }
-if (store.get('mute', false)) $('sound').click();
-choose(0); resize(); view.frame = view.to = framing(); logo();
-if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built a town in this snow globe${message.to ? ` for ${message.to}` : ''}. It arrived a little snowed under.`; town = new Town(gift.seed, gift.taps); if (town.day !== DAYS) { gift = null; town = dream(697); } } else town = dream([697, 119, 458, 868, 1282][Math.floor(Math.random() * 5)]);
+volume(store.get('volume', store.get('mute', false) ? 0 : 2));
+choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
+if (gift) { message = gift.card; $('lede').textContent = `${message.from || 'Somebody'} built a town in this snow globe${message.to ? ` for ${message.to}` : ''}. It arrived a little snowed under.`; sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(SAMPLES[Math.floor(Math.random() * SAMPLES.length)]);
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora;
-if (gift) { town = new Town(gift.seed); world.show(town, { pop: false }); }
-document.fonts?.load('20px Mynerve'); document.fonts?.load('700 20px "Averia Serif Libre"');
+view.frame = view.to = framing(); world.table.layout(wide(), room());
+if (gift) $('begin').textContent = 'or open it without shaking';
+const fonts = Promise.all([document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"')]).catch(() => {});
+if (gift) { // the card and the stamps came with it, and can be read before anything else
+  const whole = town, bare = () => { town = new Town(gift.seed, [], gift.edition, gift.called); world.show(town, { pop: false }); world.name(whole.name); };
+  bare(); Promise.race([fonts, new Promise((r) => setTimeout(r, 1800))]).then(() => { if (state !== 'title') return; town = whole; world.show(town, { pop: false }); print(); bare(); world.table.cover(`${whole.found.size}`); for (const k of ['card', 'binder']) world.table.show(k); });
+} else fonts.then(() => { world.table.line = null; world.table.cover(`${town.found.size}`); });
 requestAnimationFrame(frame);
-if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene(), eye()), get show() { return show; }, resize };
+if (location.hostname === 'localhost') globalThis.dbg = { step, view, world, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, pick, down, print, rename, volume, shaken, press, get held() { return held; }, get pics() { return pics; }, get show() { return show; }, resize };

@@ -1,6 +1,7 @@
 // "Silent Night" (Franz Xaver Gruber, 1818) is twenty-four bars long. So is Advent.
 // While you build, the accompaniment plays softly and each new building takes up the tune to the end
 // of a phrase. The finished town is the arrangement: each day's bar goes to whatever was built that day.
+// The lever on the stand sets how loud all of it is, the sounds of the town (sounds.js) included.
 
 const C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77;
 const C = [48, 55, 60, 64], F = [53, 57, 60, 65], G = [43, 55, 59, 62], G7 = [43, 53, 59, 62];
@@ -18,13 +19,17 @@ export const BARS = [
 export const BEAT = 0.44;
 export const BAR = BEAT * 3;
 
-let ctx, out, wet, muted = false;
+const LEVELS = [0, 0.3, 0.8]; // off, low, high
+let ctx, out, wet, choir, volume = 2, off = 0, wait = null;
+export const studio = () => ctx && { ctx, out, wet };
 
 export function wake(own) { // `own` lets a test bring an offline context
+  // Shaking a phone does not count as permission to make noise; the next touch does.
+  if (!ctx && !own && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
   if (!ctx || own) {
     ctx = own || new AudioContext();
     out = ctx.createGain();
-    out.gain.value = muted ? 0 : 0.8;
+    out.gain.value = LEVELS[volume];
     const press = ctx.createDynamicsCompressor();
     out.connect(press).connect(ctx.destination);
     // The inside of a glass ball: a short, bright, synthetic reverb.
@@ -38,12 +43,15 @@ export function wake(own) { // `own` lets a test bring an offline context
     const g = ctx.createGain();
     g.gain.value = 0.32;
     wet.connect(g).connect(out);
+    choir = ctx.createGain(); choir.gain.value = 0; choir.connect(out); choir.connect(wet);
+    off = own ? 0 : performance.now() / 1000 - ctx.currentTime;
+    if (wait) { const w = wait; band(w.at, w.level, w.cast); }
   }
   if (!own && ctx.state === 'suspended') ctx.resume();
 }
-export const setMuted = (m) => { muted = m; if (ctx) out.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05); };
+export const setVolume = (v) => { volume = v; if (ctx) out.gain.setTargetAtTime(LEVELS[v], ctx.currentTime + 0.05, 0.05); };
 export const sleep = (away) => { if (ctx) away ? ctx.suspend() : ctx.resume(); }; // no music from a hidden tab
-export const clock = () => (ctx ? ctx.currentTime : performance.now() / 1000);
+export const clock = () => (ctx ? ctx.currentTime + off : performance.now() / 1000); // does not jump when the sound wakes up
 
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -66,6 +74,8 @@ const VOICES = [
   (n, t, d, v, to) => { const f = hz(n + 24); tone('sine', f, t, 0.12 * v, 0.03, 2.2, -4, to); tone('sine', f, t, 0.12 * v, 0.05, 2.4, 4, to); tone('sine', f * 2.76, t, 0.025 * v, 0.004, 0.9, 0, to); },
   // lights: handbells
   (n, t, d, v, to) => { const f = hz(n + 12); [[1, 0.2, 2.2], [2, 0.12, 1.5], [3, 0.05, 0.9], [4.2, 0.035, 0.6]].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.002, l, 0, to)); },
+  // rails: a harmonica, for the journey
+  (n, t, d, v, to) => { const f = hz(n + 12), l = Math.max(0.35, d * 0.9); tone('square', f, t, 0.045 * v, 0.04, l + 0.25, -5, to); tone('sawtooth', f, t, 0.04 * v, 0.05, l + 0.25, 6, to); tone('sine', f, t, 0.12 * v, 0.04, l + 0.3, 0, to); },
 ];
 
 // ---------- the band ----------
@@ -89,17 +99,17 @@ export function plan(pos, until = 0) {
 }
 
 let run = null, timer;
-// Begin at bar one at `at`. `cast` is who sings each bar, or null to leave the tune to the player.
+// Begin at bar one at `at`. `cast` is who sings each bar (first the leader, then anyone joining in), or null to leave the tune to the player.
 export function band(at, level, cast = null) {
-  if (!ctx) return;
-  hush(0.5);
+  if (!ctx) { wait = { at, level, cast }; return; }
+  hush(0.5); at -= off;
   const bus = ctx.createGain(), bed = ctx.createGain();
   bus.connect(out); bus.connect(wet); bed.connect(bus); bed.gain.value = level;
-  run = { at, bus, bed, cast, loud: 1, next: 0, until: [0, 0, 0, 0] };
+  run = { at, bus, bed, cast, loud: 1, next: 0, until: [0, 0, 0, 0, 0] };
   clearInterval(timer); timer = setInterval(pump, 150); pump();
 }
 export function hush(fade = 1) {
-  if (!run) return;
+  wait = null; if (!run) return;
   const { bus } = run, t = ctx.currentTime;
   bus.gain.setValueAtTime(1, t); bus.gain.linearRampToValueAtTime(0, t + fade);
   setTimeout(() => bus.disconnect(), (fade + 4) * 1000); run = null; clearInterval(timer);
@@ -115,9 +125,18 @@ export function pump(ahead = 1.6) {
     const { chord } = BARS[bar], soft = Math.floor(bar / 4) % 2, end = bar === LOOP - 1;
     (end ? [0, 1, 2, 3, 2, 3] : soft ? [0, 2, 3, 2, 1, 2] : [0, 2, 1, 3, 2, 1]).forEach((k, s) => VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run.bed));
     for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
-    if (run.cast) { sing(run.cast[bar] ?? 0, i, i + 1, run.loud); VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus); }
+    for (const [n, at, d] of BARS[bar].notes) for (const [f, v] of [[0, 0.5], [-12, 0.6], [0.06, 0.4]]) ah(n + f, t + at * BEAT, d * BEAT, v);
+    if (run.cast) { (run.cast[bar] ?? [0]).forEach((voice, k) => sing(voice, i, i + 1, run.loud * (k ? 0.45 : 1))); VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus); }
   }
 }
+// The carol singers know the same song. You hear them if you come close enough.
+function ah(n, t, d, v) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), w = ctx.createOscillator(), wg = ctx.createGain();
+  o.type = 'sawtooth'; o.frequency.value = hz(n); w.frequency.value = 5.2; wg.gain.value = 5; w.connect(wg).connect(o.detune); f.type = 'bandpass'; f.frequency.value = 850; f.Q.value = 1.3;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.3, t + 0.09); g.gain.setValueAtTime(v * 0.3, t + d * 0.8); g.gain.linearRampToValueAtTime(0, t + d + 0.12);
+  o.connect(f).connect(g).connect(choir); for (const s of [o, w]) { s.start(t); s.stop(t + d + 0.2); }
+}
+export const nearChoir = (v) => { if (ctx) choir.gain.setTargetAtTime(v, ctx.currentTime, 0.3); };
 function hum(n, t, d, v, to) { // a warm chord underneath, each one melting into the next
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'triangle'; o.frequency.value = hz(n);
@@ -152,7 +171,7 @@ export function toll(v = 0.5) { if (ctx) bell(60, ctx.currentTime + 0.35, v, 4);
 // strikes, and when the last has died away enough for the carol to begin.
 export function peal(delay = 0.9) {
   const t = clock() + delay, strikes = [...Array(16).keys()].map((i) => t + i * 0.2 + (i > 7 ? 0.2 : 0)), tolls = [3.7, 5.1].map((s) => t + s);
-  if (ctx) { strikes.forEach((s, i) => bell([84, 83, 81, 79, 77, 76, 74, 72][i % 8], s, 0.55, 1.3)); tolls.forEach((s) => bell(60, s, 1, 4.5)); }
+  if (ctx) { strikes.forEach((s, i) => bell([84, 83, 81, 79, 77, 76, 74, 72][i % 8], s - off, 0.55, 1.3)); tolls.forEach((s) => bell(60, s - off, 1, 4.5)); }
   return { strikes: [...strikes, ...tolls], end: t + 6.6 };
 }
 

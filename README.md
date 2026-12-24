@@ -1,28 +1,51 @@
 # A Town by Christmas
 
-**[▶ Play it](https://ngtrhieu.github.io/a-town-by-christmas/)** (about three minutes, sound on)
+**[▶ Play it](https://ngtrhieu.github.io/a-town-by-christmas/)** (about five minutes, sound on)
 
-![A snow globe with a lit town, a lighthouse, a balloon and the northern lights](og.jpg)
+![A lit town in a snow globe, with a postcard and a stamp binder beside it on the table](og.jpg)
 
-Here is an empty snow globe and twenty-four days. Put down one thing a day. By Christmas Eve there is a town in there, and you can post it to someone.
+Here is a snow globe with a mountain, a river and nobody in it. Put down two things a day. By Christmas Eve there is a town in there, and you can post it to someone.
 
-![The same globe on day 3, 10, 17 and 24](docs/days.jpg)
+![The same globe early in December, mid-month, near the end, and on Christmas Eve](docs/days.jpg)
 
 ## How to play
 
-1. Pick a material: **house**, **pine**, **ice** or **light**.
-2. Tap the snow. Then try tapping something you already built.
-3. After day 24, write the postcard and send the link.
+1. Shake the globe: shake your phone, or drag hard back and forth three times.
+2. Pick a material: **house**, **pine**, **ice**, **light** or **track**.
+3. Tap the snow. Then try tapping something you already built, or the mountain, or the river.
+4. After day 24, pick up the postcard, write it and send the link.
 
-Materials change each other, and order matters. A house on a light is not a light on a house. There are 24 wonders to find, and the stamp album keeps a riddle for each.
+Materials change each other, and order matters: a light on a pine is a Christmas tree, and a house on a light is not a light on a house. The land has its say too, and most things can be built up further.
+
+| | On snow | On the mountain | On the river |
+| --- | --- | --- | --- |
+| House | a house | a ski lodge | a watermill |
+| Pine | a pine | an alpine wood | a bridge |
+| Ice | a pond | a toboggan run | a skating canal |
+| Light | a lamp | a ski lift | floating lanterns |
+| Track | a railway | a tunnel | a railway bridge |
+
+**Trains** run once the track makes a loop or reaches the edge of the globe. If the line just stops, the train stops too, and goes back the way it came. Lines may cross.
+
+There are 48 wonders to find. The stamp binder keeps a riddle for each.
+
+## Lean in
+
+![People, a ski lift, a snowman and a train, close up](docs/close.jpg)
+
+What you build decides who turns up: snowball fights by the lamps, children in and out of the houses, foxes and owls where the pines are thick, skiers wherever there is a lift. Zoom in and you can hear them. Tap anything, even a tree or a bridge, and it answers. Shake the globe and everybody falls over.
+
+## On the table
 
 | | Touch or mouse | Keyboard |
 | --- | --- | --- |
 | Build | tap | arrows, then Enter |
-| Choose a material | the tray | `1` to `4` |
+| Choose a material | the tray | `1` to `5` |
 | Turn, zoom | drag, pinch or scroll | |
 | Undo | the tray | `Z` |
-| Shake | the button, a quick drag, or shake an Android phone | |
+| Rename the town | tap the nameplate | Tab to "rename" |
+| Sound: high, low, off | the switch on the stand | Tab to "sound" |
+| Read the card, open the binder | tap them | Tab to them |
 
 ## The postcard
 
@@ -32,13 +55,13 @@ Materials change each other, and order matters. A house on a light is not a ligh
 
 ![Postcard back with a message, a postmark and stamps of the town](docs/back.jpg)
 
-The stamps are photographs of your own town. Whoever opens your link gets a snowed-under globe, shakes it, and watches the town build itself in time with the music.
+The stamps are photographs of your own town. Whoever opens your link finds a snowed-under globe with your card and your stamps beside it. They shake it, and the town builds itself in time with the music.
 
-The whole town is 26 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it.
+The whole town is 64 bytes, so it travels in the link after the `#` along with your message, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town.
 
 ## The town is the arrangement
 
-*Silent Night* (Gruber, 1818) is twenty-four bars long, and Advent here is twenty-four days. The accompaniment plays softly while you build. Each new building takes up the tune wherever the song has got to and carries it to the end of a phrase: a music box for houses, a recorder for pines, wine glasses for ice, handbells for lights.
+*Silent Night* (Gruber, 1818) is twenty-four bars long, and Advent here is twenty-four days. The accompaniment plays softly while you build. Each new building takes up the tune wherever the song has got to and carries it to the end of a phrase: a music box for houses, a recorder for pines, wine glasses for ice, handbells for lights, a harmonica for the railway.
 
 When Christmas Eve is done the bells ring, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
 
@@ -48,17 +71,18 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 
 | File | What it does |
 | --- | --- |
-| `js/town.js` | the rules, the 24 wonders, the town's name |
-| `js/grid.js` | the irregular ground plan, new for every globe |
-| `js/mesh.js`, `js/models.js` | a small modelling kit, and everything built with it |
+| `js/town.js` | the rules, the 48 wonders, the town's name |
+| `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
+| `js/mesh.js`, `js/models.js`, `js/outdoors.js` | a small modelling kit, and everything built with it |
+| `js/life.js` | who lives there and what they get up to |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
-| `js/world.js` | snow, people, the train, and the light from morning to midnight |
-| `js/song.js` | the carol and its four instruments |
-| `js/card.js`, `js/letters.js`, `js/link.js` | the postcard, its hand-drawn alphabet, and the link |
+| `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |
+| `js/song.js`, `js/sounds.js` | the carol and its instruments, and every other noise |
+| `js/card.js`, `js/letters.js`, `js/binder.js`, `js/link.js` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh
 npm start   # http://localhost:4224, needs Node 20 or newer
-npm test    # the rules, the ground plans, the links and the song
+npm test    # the rules, the land, the railway, the links and the song
 ```
 
 MIT licensed. Made with Claude, Christmas Eve 2026.

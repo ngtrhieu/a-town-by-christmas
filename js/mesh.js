@@ -1,6 +1,6 @@
 // A small modelling kit. Everything in the globe is built from these few shapes.
 
-export const MAT = { matte: 0, bare: 1, window: 2, bulb: 3, cap: 4, ice: 5, metal: 6, ground: 7, fire: 8, glass: 9, line: 10, plaque: 11, beam: 12, water: 13, cloth: 14 };
+export const MAT = { matte: 0, bare: 1, window: 2, bulb: 3, cap: 4, ice: 5, metal: 6, ground: 7, fire: 8, glass: 9, line: 10, plaque: 11, beam: 12, water: 13, cloth: 14, paper: 15, shade: 16 };
 export const STRIDE = 11;
 
 const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

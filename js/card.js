@@ -57,8 +57,8 @@ function bigLetters(c, town, shot, B, w, h) {
     strokeWord(s, word, pad, pad, cap, weight + 0.5, RED); snowOn(s, ow, oh, k * 0.8);
     c.drawImage(shell, x0, y0);
     for (const g of word.glyphs) {
-      const gw = Math.ceil((g.w + weight + 0.4) * k), gh = Math.ceil(cap + (weight + 0.4) * k), cell = all[n % all.length], [x, z] = town.grid[cell].c, tall = town.look.looks[cell] === 'balloon' ? 3.2 : 1.7;
-      const pic = shot({ w: gw, h: gh, yaw: Math.atan2(x, z) + (n++ % 2 ? 0.25 : -0.25), pitch: 0.34, dist: 13, target: [x * 0.92, tall * 0.78, z * 0.92], glass: false, bright: 1 });
+      const gw = Math.ceil((g.w + weight + 0.4) * k), gh = Math.ceil(cap + (weight + 0.4) * k), cell = all[n % all.length], K = town.scale, [x, z] = town.grid[cell].c.map((v) => v * K), up = town.land.kind[cell] === 'peak' ? town.land.h[cell] * K : 0, tall = (town.look.looks[cell] === 'balloon' ? 3.2 : 1.7) * K;
+      const pic = shot({ w: gw, h: gh, yaw: (up ? 0 : Math.atan2(x, z)) + (n++ % 2 ? 0.25 : -0.25), pitch: 0.34, dist: 13 * K, target: [x * 0.92, up + tall * 0.78, z * 0.92], glass: false, bright: 1 });
       const m = blank(gw, gh), q = m.getContext('2d'), half = (weight / 2 + 0.2) * k;
       strokeWord(q, { glyphs: [{ ...g, x: 0 }] }, half, half, cap, weight, '#fff'); q.globalCompositeOperation = 'source-in'; q.drawImage(pic, 0, 0, gw, gh);
       c.drawImage(m, x0 + pad + g.x * k - half, y0 + pad - half);
@@ -126,8 +126,8 @@ export function drawBack(cv, town, card, stamps) {
   // every other wonder in the town, as a little sheet of stamps
   const rest = stamps.slice(1, 9), sw = Math.min(112, (split - M - 60) / Math.max(rest.length, 1) - 10);
   rest.forEach((s, i) => drawStamp(c, s.pic, M + i * (sw + 10), H - 62 - sw * 1.27, sw, sw * 1.27, null, Math.sin(i * 7) * 0.03));
-  const n = [0, 0, 0, 0]; town.taps.forEach(([, m]) => n[m]++);
-  words(c, `Made of ${plural(n[0], 'house')}, ${plural(n[1], 'pine')}, ${plural(n[2], 'piece')} of ice and ${plural(n[3], 'light')}.`, W - M, 1080, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
+  const n = [0, 0, 0, 0, 0]; town.taps.forEach(([, m]) => n[m]++);
+  words(c, `Made of ${plural(n[0], 'house')}, ${plural(n[1], 'pine')}, ${plural(n[2], 'piece')} of ice${town.edition === 1 ? ' and' : ','} ${plural(n[3], 'light')}${n[4] ? ` and ${plural(n[4], 'length')} of track` : ''}.`, W - M, 1080, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
   words(c, `${town.found.size} of ${WONDERS.length} wonders found. Silent Night arranged by the town.`, W - M, 1122, 30, '#6b7a74', { align: 'right', weight: 400, max: 700 });
   grain(c, 0.07);
 }

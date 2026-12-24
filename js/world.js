@@ -1,10 +1,14 @@
 // Turns a town into something alive: meshes, light, weather, people, a train.
 import { Builder, MAT, rgb, trs, mul } from './mesh.js';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.js';
+import { tracks } from './outdoors.js';
+import { Life, REACT } from './life.js';
+import { line, WATERLINE } from './land.js';
 import { HOMES, WATER } from './town.js';
 import { rng } from './grid.js';
 import { BALL } from './render.js';
 import { drawWord } from './letters.js';
+import { Table } from './table.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -31,24 +35,40 @@ const FLAKES = 3400, DRIFT = 420;
 
 export class World {
   constructor(gfx) {
-    this.gfx = gfx; this.time = 0; this.plots = []; this.actors = []; this.sparks = []; this.day = 0; this.dusk = 0; this.aurora = 0; this.fade = 0; this.hover = -1;
-    this.land(); this.weather(); this.base(); this.lit = -1;
+    this.gfx = gfx; this.time = 0; this.plots = []; this.actors = []; this.sparks = []; this.day = 0; this.dusk = 0; this.aurora = 0; this.fade = 0; this.hover = -1; this.k = 1; this.life = new Life(this); this.table = new Table(this);
+    this.weather(); this.base(); this.lit = -1;
     this.meshes = {};
     this.plaqueText = null;
   }
   make(fn) { const b = new Builder(); fn(b); return this.gfx.mesh(b.data); }
 
-  // ---------- fixed scenery ----------
-  land() {
-    const r = rng(12);
+  // ---------- scenery ----------
+  terrain({ land, scale: K, grid }) { // the ground, shaped once for every new globe
+    this.gfx.free(this.ground?.mesh); this.gfx.free(this.water?.mesh); this.water = null;
+    const r = rng(12), hilly = land.peaks.length > 0;
     const y = (d, a) => (d > 8.45 ? (d - 8.45) * (0.42 + 0.16 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11)) : 0);
     this.ground = { mesh: this.make((b) => {
-      const R = [0, 1.5, 3, 4.5, 6, 7, 7.6, 8.45, 8.8, 9.2], seg = 72, up = [0, 1, 0];
+      const up = [0, 1, 0];
+      if (hilly) {
+        const N = 46, S = 132, h = [...Array(N + 1)].map((_, k) => [...Array(S)].map((_, i) => { const d = (k / N) * 9.2, a = (i / S) * TAU; return y(d, a) + land.at(Math.cos(a) * d / K, Math.sin(a) * d / K) * K; }));
+        const p = (k, i) => { const d = (k / N) * 9.2, a = (i / S) * TAU; return [Math.cos(a) * d, h[k][((i % S) + S) % S], Math.sin(a) * d]; };
+        const n = (k, i) => { const u = p(Math.min(N, k + 1), i), v = p(Math.max(0, k - 1), i), s = p(k || 1, i + 1), t = p(k || 1, i - 1), e = [u[0] - v[0], u[1] - v[1], u[2] - v[2]], f = [s[0] - t[0], s[1] - t[1], s[2] - t[2]], c = [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]], l = Math.hypot(...c) || 1; return k ? c.map((q) => (q / l) * Math.sign(c[1] || 1)) : up; };
+        for (let k = 0; k < N; k++) for (let i = 0; i < S; i++) b.quad(p(k, i), p(k, i + 1), p(k + 1, i + 1), p(k + 1, i), '#ffffff', MAT.ground, 0, [n(k, i), n(k, i + 1), n(k + 1, i + 1), n(k + 1, i)]);
+      }
+      const R = hilly ? [] : [0, 1.5, 3, 4.5, 6, 7, 7.6, 8.45, 8.8, 9.2], seg = 72;
       for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < seg; i++) {
         const a = (i / seg) * TAU, c = ((i + 1) / seg) * TAU, p = (d, q) => [Math.cos(q) * d, y(d, q), Math.sin(q) * d];
         b.quad(p(R[k], a), p(R[k], c), p(R[k + 1], c), p(R[k + 1], a), '#ffffff', MAT.ground, 0, [up, up, up, up]);
       }
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + r() * r() * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
+      const mouth = land.river && land.river.at(land.river.L);
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU + r() * 0.1, d = 8.72 + r() * 0.12; if (mouth && Math.hypot(Math.cos(a) * d - mouth[0] * K, Math.sin(a) * d - mouth[1] * K) < 0.9) continue; conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, 0.42 + r() * r() * 0.8, { y: y(d, a) - 0.04, tint: 0.3 }); }
+    }) };
+    if (land.river) this.water = { mesh: this.make((b) => {
+      const { river } = land, n = 90, w = 0.8, at = (s, o) => { const p = river.at(s), d = river.dir(Math.max(0.05, Math.min(river.L - 0.05, s)), 0.05); return [p[0] + d[1] * o, WATERLINE, p[1] - d[0] * o]; }, up = [0, 1, 0];
+      for (let i = 0; i < n; i++) { const s = river.L * i / n, t = river.L * (i + 1) / n; b.quad(at(s, -w), at(t, -w), at(t, w), at(s, w), '#1f6f94', MAT.water, 0, [up, up, up, up]); }
+      const fall = land.h[grid[river.cells[0]].near.find((j) => land.kind[j] === 'peak')] * 0.8, q = river.at(0.62), d = river.dir(0.3), f = (u, o) => [q[0] - d[0] * (0.62 * (1 - u) + 0.1) + d[1] * o, WATERLINE + (fall - WATERLINE) * (1 - u) ** 0.7 + 0.08, q[1] - d[1] * (0.62 * (1 - u) + 0.1) - d[0] * o];
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const [u, v] = [i / 7, (i + 1) / 7], [o, e] = [-0.26 + j * 0.13, -0.13 + j * 0.13]; b.quad(f(u, o), f(u, e), f(v, e), f(v, o), (i + j) % 3 ? '#bfe6fb' : '#eef8ff', MAT.ice, 0.3); }
+      for (let i = 0; i < 9; i++) { const o = -0.3 + i * 0.075, p = f(0.95, o); b.ball(p[0], WATERLINE + 0.02, p[2], 0.07 + (i % 3) * 0.02, '#ffffff', MAT.cap, 0, 7); }
     }) };
   }
   base() {
@@ -88,49 +108,53 @@ export class World {
   // ---------- the town ----------
   show(town, { pop = true } = {}) {
     const fresh = this.town !== town; this.town = town;
-    if (fresh) { this.plots.forEach((p) => this.drop(p)); this.plots = []; this.outline(); }
-    const { looks } = town.look;
+    if (fresh) { this.k = town.scale; this.plots.forEach((p) => this.drop(p)); this.plots = []; this.terrain(town); this.outline(); this.trackKey = null; for (const act of this.life.acts.values()) act.gone?.(); this.life = Object.assign(new Life(this)); this.actors = []; }
+    const { looks, track } = town.look, { land } = town;
     town.grid.forEach((g, i) => {
       const cell = town.cells[i], sides = g.near.map((j) => {
         const k = j < 0 ? null : town.cells[j]?.kind ?? null;
-        return { kind: k, home: HOMES.has(k), wall: cell?.kind === 'house' && k === 'house' ? town.cells[j].n : 0, water: WATER.has(k) && WATER.has(cell?.kind), road: j >= 0 && !k };
+        return { kind: k, home: HOMES.has(k), wall: cell?.kind === 'house' && k === 'house' ? town.cells[j].n : 0, water: WATER.has(k) && WATER.has(cell?.kind), road: j >= 0 && !k && land.kind[j] === 'flat' };
       });
       const look = looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15) ? 'woods' : looks[i]; // the forest creeps in
-      const sig = JSON.stringify([look, cell?.n, sides]);
+      const rails = track.get(i)?.pairs, sig = JSON.stringify([look, cell?.n, cell?.rail, sides, rails]);
       if (this.plots[i]?.sig === sig) return;
       const old = this.plots[i], same = old && old.look === look && old.n === cell?.n;
       if (old) this.drop(old);
-      this.plots[i] = this.build(i, g, look, cell, sides, sig);
+      this.plots[i] = this.build(i, g, look, cell, sides, sig, rails);
       this.plots[i].born = !pop ? -9 : same ? old.born : this.time;
     });
+    const key = JSON.stringify([...track].map(([i, t]) => [i, t.pairs, town.cells[i].rail]));
+    if (key !== this.trackKey) { this.trackKey = key; this.gfx.free(this.track?.mesh); this.track = track.size ? { mesh: this.make((b) => tracks(b, town)) } : null; }
     this.populate(town);
-    this.lamps(town.day); this.name(town.day ? town.name : '');
+    this.lamps(Math.floor(town.day)); this.name(town.name);
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
   drop(p) { this.gfx.free(p.mesh); p.parts.forEach((q) => this.gfx.free(q.mesh)); }
-  build(i, g, look, cell, sides, sig) {
+  build(i, g, look, cell, sides, sig, rails) {
+    const { land } = this.town, near = (pts) => pts.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]), down = land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4), aim = Math.atan2(down[0] - g.c[0], down[1] - g.c[1]);
     const r = rng(this.town.seed * 131 + i * 977 + (cell ? 7 : 3)), b = new Builder();
     const open = [0, 1, 2, 3].filter((k) => sides[k].road), wet = [0, 1, 2, 3].filter((k) => sides[k].water || (look === 'lighthouse' && WATER.has(sides[k].kind)));
-    const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9 };
+    const plot = { look, n: cell?.n, sig, parts: [], lights: [], smokes: [], c: g.c, top: 1, hop: -9, y: land.kind[i] === 'peak' ? land.h[i] : 0, poke: -9, boost: 0 };
     const ctx = {
-      r, n: cell?.n ?? 0, sides, poly: g.poly.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]), front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
+      r, n: cell?.n ?? 0, sides, poly: near(g.poly), first: i === land.peaks[0], down: Math.atan2(-g.c[0], -g.c[1]), aim: { ry: aim }, track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))), flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river.sides.get(i))) : null, front: wet[0] ?? open[Math.floor(r() * open.length)] ?? 0, now: () => new Date(), top: 1,
       light: (x, z, col, rad, k, fire = false) => plot.lights.push({ x: x * SIZE, z: z * SIZE, col: rgb(col), rad: rad * SIZE, k, fire, ph: r() * 9 }),
       smoke: (x, y, z, kind) => plot.smokes.push({ x: x * SIZE, y: y * SIZE, z: z * SIZE, kind, wait: r() }),
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
     };
     MODELS[look](b, ctx);
+    if (ctx.mark) plot.mark = ctx.mark.map((v, k) => g.c[k] + v * SIZE);
     plot.top = ctx.top * SIZE; plot.mesh = b.d.length ? this.gfx.mesh(b.data) : null;
     return plot;
   }
   outline() { // the plots, drawn as faint seams in the snow
     this.gfx.free(this.seams?.mesh);
-    this.seams = { mesh: this.make((b) => { for (const g of this.town.grid) g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4], k = 0.955, f = (v) => [g.c[0] + (v[0] - g.c[0]) * k, 0.03, g.c[1] + (v[1] - g.c[1]) * k], w = (v) => [g.c[0] + (v[0] - g.c[0]) * (k - 0.045), 0.03, g.c[1] + (v[1] - g.c[1]) * (k - 0.045)]; b.quad(f(p), f(q), w(q), w(p), '#5f7fae', MAT.line, 0.5); }); }) };
+    this.seams = { mesh: this.make((b) => { for (const g of this.town.grid) g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4], k = 0.955, on = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1] - g.c[1]) * k; return [x, Math.max(0, this.town.land.at(x, z)) + 0.05, z]; }, mix = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], n = this.town.edition === 1 ? 1 : 5; for (let e = 0; e < n; e++) { const u = mix(e / n), v = mix((e + 1) / n); b.quad(on(u, k), on(v, k), on(v, k - 0.045), on(u, k - 0.045), '#5f7fae', MAT.line, 0.5); } }); }) };
   }
   point(cell, ok = true) { // the plot under the finger
     const key = cell < 0 ? -1 : `${cell}${ok}${this.plots[cell]?.sig}`; if (key === this.pointKey) return; this.pointKey = key; this.hover = cell;
     this.gfx.free(this.cursor?.mesh); this.cursor = null; if (cell < 0) return;
     const g = this.town.grid[cell], col = ok ? '#ff5a3c' : '#6f7480';
-    this.cursor = { mesh: this.make((b) => g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4], f = (v, k) => [g.c[0] + (v[0] - g.c[0]) * k, 0.06, g.c[1] + (v[1] - g.c[1]) * k]; b.quad(f(p, 0.98), f(q, 0.98), f(q, 0.88), f(p, 0.88), col, MAT.line, 1); b.quad(f(p, 0.88), f(q, 0.88), f(q, 0), f(p, 0), col, MAT.line, 0.13); })) };
+    this.cursor = { mesh: this.make((b) => g.poly.forEach((p, i) => { const q = g.poly[(i + 1) % 4], f = (v, k) => { const x = g.c[0] + (v[0] - g.c[0]) * k, z = g.c[1] + (v[1] - g.c[1]) * k, e = this.town.land; return [x, (e.kind[cell] === 'peak' ? Math.max(e.h[cell], e.at(x, z)) : Math.max(0, e.at(x, z))) + 0.07, z]; }; b.quad(f(p, 0.98), f(q, 0.98), f(q, 0.88), f(p, 0.88), col, MAT.line, 1); b.quad(f(p, 0.88), f(q, 0.88), f(q, 0), f(p, 0), col, MAT.line, 0.13); })) };
   }
 
   // ---------- inhabitants ----------
@@ -138,37 +162,48 @@ export class World {
   populate(town) {
     const { looks, rinks, forests, homes, wonders } = town.look, grid = town.grid, keep = (kind) => this.actors.filter((a) => a.kind === kind);
     const list = [], r = rng(town.seed + 77);
-    const roads = grid.map((_, i) => ['street', 'market', 'edge'].includes(looks[i]));
+    const roads = grid.map((_, i) => ['street', 'market', 'edge'].includes(looks[i])), gy = (x, z) => town.land.at(x, z);
     const walkers = keep('walker').filter((a) => roads[a.at] || roads[a.to]);
-    const want = Math.min(16, Math.round(homes.length * 1.7));
-    while (walkers.length < want) {
-      const h = homes[walkers.length % homes.length], doors = grid[h].near.filter((j) => j >= 0 && roads[j]); if (!doors.length) { if (walkers.length % homes.length === homes.length - 1 || homes.length === 1) break; homes.push(homes.shift()); if (this.tries++ > 20) break; continue; }
-      const k = walkers.length, at = doors[Math.floor(Math.random() * doors.length)];
-      walkers.push({ kind: 'walker', mesh: this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))), at, to: at, f: 1, x: grid[at].c[0], z: grid[at].c[1], ry: 0, ph: k, off: [Math.random() - 0.5, Math.random() - 0.5], pause: Math.random() * 2 });
+    const want = Math.min(26, Math.round(homes.length * 1.7));
+    const doorsteps = homes.map((h) => grid[h].near.filter((j) => j >= 0 && roads[j])).filter((d) => d.length); // houses that open onto a street
+    while (doorsteps.length && walkers.length < want) {
+      const k = walkers.length, doors = doorsteps[k % doorsteps.length], at = doors[Math.floor(Math.random() * doors.length)];
+      walkers.push({ kind: 'walker', folk: true, mesh: this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))), at, to: at, f: 1, x: grid[at].c[0], z: grid[at].c[1], ry: 0, ph: k, off: [Math.random() - 0.5, Math.random() - 0.5], pause: Math.random() * 2 });
     }
-    this.tries = 0; list.push(...walkers); this.roads = roads;
+    list.push(...walkers); this.roads = roads;
     rinks.forEach((g, gi) => {
       const pts = g.map((i) => grid[i].c), c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0]), path = g.length > 2 ? [...pts].sort((a, b) => Math.atan2(a[1] - c[1], a[0] - c[0]) - Math.atan2(b[1] - c[1], b[0] - c[0])) : pts;
-      for (let k = 0; k < g.length + 1; k++) list.push({ kind: 'skater', mesh: this.stock('p' + ((k * 2 + gi) % 9), (b) => person(b, rng(((k * 2 + gi) % 9) * 31 + 5))), move: (t) => {
+      for (let k = 0; k < g.length + 1; k++) list.push({ kind: 'skater', folk: true, mesh: this.stock('p' + ((k * 2 + gi) % 9), (b) => person(b, rng(((k * 2 + gi) % 9) * 31 + 5))), move: (t) => {
         const q = (u) => { const n = path.length, x = ((u % n) + n) % n, i = Math.floor(x), f = x - i, [a, b, d, e] = [-1, 0, 1, 2].map((o) => path[(i + o + n) % n]); return [0, 1].map((j) => 0.5 * (2 * b[j] + (d[j] - a[j]) * f + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * f * f + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * f ** 3)); };
         const u = t * 0.32 + (k / (g.length + 1)) * path.length, a = q(u), b = q(u + 0.02), w = Math.sin(t * 2.4 + k) * 0.16, ry = Math.atan2(b[0] - a[0], b[1] - a[1]) + (k === 1 ? t * 5 : Math.cos(t * 2.4 + k) * 0.35);
         return trs(c[0] + (a[0] - c[0]) * 0.9 + w * 0.6, 0.03, c[1] + (a[1] - c[1]) * 0.9 + w * 0.4, ry, 0.13, Math.cos(t * 2.4 + k) * 0.12);
       } });
     });
-    forests.forEach((g) => { let n = 0; g.forEach((i) => grid[i].near.forEach((j, e) => { if (n > 3 || j < i || !g.includes(j)) return; const a = grid[i].poly[e], b = grid[i].poly[(e + 1) % 4], ry = r() * TAU, k = n++; list.push({ kind: 'deer', mesh: this.stock('d' + (k % 3), (q) => deer(q, rng(k + 3))), move: (t) => trs((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, ry + Math.sin(t * 0.23 + k) * 0.5, Math.max(0, Math.sin(t * 0.4 + k * 2)) * 0.09, 0, 1.1) }); })); });
+    forests.forEach((g) => { let n = 0; g.forEach((i) => grid[i].near.forEach((j, e) => { if (n > 3 || j < i || !g.includes(j)) return; const a = grid[i].poly[e], b = grid[i].poly[(e + 1) % 4], ry = r() * TAU, k = n++; list.push({ kind: 'deer', mesh: this.stock('d' + (k % 3), (q) => deer(q, rng(k + 3))), move: (t) => trs((a[0] + b[0]) / 2, gy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), (a[1] + b[1]) / 2, ry + Math.sin(t * 0.23 + k) * 0.5, Math.max(0, Math.sin(t * 0.4 + k * 2)) * 0.09, 0, 1.1) }); })); });
     if (wonders.has('penguins')) { const at = wonders.get('penguins'), j = grid[at].near.find((q) => q >= 0 && WATER.has(town.cells[q]?.kind)), [x, z] = grid[j].c, [hx, hz] = grid[at].c; for (let k = 0; k < 5; k++) list.push({ kind: 'penguin', mesh: this.stock('pen', penguin), move: (t) => { const f = 0.35 + 0.3 * Math.sin(t * 0.35 + k * 1.3), s = (k - 2) * 0.17, dx = x - hx, dz = z - hz, l = Math.hypot(dx, dz), slide = k === 2; return trs(hx + dx * (0.45 + f * 0.55) - (dz / l) * s * 1.8, slide ? 0.13 : Math.abs(Math.sin(t * 5 + k)) * 0.03, hz + dz * (0.45 + f * 0.55) + (dx / l) * s * 1.8, Math.atan2(dx, dz) + (Math.cos(t * 0.35 + k * 1.3) < 0 ? Math.PI : 0), slide ? 1.45 : 0, slide ? 0 : Math.sin(t * 5 + k) * 0.13, 0.92); } }); }
-    if (wonders.has('railway')) {
+    if (town.edition === 1 && wonders.has('railway')) {
       this.railBorn ??= this.time;
       list.push({ kind: 'rail', mesh: this.stock('rail', rails), move: () => trs(0, -0.12 * (1 - clamp((this.time - this.railBorn) * 1.4)), 0) });
       for (let i = 0; i < 4; i++) list.push({ kind: 'train', i, mesh: this.stock('w' + i, (b) => wagon(b, rng(i + 9), i)), move: (t) => { const a = t * 0.16 - i * 0.142; return trs(Math.cos(a) * RAIL, 0.06, Math.sin(a) * RAIL, -a, 0, 0, clamp((this.time - this.railBorn - i * 0.15) * 2)); } });
     } else this.railBorn = undefined;
     if (wonders.has('sleigh')) {
       this.sleighBorn ??= this.time;
-      const fly = (t, lag) => { const a = -(t - this.sleighBorn) * 0.42 + lag, y = 9.4 + Math.sin(a * 2) * 0.7, R = 5.6; return trs(Math.cos(a) * R, y, Math.sin(a) * R, Math.PI - a, -Math.cos(a * 2) * 0.22, 0.16, 1.05 * clamp((this.time - this.sleighBorn) * 0.8)); };
+      const over = this.rounds(town), fly = over ?? ((t, lag) => { const a = -(t - this.sleighBorn) * 0.42 + lag, y = 9.4 + Math.sin(a * 2) * 0.7, R = 5.6; return trs(Math.cos(a) * R, y, Math.sin(a) * R, Math.PI - a, -Math.cos(a * 2) * 0.22, 0.16, 1.05 * clamp((this.time - this.sleighBorn) * 0.8)); });
       list.push({ kind: 'sleigh', mesh: this.stock('sleigh', (b) => sleigh(b, rng(4))), move: (t) => fly(t, 0) });
       for (let k = 0; k < 3; k++) for (const s of k === 2 ? [0] : [-0.17, 0.17]) list.push({ kind: 'team', mesh: this.stock(k === 2 ? 'rudolph' : 'd1', (b) => deer(b, rng(4), { glow: k === 2 })), move: (t) => mul(fly(t, -0.2 - k * 0.125), trs(s, Math.sin(t * 7 + k * 2 + s * 9) * 0.05, 0, 0, Math.sin(t * 7 + k * 2 + s * 9) * 0.12, 0, 0.62)) });
     } else this.sleighBorn = undefined;
+    this.life.populate(town, roads);
     this.actors = list; this.fireAt = wonders.has('fireworks') ? town.grid[wonders.get('fireworks')].c : null;
+  }
+  // On Christmas Eve the sleigh calls at the chimneys.
+  rounds(town) {
+    if (town.edition === 1) return null;
+    const homes = town.look.homes.map((i) => ({ i, a: Math.atan2(town.grid[i].c[1], town.grid[i].c[0]) })).sort((p, q) => q.a - p.a), n = homes.length, calls = n <= 5 ? homes : [0, 1, 2, 3, 4].map((k) => homes[Math.floor((k * n) / 5)]), pts = [];
+    for (let k = 0; k < Math.max(3, calls.length); k++) { const h = calls[k], a = h?.a ?? -k * TAU / 3, b = calls[(k + 1) % calls.length]?.a ?? a - 1, gap = ((a - b) % TAU + TAU) % TAU || TAU, m = a - gap / 2; if (h) { const c = town.grid[h.i].c; pts.push([c[0], this.plots[h.i].top + 1.5, c[1]]); } pts.push([Math.cos(m) * 7.4, 12.6, Math.sin(m) * 7.4]); }
+    const N = pts.length, out = [], cum = [0]; for (let k = 0; k < N; k++) for (let j = 0; j < 16; j++) { const f = j / 16, [a, b, c, d] = [-1, 0, 1, 2].map((o) => pts[(k + o + N) % N]); out.push([0, 1, 2].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * f + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * f * f + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * f ** 3))); }
+    out.push(out[0]); for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + Math.hypot(...[0, 1, 2].map((q) => out[i][q] - out[i - 1][q]))); const L = cum.at(-1), at = (s) => { s = ((s % L) + L) % L; let i = 1; while (cum[i] < s) i++; const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1]); return out[i].map((v, q) => out[i - 1][q] + (v - out[i - 1][q]) * f); };
+    const high = pts.findIndex((p) => p[1] > 12) * 16, start = cum[Math.max(0, high)];
+    return (t, lag) => { const s = start + (t - this.sleighBorn) * 3.1 - lag * 7.4, p = at(s), a = at(s - 0.35), b = at(s + 0.35), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return trs(p[0], p[1], p[2], Math.atan2(b[0] - a[0], b[2] - a[2]), -Math.atan2(b[1] - a[1], l), 0, 1.25 * clamp((this.time - this.sleighBorn) * 0.8)); };
   }
   walk(a, dt) {
     if (a.pause > 0) { a.pause -= dt; return; }
@@ -191,6 +226,7 @@ export class World {
   }
   release(i, high = 1) { const a = Math.random() * TAU, y = high * 12.6 + 0.3, R = Math.sqrt(Math.max(0, 92 - (y - BALL.y) ** 2)) * Math.sqrt(Math.random()), f = this.f; f.p.set([Math.cos(a) * R, y, Math.sin(a) * R], i * 3); f.v.set([0, -0.8, 0], i * 3); f.up[i] = 1; }
   stir(power) {
+    this.life.tumble(power); this.plots.forEach((p) => { p.poke = this.time + Math.random() * 0.25; p.how = REACT[p.look]?.[0] === 'lean' ? 'lean' : 'shiver'; p.boost = Math.max(p.boost, power * 2); });
     this.wind = Math.min(3.2, this.wind + power); const f = this.f;
     for (let i = 0; i < FLAKES; i++) if (!f.up[i] && Math.random() < power * 0.75) { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * 8.4; f.p.set([Math.cos(a) * d, 0.1 + Math.random() * 1.5, Math.sin(a) * d], i * 3); f.v.set([Math.random() * 2 - 1, 2 + Math.random() * 7 * Math.min(1.6, power), Math.random() * 2 - 1], i * 3); f.up[i] = 1; }
   }
@@ -210,24 +246,44 @@ export class World {
     this.wind *= Math.exp(-dt / 1.9); if (air < DRIFT) rest.forEach((i) => this.release(i, 0.75 + Math.random() * 0.25));
     this.air = air; const want = 1 - clamp((air - DRIFT) / (FLAKES - DRIFT) * 1.15); this.settled += (want - this.settled) * (1 - Math.exp(-dt * (want < this.settled ? 5 : 1.2)));
   }
-  puff(cell, n = 34) { const [x, z] = this.town.grid[cell].c; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1.2 + Math.random() * 1.8; this.sparks.push({ x: x + Math.cos(a) * 0.7, y: 0.1, z: z + Math.sin(a) * 0.7, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 2.2, vz: Math.sin(a) * s, g: -4, life: 0.9, max: 0.9, size: 0.2 + Math.random() * 0.3, col: [0.9, 0.93, 1], a: 0.65, drag: 1.5 }); } }
+  dust(x, y, z, n) { for (let i = 0; i < n && this.sparks.length < 2400; i++) { const a = Math.random() * TAU, s = Math.random() * 0.8; this.sparks.push({ x, y: y + 0.05, z, vx: Math.cos(a) * s, vy: 0.4 + Math.random() * 1.1, vz: Math.sin(a) * s, g: -4, life: 0.6, max: 0.6, size: 0.07 + Math.random() * 0.09, col: [0.9, 0.93, 1], a: 0.75, drag: 1.5 }); } }
+  steam(x, y, z) { for (let i = 0; i < 14; i++) this.sparks.push({ x, y, z, vx: (Math.random() - 0.5) * 1.2, vy: 0.9 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 1.2, g: 0, life: 1.8, max: 1.8, size: 0.2, grow: 0.6, col: null, a: 0.5, drag: 1.1 }); }
+  puff(cell, n = 34) { const [x, z] = this.town.grid[cell].c, py = this.plots[cell]?.y ?? 0; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 1.2 + Math.random() * 1.8; this.sparks.push({ x: x + Math.cos(a) * 0.7, y: py + 0.1, z: z + Math.sin(a) * 0.7, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 2.2, vz: Math.sin(a) * s, g: -4, life: 0.9, max: 0.9, size: 0.2 + Math.random() * 0.3, col: [0.9, 0.93, 1], a: 0.65, drag: 1.5 }); } }
   burst(x, y, z, n, col, speed) { for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * TAU, q = Math.sqrt(1 - u * u), s = speed * (0.8 + Math.random() * 0.3), l = 0.9 + Math.random() * 0.8; this.sparks.push({ x, y, z, vx: Math.cos(a) * q * s, vy: u * s, vz: Math.sin(a) * q * s, g: -0.9, life: l, max: l, size: 0.13, col, a: 0, drag: 1.5 }); } }
+
+  // ---------- being touched ----------
+  *everyone() { yield* this.actors; yield* this.life; }
+  // Everything answers: a tree drops its snow, a bridge sways, a bell rings, and the neighbours notice.
+  poke(cell) {
+    const p = this.plots[cell], [how, sound, fx] = REACT[p.look] ?? REACT.empty, [x, z] = p.c, y = p.y, R = Math.random; p.poke = this.time; p.how = how; p.boost += 3; this.hear?.(sound, x, z, 2);
+    const fall = (n, h, out = 0.6) => { for (let i = 0; i < n; i++) { const a = R() * TAU, d = Math.sqrt(R()) * out; this.sparks.push({ x: x + Math.cos(a) * d, y: y + h * (0.35 + R() * 0.6), z: z + Math.sin(a) * d, vx: Math.cos(a) * 0.5, vy: R() * 0.6, vz: Math.sin(a) * 0.5, g: -3.2, life: 1.3, max: 1.3, size: 0.09 + R() * 0.16, col: [0.9, 0.93, 1], a: 0.7, drag: 1 }); } };
+    if (fx === 'snow') fall(26, Math.max(0.6, p.top)); else if (fx === 'stars') this.burst(x, y + p.top * 0.8 + 0.3, z, 46, [4.2, 2.8, 0.9], 1.6); else if (fx === 'spark') this.burst(x, y + Math.min(1.8, p.top), z, 40, [5, 2, 0.5], 1.7); else if (fx === 'smoke') { fall(10, p.top, 0.8); this.steam(x, y + p.top, z); }
+    else if (fx === 'splash') for (let i = 0; i < 26; i++) { const a = R() * TAU, s = 0.4 + R() * 1.1; this.sparks.push({ x, y: -0.1, z, vx: Math.cos(a) * s, vy: 1.6 + R() * 1.8, vz: Math.sin(a) * s, g: -6, life: 0.9, max: 0.9, size: 0.07 + R() * 0.07, col: [0.75, 0.9, 1], a: 0.7, drag: 0.4 }); }
+    else if (fx === 'slide') { const v = this.town.land.valley(cell), l = Math.hypot(v[0] - x, v[1] - z), d = [(v[0] - x) / l, (v[1] - z) / l]; for (let i = 0; i < 70; i++) { const s = 1.4 + R() * 2.4, o = (R() - 0.5) * 1.1; this.sparks.push({ x: x + d[1] * o, y: y + 0.3 + R() * 0.7, z: z - d[0] * o, vx: d[0] * s, vy: 0.4, vz: d[1] * s, g: -2.4, life: 1.8, max: 1.8, size: 0.2 + R() * 0.4, grow: 0.2, col: [0.9, 0.93, 1], a: 0.55, drag: 0.5 }); } }
+    this.life.startle(x, z, 1.9);
+  }
+  // Somebody under the finger?
+  meet(o, d) {
+    const q = o.map((v) => v / this.k); let best = null;
+    for (const a of this.everyone()) { if (!a.last || !(a.folk || ['train', 'deer', 'penguin', 'fox', 'rabbit', 'robin', 'squirrel', 'owl', 'swan', 'sleigh', 'team', 'lantern'].includes(a.kind))) continue; const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]], v = c.map((n, i) => n - q[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], m = Math.hypot(...v.map((n, i) => n - d[i] * t)); if (m < (a.kind === 'train' || a.kind === 'sleigh' ? 0.5 : 0.3) && (!best || m < best[0])) best = [m, a]; }
+    return best?.[1] ?? null;
+  }
 
   // ---------- time passes ----------
   update(dt, light) {
     this.time += dt; this.dusk += (light - this.dusk) * (1 - Math.exp(-dt * 1.6)); this.aurora += ((this.wantAurora || 0) - this.aurora) * (1 - Math.exp(-dt)); this.light = mood(this.dusk);
-    this.blow(dt);
+    this.blow(dt); this.life.update(dt); for (const p of this.plots) { p.spun = (p.spun ?? 0) + p.boost * dt * 2; p.boost *= Math.exp(-dt * 0.9); }
     for (const a of this.actors) if (a.kind === 'walker') this.walk(a, dt);
     for (const p of this.plots) for (const s of p.smokes) {
       s.wait -= dt; if (s.wait > 0 || this.sparks.length > 2400) continue; const x = p.c[0] + s.x, z = p.c[1] + s.z, R = Math.random;
-      if (s.kind === 'spark') { s.wait = 0.07; this.sparks.push({ x: x + (R() - 0.5) * 0.2, y: s.y, z: z + (R() - 0.5) * 0.2, vx: (R() - 0.5) * 0.5, vy: 1 + R(), vz: (R() - 0.5) * 0.5, g: 0.3, life: 1.2, max: 1.2, size: 0.06, col: [5, 1.7, 0.4], a: 0, drag: 0.2 }); }
-      else { const steam = s.kind === 'steam'; s.wait = steam ? 0.16 : 0.34; const l = steam ? 2 : 3.4; this.sparks.push({ x: x + (R() - 0.5) * (steam ? 0.7 : 0.05), y: s.y, z: z + (R() - 0.5) * (steam ? 0.7 : 0.05), vx: 0.1 + R() * 0.08, vy: steam ? 0.4 : 0.55, vz: 0.05, g: 0, life: l, max: l, size: steam ? 0.35 : 0.16, grow: steam ? 0.5 : 0.28, col: null, a: steam ? 0.3 : 0.42, drag: 0.1 }); }
+      if (s.kind === 'spark') { s.wait = 0.07; this.sparks.push({ x: x + (R() - 0.5) * 0.2, y: p.y + s.y, z: z + (R() - 0.5) * 0.2, vx: (R() - 0.5) * 0.5, vy: 1 + R(), vz: (R() - 0.5) * 0.5, g: 0.3, life: 1.2, max: 1.2, size: 0.06, col: [5, 1.7, 0.4], a: 0, drag: 0.2 }); }
+      else { const steam = s.kind === 'steam'; s.wait = steam ? 0.16 : 0.34; const l = steam ? 2 : 3.4; this.sparks.push({ x: x + (R() - 0.5) * (steam ? 0.7 : 0.05), y: p.y + s.y, z: z + (R() - 0.5) * (steam ? 0.7 : 0.05), vx: 0.1 + R() * 0.08, vy: steam ? 0.4 : 0.55, vz: 0.05, g: 0, life: l, max: l, size: steam ? 0.35 : 0.16, grow: steam ? 0.5 : 0.28, col: null, a: steam ? 0.3 : 0.42, drag: 0.1 }); }
     }
     const engine = this.actors.find((a) => a.kind === 'train');
     if (engine && Math.random() < dt * 9) { const m = engine.move(this.time), l = 2.2; this.sparks.push({ x: m[9] + m[6] * 0.38, y: 0.98, z: m[11] + m[8] * 0.38, vx: 0, vy: 0.8, vz: 0, g: 0, life: l, max: l, size: 0.2, grow: 0.4, col: null, a: 0.5, drag: 0.3 }); }
     const sl = this.actors.find((a) => a.kind === 'sleigh');
     if (sl) for (let i = 0; i < 3; i++) { const m = sl.move(this.time), l = 1 + Math.random(); this.sparks.push({ x: m[9] + (Math.random() - 0.5) * 0.3, y: m[10] + (Math.random() - 0.5) * 0.2, z: m[11] + (Math.random() - 0.5) * 0.3, vx: 0, vy: -0.2, vz: 0, g: -0.35, life: l, max: l, size: 0.075, col: [3.2, 2, 0.7], a: 0, drag: 0.5 }); }
-    if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) { this.nextFire = 0.9 + Math.random() * 1.6; const c = [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]][Math.floor(Math.random() * 5)]; this.burst(this.fireAt[0] * 0.6 + (Math.random() - 0.5) * 5, 7.6 + Math.random() * 3, this.fireAt[1] * 0.6 + (Math.random() - 0.5) * 5, 90, c, 2.6 + Math.random()); }
+    if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) { this.nextFire = 0.9 + Math.random() * 1.6; const c = [[5, 1.2, 0.6], [4.5, 3, 0.9], [0.8, 3.6, 1.9], [1.2, 2.2, 5], [4.5, 1.2, 3.4]][Math.floor(Math.random() * 5)]; this.burst(this.fireAt[0] * 0.6 + (Math.random() - 0.5) * 5, (7.6 + Math.random() * 3) / this.k, this.fireAt[1] * 0.6 + (Math.random() - 0.5) * 5, 90, c, 2.6 + Math.random()); }
     this.sparks = this.sparks.filter((s) => { s.life -= dt; if (s.life <= 0) return false; const d = Math.exp(-dt * s.drag); s.vx *= d; s.vz *= d; s.vy = s.vy * d + s.g * dt; s.x += s.vx * dt; s.y = Math.max(0.03, s.y + s.vy * dt); s.z += s.vz * dt; if (s.grow) s.size += s.grow * dt; return true; });
   }
 
@@ -236,34 +292,48 @@ export class World {
     const a = this.time - p.born, h = this.time - p.hop; let sy = 1, sx = 1, y = 0;
     if (a < 1.4) { const e = 1 - Math.exp(-5.5 * a) * Math.cos(13 * a); sy = Math.max(0.01, e); sx = Math.max(0.01, 1 - Math.exp(-9 * a) * (1 + 0) + (1 - e) * -0.18 * Math.exp(-2 * a)); }
     if (h >= 0 && h < 1.1) { const e = Math.exp(-3.4 * h); sy *= 1 + 0.2 * e * Math.sin(h * 15 + 0.3); sx *= 1 - 0.1 * e * Math.sin(h * 15 + 0.3); y = Math.max(0, Math.sin(Math.min(Math.PI, h * 9))) * 0.32; }
-    return trs(p.c[0], y, p.c[1], 0, 0, 0, [sx * SIZE, sy * SIZE, sx * SIZE]);
+    const q = this.time - p.poke; let rx = 0, rz = 0, dx = 0;
+    if (q >= 0 && q < 2) { const e = Math.exp(-2.6 * q), w = Math.sin(q * 17) * e; if (p.how === 'lean') { rz = w * 0.13; rx = Math.cos(q * 13) * e * 0.06; } else if (p.how === 'wave') { rz = Math.sin(q * 11) * e * 0.07; y += Math.abs(Math.sin(q * 11)) * e * 0.1; } else if (p.how === 'shiver') { dx = Math.sin(q * 46) * e * 0.045; sy *= 1 + w * 0.06; } else if (p.how === 'hop') { sy *= 1 + 0.2 * w; sx *= 1 - 0.1 * w; y += Math.max(0, Math.sin(Math.min(Math.PI, q * 9))) * 0.3; } }
+    return trs(p.c[0] + dx, p.y + y, p.c[1], 0, rx, rz, [sx * SIZE, sy * SIZE, sx * SIZE]);
   }
   hop(cell) { if (this.plots[cell]) this.plots[cell].hop = this.time; }
 
   // Hand the renderer everything it needs.
-  scene({ still = false } = {}) {
-    const t = this.time, solid = [this.ground], clear = [], L = this.light, lamps = this.gfx.lamps, pts = this.gfx.points; lamps.n = 0; pts.n = 0;
+  scene({ still = false, yaw = 0 } = {}) { // yaw: the globe turns, but its stand and the table stay where they are
+    const K = this.k, grow = (m) => (K === 1 ? m : m.map((v) => v * K)), whole = grow(trs(0, 0, 0)), t = this.time, solid = [this.ground], clear = [], L = this.light, lamps = this.gfx.lamps, pts = this.gfx.points; lamps.n = 0; pts.n = 0;
+    for (const o of [this.water, this.track]) if (o) solid.push({ mesh: o.mesh, m: whole });
+    const glow = (x, z, rad, k, col) => { if (lamps.n < lamps.max) lamps.data.set([x * K, 0, z * K, rad * 3.1 * K, col[0] * k, col[1] * k, col[2] * k, 1], lamps.n++ * 8); };
     for (const p of this.plots) {
-      const m = this.pose(p); if (p.mesh) solid.push({ mesh: p.mesh, m });
-      for (const q of p.parts) { let a = q.move(t); if (a.in) a = mul(a.in, a.m); (q.glass ? clear : solid).push({ mesh: q.mesh, m: mul(m, a) }); }
-      for (const l of p.lights) if (lamps.n < lamps.max) { const f = l.fire ? 0.8 + 0.2 * Math.sin(t * 11 + l.ph) * Math.sin(t * 7.3) : 0.95 + 0.05 * Math.sin(t * 2 + l.ph), k = l.k * f * (m[4] / SIZE) * 1.5; lamps.data.set([p.c[0] + l.x, 0, p.c[1] + l.z, l.rad * 3.1, l.col[0] * k, l.col[1] * k, l.col[2] * k, 1], lamps.n++ * 8); }
+      const m = grow(this.pose(p)); if (p.mesh) solid.push({ mesh: p.mesh, m });
+      for (const q of p.parts) { let a = q.move(t + (p.spun ?? 0)); if (a.in) a = mul(a.in, a.m); (q.glass ? clear : solid).push({ mesh: q.mesh, m: mul(m, a) }); }
+      for (const l of p.lights) if (lamps.n < lamps.max) { const f = l.fire ? 0.8 + 0.2 * Math.sin(t * 11 + l.ph) * Math.sin(t * 7.3) : 0.95 + 0.05 * Math.sin(t * 2 + l.ph), k = l.k * f * (m[4] / SIZE / K) * 1.5; glow(p.c[0] + l.x, p.c[1] + l.z, l.rad, k, l.col); }
     }
-    for (const a of this.actors) solid.push({ mesh: a.mesh, m: a.kind === 'walker' ? trs(a.x, a.pause > 0 || a.still ? 0 : Math.abs(Math.sin(t * 7 + a.ph)) * 0.035, a.z, a.ry, 0, a.pause > 0 || a.still ? 0 : Math.sin(t * 7 + a.ph) * 0.07) : a.move(t) });
-    if (this.fade > 0.01 && !still) { clear.push(this.seams); if (this.cursor) clear.push(this.cursor); }
+    const warm = rgb('#ffa44d'); for (const act of this.life.acts.values()) act.lights?.(t, (x, z, rad, k) => glow(x, z, rad, k, warm));
+    for (const a of this.everyone()) {
+      let m = a.kind === 'walker' ? trs(a.x, a.pause > 0 || a.still ? 0 : Math.abs(Math.sin(t * 7 + a.ph)) * 0.035, a.z, a.ry, 0, a.pause > 0 || a.still ? 0 : Math.sin(t * 7 + a.ph) * 0.07) : a.move(t);
+      if (!m) { a.last = null; continue; } a.last = [m[9], m[10], m[11]];
+      const h = t - a.hopAt, f = t - a.fellAt; if (h > 0 && h < 0.6) { m = [...m]; m[10] += Math.sin((h / 0.6) * Math.PI) * (a.kind === 'train' ? 0.16 : 0.3); }
+      if (f > 0 && f < 2.4) m = mul(m, trs(0, 0.05 * clamp(f * 5), 0, 0, 1.45 * clamp(f * 5) * clamp((2.4 - f) * 1.6), Math.sin(f * 9) * 0.25 * clamp(1 - f)));
+      solid.push({ mesh: a.mesh, m: grow(m) });
+    }
+    const flake = this.stock('ball', (b) => b.ball(0, 0, 0, 0.065, '#ffffff', MAT.cap, 0, 7)); for (const b of this.life.balls) solid.push({ mesh: flake, m: grow(trs(...[0, 1, 2].map((k) => b.from[k] + (b.to[k] + (k === 1 ? 0.25 : 0) - b.from[k]) * b.t + (k === 1 ? Math.sin(b.t * Math.PI) * 0.35 : 0)))) });
+    if (this.fade > 0.01 && !still) { clear.push({ ...this.seams, m: whole }); if (this.cursor) clear.push({ ...this.cursor, m: whole }); }
     const white = [0, 1, 2].map((i) => (L.ambS[i] + L.sunCol[i] * 0.42) * 0.95 + L.night * 0.16), add = (x, y, z, s, r, g, b, a) => { if (pts.n < pts.max) pts.data.set([x, y, z, s, r, g, b, a], pts.n++ * 8); };
     if (this.wind > 0.06) for (const c of this.clouds) { const a = c.a + t * c.w * 0.9, k = 0.27 * clamp(this.wind * 0.85), y = 0.6 + ((c.y + t * c.w) % 11), R = Math.min(c.d, Math.sqrt(Math.max(0, 50 - (y - 4) ** 2))); add(Math.cos(a) * R, y, Math.sin(a) * R, c.s, white[0] * k, white[1] * k, white[2] * k, k); }
-    for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * 4)); if (s.a) { const c = s.col ? white : white.map((v) => v * 0.85), a = s.a * k; add(s.x, s.y, s.z, s.size, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x, s.y, s.z, s.size, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
+    for (const p of this.life.prints) { const a = 0.3 * clamp(p.life / 3); add(p.x * K, p.y * K, p.z * K, 0.075 * K, white[0] * 0.45 * a, white[1] * 0.52 * a, white[2] * 0.7 * a, a); }
+    for (const s of this.sparks) { const k = clamp(s.life / s.max * (s.col ? 1.6 : 1.1)) * (s.col ? 1 : clamp((s.max - s.life) * 4)); if (s.a) { const c = s.col ? white : white.map((v) => v * 0.85), a = s.a * k; add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a); } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col[0] * k, s.col[1] * k, s.col[2] * k, 0); }
     const { p, s, up } = this.f; for (let i = 0; i < FLAKES; i++) if (up[i]) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i], white[0], white[1], white[2], 0.92);
-    return { solid, clear, outside: [this.stand, this.days], light: L, time: t, snow: this.settled, aurora: this.aurora, fade: this.fade };
+    const room = trs(0, 0, 0, yaw), on = this.table.items(room, still); clear.push(...on.clear);
+    return { solid, clear, outside: [{ mesh: this.stand.mesh, m: room, tex: this.gfx.plaque }, { mesh: this.days.mesh, m: room }, ...on.solid], light: L, time: t, snow: this.settled, aurora: this.aurora, fade: this.fade };
   }
 
   // Which plot does this ray hit? Tall things count, not only the ground they stand on.
   pick(o, d) {
-    if (!this.town || d[1] >= 0) return -1;
+    if (!this.town || d[1] >= 0) return -1; o = o.map((v) => v / this.k); const reach = this.k === 1 ? 52 : 103;
     const inside = (g, x, z) => { let s = 0; for (let i = 0; i < 4; i++) { const a = g.poly[i], b = g.poly[(i + 1) % 4], c = Math.sign((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])); if (s && c && c !== s) return false; s = c || s; } return true; };
-    for (let t = (6.5 - o[1]) / d[1], end = -o[1] / d[1]; ; t += 0.09) {
+    for (let t = (8 - o[1]) / d[1], end = -o[1] / d[1]; ; t += 0.09) {
       const last = t >= end; if (last) t = end; const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
-      if (x * x + z * z < 52) for (let i = 0; i < this.town.grid.length; i++) { const g = this.town.grid[i]; if ((last || y < Math.min(this.plots[i].top, 4.6) * 0.85) && Math.hypot(x - g.c[0], z - g.c[1]) < (last ? 2.2 : 0.8) && inside(g, x, z)) return i; }
+      if (x * x + z * z < reach) for (let i = 0; i < this.town.grid.length; i++) { const g = this.town.grid[i]; if ((last || y < this.plots[i].y + Math.min(this.plots[i].top, 4.6) * 0.85) && Math.hypot(x - g.c[0], z - g.c[1]) < (last ? 2.2 : 0.8) && inside(g, x, z)) return i; }
       if (last) return -1;
     }
   }

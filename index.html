@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>A Town by Christmas</title>
-<meta name="description" content="An empty snow globe and twenty-four days. Build a town, then post it to someone.">
+<meta name="description" content="A snow globe with a mountain, a river and twenty-four days. Build a town, then post it to someone.">
 <meta name="theme-color" content="#143a34">
 <meta property="og:type" content="website">
 <meta property="og:title" content="A town, in a snow globe, for you">
@@ -21,33 +21,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="title" data-tone="dark">
-<canvas id="globe" tabindex="0" aria-label="A snow globe. Use the arrow keys to choose a plot, 1 to 4 to choose what to build, and Enter to build it."></canvas>
+<canvas id="globe" tabindex="0" aria-label="A snow globe. Use the arrow keys to choose a plot, 1 to 5 to choose what to build, and Enter to build it."></canvas>
 
 <svg hidden aria-hidden="true">
   <symbol id="i-house" viewBox="0 0 48 48"><path fill="#c5382c" d="M9 22h30v20H9z"/><path fill="#5a3b36" d="M24 6 4 24l3 3L24 12l17 15 3-3z"/><path fill="#fff" d="M24 5 9 18.500c5-1 6 2 9 0s4 1 7 0 5 2 8 0 4 0 6 0z"/><path fill="#fff0da" d="M20 30h8v12h-8z"/><path fill="#ffc46b" d="M12 27h5v6h-5zM31 27h5v6h-5z"/></symbol>
   <symbol id="i-pine" viewBox="0 0 48 48"><path fill="#6b432c" d="M21 36h6v8h-6z"/><path fill="#2f6b4f" d="M24 3 13 18h5L9 29h6L6 39h36l-9-10h6L30 18h5z"/><path fill="#fff" d="m24 3-6.500 9c3 1.500 4-1 6.500 0s4 1 6.500 0zM18 18l-4.500 5.500c4 2 6-1 10.500 0s7 1.500 10.500 0L30 18c-4 2-8 2-12 0z"/></symbol>
   <symbol id="i-ice" viewBox="0 0 48 48"><path fill="#fff" d="M4 28c2-9 12-14 22-13s19 5 18 14-11 13-22 13S3 36 4 28z"/><path fill="#8fc4de" d="M8 28c2-6 9-9 18-8.500S41 23 40 29s-9 9-18 9S7 34 8 28z"/><path stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" d="m16 30 9-6M23 33l10-7"/></symbol>
   <symbol id="i-light" viewBox="0 0 48 48"><circle cx="24" cy="20" r="17" fill="#ffc46b" opacity=".35"/><path fill="#263a3a" d="M22 30h4v14h-4zM17 43h14v3H17zM24 4l9 8H15z"/><path fill="#ffd48a" d="M16 12h16l-3 18H19z"/><path fill="#ff8a3c" d="M24 15c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
-  <symbol id="i-stamp" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.600 1.500" d="M4 3h16v18H4z"/><path fill="currentColor" d="m12 6 4 7h-3v3h-2v-3H8z"/></symbol>
-  <symbol id="i-shake" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7.500 17a7 7 0 1 1 9 0M6 20h12M2 7c-1 2-1 4 0 6M22 7c1 2 1 4 0 6"/><path fill="currentColor" d="M9 9h1.500v1.500H9zM13 7h1.500v1.500H13zM12 12h1.500v1.500H12z"/></symbol>
-  <symbol id="i-sound" viewBox="0 0 24 24"><path fill="currentColor" d="M9 4v11.200A3.500 3.500 0 1 0 11 18V8l8-2v7.200A3.500 3.500 0 1 0 21 16V2z"/></symbol>
+  <symbol id="i-rail" viewBox="0 0 48 48"><path fill="#6b4a36" d="M9 35h30l2 5H7zM12 26h24l1.500 4.500h-27zM14.500 18h19l1.200 4H13.300zM16.500 11h15l1 3.500h-17z"/><path fill="none" stroke="#8f959d" stroke-width="3.500" stroke-linecap="round" d="M20 7 12 43M28 7l8 36"/><path fill="#fff" d="M3 43c3-3 6-1 7-4l-1 6H3zM45 43c-3-3-6-1-7-4l1 6h6z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M8 4 4 8l4 4M4 8h10a5.500 5.500 0 0 1 0 11H8"/></symbol>
 </svg>
 
 <header id="hud">
   <div><p id="date"></p><p id="place"></p></div>
-  <nav>
-    <button id="stamps" class="round" aria-label="Wonders found"><svg><use href="#i-stamp"/></svg><b id="count">0</b></button>
-    <button id="shake" class="round" aria-label="Shake the globe"><svg><use href="#i-shake"/></svg></button>
-    <button id="sound" class="round" aria-label="Sound" aria-pressed="true"><svg><use href="#i-sound"/></svg></button>
+  <nav aria-label="On the table"><!-- for keyboards and screen readers: everything here is also an object in the scene -->
+    <button id="stamps">Open the stamp binder</button>
+    <button id="rename">Rename the town</button>
+    <button id="shake">Shake the globe</button>
+    <button id="sound">Sound: high</button>
   </nav>
 </header>
 
 <main>
   <section id="title">
     <h1><span class="vh">A Town by Christmas</span><canvas id="logo" aria-hidden="true"></canvas></h1>
-    <p id="lede">Here is an empty snow globe and twenty-four days. Put down one thing a day.</p>
-    <button id="begin" class="primary">Shake it</button>
+    <p id="lede">Here is a snow globe with nobody in it, and twenty-four days until Christmas.</p>
+    <p id="how"><b>Shake it.</b> <span class="fine">Grab it and drag hard, back and forth, three times.</span><span class="coarse">Shake your phone, or drag hard back and forth, three times.</span></p>
+    <div class="row"><button id="motion" class="primary" hidden>Let my phone shake it</button><button id="begin" class="quiet">or start without shaking</button></div>
   </section>
 
   <section id="play" aria-label="What to build">
@@ -57,27 +57,25 @@
       <button role="radio" data-m="1"><svg><use href="#i-pine"/></svg>Pine</button>
       <button role="radio" data-m="2"><svg><use href="#i-ice"/></svg>Ice</button>
       <button role="radio" data-m="3"><svg><use href="#i-light"/></svg>Light</button>
-      <button id="undo" aria-label="Take back the last day"><svg><use href="#i-undo"/></svg>Undo</button>
+      <button role="radio" data-m="4"><svg><use href="#i-rail"/></svg>Track</button>
+      <button id="undo" aria-label="Take back the last thing"><svg><use href="#i-undo"/></svg>Undo</button>
     </div>
   </section>
 
   <section id="finale">
     <p id="bye"></p>
-    <div class="row"><button id="tocard" class="primary">Make the postcard</button><button id="again" class="quiet">Play the song again</button></div>
+    <div class="row"><button id="tocard" class="primary">Write the postcard</button><button id="again" class="quiet">Play the song again</button></div>
   </section>
 </main>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<dialog id="album" aria-labelledby="album-h">
-  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
-  <h2 id="album-h">Twenty-four wonders</h2>
-  <p>Some things only appear when you build one thing on top of another, or in the right company. Order matters.</p>
-  <ol id="wonders"></ol>
+<dialog id="binder" aria-label="Stamp binder">
+  <div id="book"></div>
+  <div class="row"><button id="prev" class="quiet">Back</button><span id="leafno" role="status"></span><button id="next" class="quiet">Next page</button><button class="primary down-again">Put it down</button></div>
 </dialog>
 
 <dialog id="card" aria-label="Your postcard">
-  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
   <div id="flip"><div id="leaf"><canvas id="front" role="img"></canvas><canvas id="back" role="img"></canvas></div></div>
   <div id="desk">
     <div class="row" id="styles" role="group" aria-label="Side"><button data-face="globe">Globe</button><button data-face="letters">Big letters</button><button data-face="back">Message</button></div>
@@ -86,8 +84,8 @@
       <label>From <input id="from" maxlength="40" placeholder="Your name"></label>
       <label class="wide">Message <textarea id="msg" maxlength="280" rows="2"></textarea></label>
     </form>
-    <div class="row"><button id="send" class="primary">Copy link to send</button><button id="save" class="quiet">Save picture</button><button id="fresh" class="quiet">Build another town</button></div>
-    <p id="note">Whoever opens the link shakes the globe and watches your town build itself. The message lives only inside the link.</p>
+    <div class="row"><button id="send" class="primary">Copy link to send</button><button id="save" class="quiet">Save picture</button><button id="fresh" class="quiet">Build another town</button><button class="quiet down-again">Put it down</button></div>
+    <p id="note">Whoever opens the link gets the globe, this card and your stamps. They live only inside the link.</p>
   </div>
 </dialog>
 <script type="module" src="js/main.js"></script>

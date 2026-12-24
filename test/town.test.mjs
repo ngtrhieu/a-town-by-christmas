@@ -1,16 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, DAYS, dream } from '../js/town.js';
+import { Town, WONDERS, DAYS, SAMPLES, dream } from '../js/town.js';
 import { encode, decode } from '../js/link.js';
 import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
 
-const [H, P, I, L] = [0, 1, 2, 3];
+const [H, P, I, L, T] = [0, 1, 2, 3, 4], ALL = [H, P, I, L];
 const area = (p) => Math.abs(p.reduce((s, [x, y], i) => s + x * p[(i + 1) % 4][1] - p[(i + 1) % 4][0] * y, 0)) / 2;
+const plots = (town, kind) => town.grid.map((_, i) => i).filter((i) => town.land.kind[i] === kind);
+const lay = (town, cells) => { cells.forEach((c) => assert.ok(town.place(c, T), `track on plot ${c}`)); return town.look.lines; };
 
-test('every ground plan is convex, connected both ways, and fits in a link', () => {
-  for (let seed = 0; seed < 300; seed++) {
-    const grid = new Town(seed).grid;
-    assert.ok(grid.length >= DAYS && grid.length <= 64, `${grid.length} plots`);
+for (const [edition, least, most] of [[1, DAYS, 64], [2, 70, 90]]) test(`edition ${edition}: every ground plan is convex and connected both ways`, () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const { grid } = new Town(seed, [], edition);
+    assert.ok(grid.length >= least && grid.length <= most, `${grid.length} plots`);
     grid.forEach((cell, i) => {
       assert.ok(area(cell.poly) > 1.1, `seed ${seed} plot ${i} is a sliver: ${area(cell.poly)}`);
       const turns = cell.poly.map(([x, y], k) => {
@@ -23,48 +25,89 @@ test('every ground plan is convex, connected both ways, and fits in a link', () 
   }
 });
 
-test('all 24 wonders can be built', () => {
-  const seen = new Set(), keep = (town) => town.found.forEach((_, id) => seen.add(id));
-  const plan = new Town(1).grid, near = (i) => plan[i].near.filter((j) => j >= 0), mid = plan.findIndex((c) => c.near.every((j) => j >= 0)), [a, b, c] = near(mid);
-  const put = (...taps) => keep(new Town(1, taps));
-  for (const x of [H, P, I, L]) for (const y of [H, P, I, L]) put([mid, x], [mid, y]);
-  put(...Array(4).fill([mid, H])); put(...Array(3).fill([mid, P]));
-  for (const m of [P, I, L]) put([mid, m], [a, m], [b, m]);
-  put([mid, H], [mid, L], [a, I]); put([mid, H], [mid, I], [a, I]);
-  put([a, H], [b, H], [c, H]); put(...[0, 1, 2, 3, 4, 5].map((i) => [i, H]));
-  keep(dream(1));
-  assert.deepEqual(WONDERS.map((w) => w.id).filter((id) => !seen.has(id)), []);
-  assert.equal(WONDERS.length, DAYS);
+test('every globe has a mountain, and a river that reaches the edge of the world', () => {
+  for (let seed = 0; seed < 150; seed++) {
+    const { grid, land } = new Town(seed), { cells } = land.river;
+    assert.equal(land.peaks.length, 10); assert.ok(cells.length >= 4, `seed ${seed}: ${cells.length} plots of river`);
+    cells.forEach((c, i) => { assert.equal(land.kind[c], 'river'); if (i) assert.ok(grid[c].near.includes(cells[i - 1])); });
+    assert.ok(grid[cells[0]].near.some((j) => land.kind[j] === 'peak')); assert.ok(grid[cells.at(-1)].near.includes(-1));
+    assert.ok(land.valley(land.peaks[0]), 'somewhere to ski to');
+  }
 });
 
-test('materials combine by order', () => {
-  const make = (...mats) => { const t = new Town(3); mats.forEach((m) => t.place(5, m)); return t.cells[5].kind; };
-  assert.equal(make(L, H), 'balloon');
-  assert.equal(make(H, L), 'chapel');
-  assert.equal(make(H, H, H, H), 'clocktower');
-  assert.equal(make(P, I), 'snowman');
-  assert.equal(make(P, I, H), 'snowman', 'a finished wonder takes nothing more');
+test('every wonder can be built', () => {
+  const seen = new Set(), keep = (town) => town.found.forEach((_, id) => seen.add(id)), put = (...taps) => keep(new Town(1, taps));
+  const { grid, land } = new Town(1), flat = plots(new Town(1), 'flat'), near = (i) => grid[i].near.filter((j) => flat.includes(j)), mid = flat.find((i) => near(i).length === 4), [a, b, c] = near(mid), up = land.peaks[4], wet = land.river.cells[1];
+  for (const x of ALL) for (const y of [H, P, I, L, T]) for (const at of [mid, up, wet]) put([at, x], [at, y]);
+  put(...Array(4).fill([mid, H])); put(...Array(3).fill([mid, P])); put(...Array(3).fill([up, H]));
+  for (const m of ALL) put([mid, T], [mid, m]);
+  for (const m of [P, I, L]) put([mid, m], [a, m], [b, m]);
+  put([mid, H], [mid, L], [a, I]); put([mid, H], [mid, I], [a, I]); put([a, H], [b, H], [c, H]); put([up, T], [wet, T], [mid, T], [mid, T]);
+  put(...[mid, ...grid[mid].near].map((i) => [i, T])); keep(dream(1));
+  const rim = flat.filter((i) => grid[i].near.includes(-1)), one = rim[0], two = rim.find((i) => i !== one && !grid[i].near.includes(one)); put([one, T], [two, T]);
+  assert.deepEqual(WONDERS.map((w) => w.id).filter((id) => !seen.has(id)), []); assert.equal(new Set(WONDERS.map((w) => w.id)).size, WONDERS.length);
+});
+
+test('materials combine by order, and the land has its say', () => {
+  const make = (land, ...mats) => { const t = new Town(3), at = plots(t, land)[2]; mats.forEach((m) => t.place(at, m)); return t.cells[at].kind; };
+  assert.equal(make('flat', L, H), 'balloon'); assert.equal(make('flat', H, L), 'chapel'); assert.equal(make('flat', H, H, H, H), 'clocktower');
+  assert.equal(make('flat', P, L), 'xmastree'); assert.equal(make('flat', P, I, H), 'snowman', 'a finished wonder takes nothing more');
+  assert.deepEqual(ALL.map((m) => make('peak', m)), ['lodge', 'alpine', 'toboggan', 'skilift']); assert.deepEqual(ALL.map((m) => make('river', m)), ['watermill', 'bridge', 'canal', 'lanterns']);
+  assert.equal(make('peak', L, L), 'cablecar'); assert.equal(make('peak', H, H, H), 'hotel'); assert.equal(make('river', P, P), 'coveredbridge'); assert.equal(make('flat', T, H), 'station'); assert.equal(make('flat', H, T), 'station');
+});
+
+test('a train needs a loop, or a way in from outside', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const { grid, land } = new Town(seed), flat = plots(new Town(seed), 'flat'), inside = flat.filter((i) => !grid[i].near.includes(-1)), rim = flat.find((i) => grid[i].near.includes(-1) && grid[i].near.some((j) => inside.includes(j)));
+    assert.equal(lay(new Town(seed), [inside[0]]).length, 0, 'a scrap of track in the middle of nowhere');
+    const [line] = lay(new Town(seed), [rim, grid[rim].near.find((j) => inside.includes(j))]); assert.equal(line.end, 'stop', 'in from the edge, then back again'); assert.equal(line.loop, false);
+    let ring = null; for (const a of inside) for (const b of grid[a].near) for (const c of grid[b]?.near ?? []) for (const d of grid[c]?.near ?? []) if (!ring && new Set([a, b, c, d]).size === 4 && [b, c, d].every((i) => inside.includes(i)) && grid[d].near.includes(a)) ring = [a, b, c, d];
+    if (ring) { const [loop] = lay(new Town(seed), ring); assert.equal(loop.loop, true); assert.equal(loop.cells.length, 4); }
+    assert.ok(land);
+  }
+});
+
+test('trains stay on the ground plan, whatever is laid', () => {
+  for (let seed = 0; seed < 25; seed++) {
+    const town = new Town(seed), n = town.grid.length; for (let i = 0; i < 40; i++) town.place((seed * 7 + i * 31) % n, T);
+    for (const line of town.look.lines) for (let s = 0; s <= line.L; s += 0.5) { const p = line.at(s); assert.ok(p.every(Number.isFinite) && Math.hypot(...p) < 12.6, `seed ${seed}: ${p}`); }
+    const used = town.look.lines.flatMap((l) => l.cells), crossings = new Set([...town.look.track].filter(([, t]) => t.sides.length === 4).map(([i]) => i)); used.forEach((c, i) => crossings.has(c) || assert.equal(used.indexOf(c), i, 'two trains never share a plain stretch'));
+  }
 });
 
 test('undo is exact', () => {
   const town = dream(9), last = town.taps.at(-1), before = JSON.stringify(town.cells);
-  town.undo();
-  assert.equal(town.day, DAYS - 1);
-  town.place(...last);
+  town.undo(); assert.equal(town.day, DAYS - 0.5); town.place(...last);
   assert.equal(JSON.stringify(town.cells), before);
 });
 
-test('a town and its message survive the link', () => {
-  const town = dream(4242), card = { to: 'Mẹ', from: 'Hiếu 🎄', msg: 'Giáng sinh vui vẻ!\nSee you soon.' };
-  const back = decode(encode(town, card));
-  assert.deepEqual(back.card, card);
-  const again = new Town(back.seed, back.taps);
-  assert.deepEqual(again.cells, town.cells);
-  assert.equal(again.name, town.name);
+test('a town, its name and its message survive the link', () => {
+  const town = dream(4242), card = { to: 'Mẹ', from: 'Hiếu 🎄', msg: 'Giáng sinh vui vẻ!\nSee you soon.' }; const old = town.name; assert.notEqual(town.rename(0.77), old);
+  const hash = encode(town, card), back = decode(hash), again = new Town(back.seed, back.taps, back.edition, back.called);
+  assert.deepEqual(back.card, card); assert.deepEqual(again.cells, town.cells); assert.equal(again.name, town.name); assert.ok(hash.length < 700, `${hash.length} characters`);
+});
+
+test('links sent before the globe grew still open the same town', () => {
+  const g = decode('#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ'), town = new Town(g.seed, g.taps, g.edition);
+  assert.equal(town.name, 'Gingerwood'); assert.equal(town.found.size, 14); assert.equal(town.population, 29); assert.ok(town.done);
+  assert.equal(encode(town, g.card), '#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ');
 });
 
 test('broken links are refused, not trusted', () => {
-  for (const h of ['', '#', '#t=', '#t=abc', '#t=!!!!', '#m=abc', '#t=' + 'A'.repeat(500)]) assert.equal(decode(h), null);
+  for (const h of ['', '#', '#t=', '#t=abc', '#t=!!!!', '#m=abc', '#t=' + 'A'.repeat(500), '#w=abc', '#w=' + '_'.repeat(86), '#w=' + 'A'.repeat(500)]) assert.equal(decode(h), null, h.slice(0, 20));
+});
+
+// Each town gets a world of its own, as it does when somebody opens the page. (Houses with no street outside once made that wait for ever.)
+test('a page can open on any town, run it, shake it and touch everything', async () => {
+  const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
+  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {};
+  const { World } = await import('../js/world.js');
+  for (const seed of [...SAMPLES, 41528, 42377]) {
+    const gfx = { mesh: (d) => { assert.ok(d.every(Number.isFinite), `seed ${seed}: a broken shape`); return { n: d.length / 11 }; }, free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
+    const world = new World(gfx), town = dream(seed); world.show(town, { pop: false });
+    for (let i = 0; i < 240; i++) { world.update(1 / 30, 1); if (i === 60) world.stir(1.2); if (i > 100 && i < 100 + town.grid.length) world.poke(i - 101); if (i % 6 === 0) world.scene({ yaw: i * 0.01 }); }
+    for (const a of world.everyone()) assert.ok(!a.last || a.last.every(Number.isFinite), `seed ${seed}: a lost ${a.kind}`);
+  }
 });
 
 test('Silent Night has a bar for every day', () => {

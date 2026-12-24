@@ -48,19 +48,21 @@ vec3 env(vec3 r){ return mix(mix(uRoomB,uSkyB,.5), uSkyT, smoothstep(-.2,.7,r.y)
 void main(){
   int m = int(vM+.5); vec3 V = normalize(uCam-vP), G = cross(dFdx(vP),dFdy(vP)); vec3 N = dot(vN,vN)>1e-9 ? normalize(vN) : vec3(0.,1.,0.); if (dot(G,V)<0.) G=-G; if (dot(N,G)<0.) N=-N;
   vec3 alb = vC, emit = vec3(0.); float wrap = 0., spec = 0., shine = 30., refl = 0., alpha = 1.;
-  if (m==9 || m==12 || m==10) {
+  if (m==9 || m==12 || m==10 || m==16) {
     float f = pow(max(0.,1.-abs(dot(N,V))),2.);
     if (m==9) { vec3 c = vC*(uAmbS*.8+uNight*1.1) + env(reflect(-V,N))*.3; o = vec4(c*(vA+f*.3), vA*.5+f*.3); }
     else if (m==10) o = vec4(vC*vA*uFade, vA*uFade*.6);
+    else if (m==16) o = vec4(0.,0.,0.,vA);
     else o = vec4(vC*vA*vA*uNight*1.5, 0.);
     return;
   }
   if (m==11) { vec4 t = texture(uPlaque, vC.xy); alb = t.rgb*t.rgb; refl=.3; spec=.4; }
+  if (m==15) { vec4 t = texture(uPlaque, vC.xy); alb = t.rgb*t.rgb; emit = alb*vec3(1.,.74,.45)*uNight*.34; } // paper on the table, in the light of the town
   bool snowy = m==4 || m==7;
   if (m==0) { float s = smoothstep(.55,.8,N.y+(noise(vP.xz*7.)-.5)*.35)*smoothstep(.15,.75,uSnow); if (s>.01){ alb=mix(alb,vec3(.93,.95,.98),s); wrap=.3*s; } }
   if (snowy) {
     alb = vec3(.93,.95,.985); wrap = .3;
-    if (m==7) { float n = fbm(vP.xz*1.3); vec2 e = vec2(.08,0.); N = normalize(N+vec3(n-fbm((vP.xz+e.xy)*1.3),0.,n-fbm((vP.xz+e.yx)*1.3))*3.2); alb *= .95+.07*noise(vP.xz*9.); }
+    if (m==7) { float rk = smoothstep(.80,.60,N.y+(noise(vP.xz*5.)-.5)*.16); float n = fbm(vP.xz*1.3); vec2 e = vec2(.08,0.); N = normalize(N+vec3(n-fbm((vP.xz+e.xy)*1.3),0.,n-fbm((vP.xz+e.yx)*1.3))*3.2); alb *= .95+.07*noise(vP.xz*9.); alb = mix(alb, mix(vec3(.17,.155,.18),vec3(.33,.31,.34),noise(vec2(vP.y*7.,vP.x*3.+vP.z*3.))), rk*.92); }
     vec2 g = floor(vP.xz*34.+vP.y*11.); float tw = hash(g); // glitter
     if (tw>.985) emit += (uSunCol*.5+.12)*pow(max(0.,sin(tw*900.+dot(V,vec3(31.,17.,23.))*6.)),24.)*1.2;
   }
@@ -301,17 +303,20 @@ export class Renderer {
     gl.bindVertexArray(null);
     return { vao, buf, data, n: 0, max };
   }
-  setPlaque(cv) {
-    const gl = this.gl; this.bind(7, this.plaque); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  setPlaque(cv) { this.paint(this.plaque, cv); }
+  paint(tex, cv) {
+    const gl = this.gl; tex ??= gl.createTexture(); this.bind(7, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const far = gl.getExtension('EXT_texture_filter_anisotropic'); if (far) gl.texParameterf(gl.TEXTURE_2D, far.TEXTURE_MAX_ANISOTROPY_EXT, 8); // things lying flat stay legible
+    return tex;
   }
 
   begin(t, w, h) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t); gl.viewport(0, 0, w, h); }
   full() { const gl = this.gl; gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   items(list) {
     const gl = this.gl, u = this.now.u.uModel.at;
-    for (const it of list) { gl.uniformMatrix4fv(u, false, it.m ? four(it.m) : this.identity); gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, it.mesh.n); }
+    for (const it of list) { if (it.tex) this.bind(7, it.tex); gl.uniformMatrix4fv(u, false, it.m ? four(it.m) : this.identity); gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, it.mesh.n); }
   }
   upload(d) { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, d.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.data, 0, d.n * 8); }
 

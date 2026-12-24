@@ -15,16 +15,16 @@ export function rng(seed) {
 export const TOWN_RADIUS = 7.1;
 
 // Some patchworks leave a plot with a corner so flat that nothing could be built on it. Deal again.
-export function makeGrid(seed) {
+export function makeGrid(seed, rings = 2, radius = TOWN_RADIUS) {
   const rand = rng(seed * 7919 + 17);
-  for (let grid; ;) if ((grid = patchwork(rand)).every((g) => sharpest(g.poly) > 0.15)) return grid;
+  for (let grid; ;) if ((grid = patchwork(rand, 4, rings, radius)).every((g) => sharpest(g.poly) > 0.15)) return grid;
 }
 const sharpest = (poly) => Math.min(...poly.map((a, i) => {
   const b = poly[(i + 1) % 4], d = poly[(i + 3) % 4], u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - a[0], d[1] - a[1]];
   return (u[0] * v[1] - u[1] * v[0]) / Math.hypot(...u) / Math.hypot(...v);
 }));
 
-function patchwork(rand, sectors = 4, rings = 2) {
+function patchwork(rand, sectors, rings, TOWN_RADIUS) {
   const pts = [[0, 0]];
   const start = [0];
   for (let k = 1; k <= rings; k++) {
