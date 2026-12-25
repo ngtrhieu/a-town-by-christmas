@@ -35,7 +35,8 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   expect(built.done, `the town reached Christmas Eve (${built.taps.length} things built)`).toBe(true);
 
   // The bells, the turn under the fireworks, then the last screen with "Share it".
-  await expect(page.locator('#tocard')).toBeVisible({ timeout: 30_000 });
+  // The turn counts frames, so in software it is slow: allow it minutes, not seconds.
+  await expect(page.locator('#tocard')).toBeVisible({ timeout: 240_000 });
   await page.locator('#again').click();
   await page.waitForFunction(() => dbg.posted, null, { timeout: 15_000 });
   const copied = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
