@@ -3,7 +3,7 @@
 // v= (the third, where the land differs more) x= (the fourth, which reaches the glass) and y= (the fifth, where track on track goes up on arches) hold the seed, the name and 48 taps of ten bits.
 // A name somebody wrote themselves comes after it, as n=.
 import { DEFAULT_WAY } from './words.js';
-import { DAYS, RAIL, NAMES } from './town.js';
+import { DAYS, RAIL, NAMES, Town } from './town.js';
 
 export const LIMIT = { to: 40, from: 40, msg: 280, way: 60, name: 20 };
 const TAPS = DAYS * 2, SIZE = 4 + (TAPS * 10) / 8;
@@ -40,4 +40,10 @@ export function decode(hash) {
     let own = ''; try { if (n && edition > 1) own = tidyName(new TextDecoder('utf-8', { fatal: true }).decode(unpack(n[1]))); } catch { /* then it goes by the name it was born with */ }
     return { edition, seed: bytes[0] * 256 + bytes[1], called: edition === 1 ? null : (bytes[2] * 256 + bytes[3]) % NAMES, own, taps, card };
   } catch { return null; }
+}
+// What somebody who opens the page with this after the address is to see: { gift } if a whole town came, { lost } if one was sent
+// and did not come through (nothing else is ever put there, so whatever cannot be read was a town), and neither if nobody sent anything.
+export function openLink(hash) {
+  const g = decode(hash); if (g && new Town(g.seed, g.taps, g.edition, g.called, g.own).done) return { gift: g, lost: false };
+  return { gift: null, lost: hash.length > 1 };
 }

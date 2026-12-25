@@ -2,7 +2,7 @@ import { DEFAULT_WAY, ways } from '../js/words.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream, LATEST } from '../js/town.js';
-import { encode, decode } from '../js/link.js';
+import { encode, decode, openLink } from '../js/link.js';
 import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
 
 const [H, P, I, L, T] = [0, 1, 2, 3, 4], ALL = [H, P, I, L];
@@ -129,6 +129,18 @@ test('broken links are refused, not trusted', () => {
 });
 
 // Each town gets a world of its own, as it does when somebody opens the page. (Houses with no street outside once made that wait for ever.)
+test('a town that did not come through is told apart from no town at all, and every whole one still opens', () => {
+  for (const none of ['', '#']) assert.deepEqual(openLink(none), { gift: null, lost: false });
+  const whole = ['#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ', ...[2, 3, 4, 5].map((e) => encode(dream(7, e), { to: 'Mum', from: 'Sam', msg: 'Hello' }))];
+  for (const link of whole) {
+    assert.deepEqual(openLink(link), { gift: decode(link), lost: false }, link.slice(0, 3)); assert.ok(openLink(link).gift);
+    const end = link.indexOf('&m='); for (let n = 2; n < end; n++) assert.deepEqual(openLink(link.slice(0, n)), { gift: null, lost: true }, `${link.slice(0, 3)} cut after ${n}`);
+    assert.ok(openLink(link.slice(0, end)).gift, 'only the message is missing');
+  }
+  for (const e of [1, 2, 3, 4, 5]) { const { seed, taps } = e === 1 ? decode(whole[0]) : dream(7, e), half = encode({ edition: e, seed, called: 0, own: '', taps: taps.map((_, i) => taps[i % 5]) }, {}); assert.ok(decode(half)); assert.deepEqual(openLink(half), { gift: null, lost: true }, `edition ${e}, unfinished`); }
+  for (const h of ['#hello', '#m=WyIiLCIiLCIiXQ', '#t=!!!!', '#y%3Dabc']) assert.ok(openLink(h).lost, h);
+});
+
 test('a page can open on any town, run it, shake it and touch everything', async () => {
   const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {};

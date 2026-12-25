@@ -1,6 +1,8 @@
 // One whole trip through the game, as a player makes it: open the page, build a town to Christmas Eve,
 // make the link, and open that link somewhere else to find the same town.
 import { test, expect } from '@playwright/test';
+import { encode } from '../js/link.js';
+import { Town, dream, LATEST } from '../js/town.js';
 
 const SEED = 4242;
 
@@ -57,4 +59,37 @@ test('build a town, make the link, and the link opens the same town', async ({ b
 
   await sender.close();
   await receiver.close();
+});
+
+test('a link that cannot be read, or holds an unfinished town, says so', async ({ browser }) => {
+  const whole = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' }), half = encode(new Town(7, dream(7, LATEST).taps.slice(0, 20), LATEST), { to: 'Mum' });
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  for (const [lang, hash, words, build] of [['en', whole.slice(0, 40), 'did not come through', 'Build your own town'], ['zh', half, '没能寄到', '建一座自己的小镇'], ['vn', '#y=abc', 'không tới nơi', 'Xây thị trấn của riêng bạn']]) {
+    const page = await context.newPage(), errors = watch(page);
+    await page.goto(`/?lang=${lang}${hash}`);
+    await ready(page);
+    await expect(page.locator('#lede')).toContainText(words);
+    await expect(page.locator('#begin')).toHaveText(build);
+    await expect(page.locator('#resend')).toBeVisible();
+    await expect(page.locator('#how')).toBeHidden();
+    expect((await snapshot(page)).taps, 'no other town in its place').toEqual([]);
+    if (lang === 'en') {
+      await page.locator('#resend').click();
+      await expect(page.locator('#snack')).toContainText('Message copied');
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Could you send me the link again?');
+      await page.locator('#begin').click();
+      await expect(page.locator('body')).toHaveAttribute('data-state', 'play', { timeout: 15_000 });
+      expect(page.url(), 'the broken link is gone from the address').not.toContain('#');
+
+      // Another broken one, opened over the town being built, says so and leaves the town alone.
+      const { seed } = await snapshot(page);
+      await page.evaluate(() => { location.hash = 'y=abc'; });
+      await expect(page.locator('#snack')).toContainText('did not come through');
+      expect((await snapshot(page)).seed).toBe(seed);
+      expect(page.url()).not.toContain('#');
+    }
+    expect(errors, `no errors in ${lang}`).toEqual([]);
+    await page.close();
+  }
+  await context.close();
 });
