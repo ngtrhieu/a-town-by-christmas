@@ -6,7 +6,7 @@ import { sideMid } from './land.js';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.js';
 import { Binder } from './binder.js';
 import { play as sound, murmur } from './sounds.js';
-import { encode, decode, tidyName } from './link.js';
+import { encode, openLink, tidyName } from './link.js';
 import { brush, drawFront, drawBack, drawStamp, postmark, hand, pictures } from './card.js';
 import { t, say, put, gather, speak, lang, missed, fetchFont, fetchName, canned, ideas, ways, LANGS, LOGO, SIGN, CODES, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.js';
 import { drawWord } from './letters.js';
@@ -25,7 +25,7 @@ try { gfx = new Renderer(canvas); world = new World(gfx); } catch (e) {
   console.error(e); put($('lede'), 'This snow globe needs WebGL2, which this browser does not offer. Try a recent Chrome, Edge, Firefox or Safari.'); $('begin').hidden = true; throw e;
 }
 
-let state = 'title', town, mat = 0, gift = decode(location.hash), show = null, stamps = [], face = 'front', message = { to: '', from: '', msg: '', pic: 0 }, pics = {}, fronts = {}, held = null;
+let state = 'title', town, mat = 0, { gift, lost } = openLink(location.hash), show = null, stamps = [], face = 'front', message = { to: '', from: '', msg: '', pic: 0 }, pics = {}, fronts = {}, held = null;
 const view = { yaw: 0.5, pitch: 0.3, zoom: 1, want: 1, at: [0, 0], spin: 0, sx: 0, sy: 0, fit: 1, jolt: 0, joltV: 0 };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('atbc.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('atbc.' + k, JSON.stringify(v)); return true; } catch { return false; /* private window, or full */ } } };
 const album = {}, dates = {}; // a picture of every stamp ever collected, and of each { at: when, or 0 if nobody wrote it down, town, by: whoever sent it }
@@ -331,9 +331,14 @@ function link() {
 }
 const NOTES = { shared: 'Posted! Tap the stamp to share it again.', kept: 'Stamped! Tap the stamp again to share it.', copied: 'Posted! The link is copied.', bar: 'Posted! Copy the link from the address bar.' };
 function snack(how) { // a word at the top of the screen, over whatever is being held
-  const e = $('snack'), word = { copied: 'Link copied. Share it to {to}.', bar: 'Copy the link from the address bar.' }[how]; if (!word) return; clearTimeout(snack.due); put(e, word, { to: message.to || say('your loved ones') }, 'serif'); e.classList.remove('going');
+  const e = $('snack'), word = { copied: 'Link copied. Share it to {to}.', bar: 'Copy the link from the address bar.', asked: 'Message copied. Send it to whoever sent you the link.', lost: 'That town did not come through. Ask whoever sent it for the link again.' }[how]; if (!word) return; clearTimeout(snack.due); put(e, word, { to: message.to || say('your loved ones') }, 'serif'); e.classList.remove('going');
   if (e.showPopover) { if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } else { (document.querySelector('dialog[open]') ?? document.body).append(e); e.hidden = false; }
-  snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, 3000);
+  snack.due = setTimeout(() => { e.classList.add('going'); snack.due = setTimeout(() => (e.hidePopover ? e.hidePopover() : (e.hidden = true)), 300); }, how === 'lost' ? 6000 : 3000);
+}
+function resend() { // the town that was sent did not come through: words to ask for it again, to go back the way the link came
+  const text = t('The town you sent me did not come through. Could you send me the link again?');
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ text }).catch((e) => e.name !== 'AbortError' && snack('lost'));
+  else Promise.resolve(navigator.clipboard?.writeText(text)).then(() => snack(navigator.clipboard ? 'asked' : 'lost'), () => snack('lost'));
 }
 async function share() { // from the last screen: the card as it is now, and stamped if it was not
   const ours = town, hand = (deal(), link()); if (!posted) play('thup', 1); const how = await hand(); if (town !== ours) return; post(NOTES[how]); snack(how);
@@ -395,7 +400,7 @@ function rattle(dx, dy) {
   swing.run += Math.abs(d); swing.turns = swing.turns.filter((t) => now - t < 2200);
   if (swing.turns.length >= 5) { swing.turns = []; moved = 99; view.free = false; shaken(1.3); } return swing.turns.length > 1;
 }
-function shaken(power) { if (state === 'title' && !gift) begin(); else if (state !== 'shaken') { shake(power); serenade(); } }
+function shaken(power) { if (state === 'title' && !gift && !lost) begin(); else if (state !== 'shaken') { shake(power); serenade(); } }
 const lift = (e) => { const tap = fingers.size === 1 && !along && moved < 9 && e.type === 'pointerup'; fingers.delete(e.pointerId); pair = fingers.size > 1 ? both() : null; canvas.classList.remove('turning'); if (e.type === 'pointerup') song.wake(); if (tap) press(e); };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { under = null; world.point(-1); });
 // A tap: something on the table, or something to build, or somebody to say hello to.
@@ -506,7 +511,7 @@ addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b
 document.querySelectorAll('#tray [data-m]').forEach((b) => b.addEventListener('click', () => choose(+b.dataset.m)));
 $('undo').onclick = () => { if (state !== 'play' || !town.taps.length || town.done) return; town.undo(); world.show(town); tell(); hint(town.taps.length ? '' : HINTS[0]); };
 function begin() { song.wake(); start(); }
-$('begin').onclick = begin;
+$('begin').onclick = begin; $('resend').onclick = resend;
 $('shake').onclick = () => { song.wake(); shaken(1.1); }; $('stamps').onclick = () => pick('binder'); $('rename').onclick = naming; $('tocard').onclick = () => pick('card'); $('again').onclick = () => (gift ? replay(gift) : share()); $('watch').onclick = () => { song.wake(); replay(gift); }; addEventListener('visibilitychange', () => song.sleep(document.hidden));
 $('skip').onclick = skip;
 $('sound').onclick = () => { aloud(); volume(); };
@@ -535,7 +540,7 @@ for (const d of [$('card'), $('binder')]) { d.addEventListener('click', (e) => {
 const how = document.querySelector('#how .coarse').firstChild; let jolts = [], shook = 0, feels = false; addEventListener('devicemotion', (e) => { // a real shake is several jolts in a row
   const a = e.acceleration, now = performance.now(); if (!feels && a?.x != null) { feels = true; put(how, 'Shake your phone, or drag hard back and forth, three times.'); } if (!a || held || Math.hypot(a.x || 0, a.y || 0, a.z || 0) < 14 || now - shook < 900) return; if (!jolts.length || now - jolts.at(-1) > 90) jolts.push(now); jolts = jolts.filter((t) => now - t < 1200); if (jolts.length >= 3) { jolts = []; shook = now; shaken(1.2); }
 });
-if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission) { // iPhones feel no shaking until somebody has tapped and said yes, and nothing on the screen shows whether they have, so the tap shakes the globe itself and asks for the next time
+if (matchMedia('(pointer: coarse)').matches && globalThis.DeviceMotionEvent?.requestPermission && !lost) { // iPhones feel no shaking until somebody has tapped and said yes, and nothing on the screen shows whether they have, so the tap shakes the globe itself and asks for the next time
   $('motion').hidden = false; if (!gift) { $('begin').hidden = true; put(how, 'Tap the button, or drag hard back and forth, three times.'); }
   $('motion').onclick = async () => { song.wake(); $('motion').disabled = true; try { await Promise.race([DeviceMotionEvent.requestPermission(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* then by hand only */ } $('motion').disabled = false; if (state === 'title') shaken(1.2); };
 }
@@ -584,8 +589,11 @@ function frame(now) {
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
 const tag = $('tag').children;
-if (gift) { message = gift.card; for (const e of [$('lede'), tag[0]]) put(e, message.to ? '{from} built this town for {to}.' : '{from} built this town, and sent it to you.', { from: message.from || say('Somebody'), to: message.to }, 'serif'); sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
-world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
+if (gift) { message = gift.card; for (const e of [$('lede'), tag[0]]) put(e, message.to ? '{from} built this town for {to}.' : '{from} built this town, and sent it to you.', { from: message.from || say('Somebody'), to: message.to }, 'serif'); sent = town = revive(gift); document.body.classList.add('gift'); }
+else if (lost) { // bare snow and an empty plate: any town at all would look like the one that was sent
+  town = new Town(Math.floor(Math.random() * 65536), [], LATEST); document.body.classList.add('lost'); put($('lede'), 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.'); put($('begin'), 'Build your own town'); $('begin').className = 'primary'; $('resend').hidden = false;
+} else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
+world.show(town, { pop: false }); if (lost) world.name(''); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
 if (gift) { put($('begin'), 'Build another town'); $('watch').className = 'primary'; $('watch').hidden = false; tag[1].onclick = () => $('watch').click(); tag[2].onclick = () => $('begin').click(); }
 tongue(lang);
@@ -597,5 +605,7 @@ if (gift) { // the card and the stamps came with it, and can be read before anyt
 function bring() { if (state !== 'title' || held || !gift) return; if (fingers.size) setTimeout(bring, 500); else pick('card'); } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame); if (gift) song.wake(null, true);
 const before = gift ? null : now(); if (before) { quality *= 0.75; resize(); fonts.then(() => resume(before)); } setInterval(note, 2000);
-addEventListener('hashchange', () => decode(location.hash) && location.reload()); // a link opened over a globe that is already on the table
+addEventListener('hashchange', () => { // a link opened over a globe that is already on the table. One that cannot be read is not worth a town somebody is building
+  const next = openLink(location.hash); if (next.gift || (next.lost && (gift || state === 'title'))) location.reload(); else if (next.lost) { history.replaceState(null, '', location.pathname + location.search); snack('lost'); }
+});
 if (location.hostname === 'localhost') globalThis.dbg = { step, missed, tongue, get lang() { return lang; }, view, world, chatter, gfx, start, openCard, turn, song, get town() { return town; }, set town(t) { town = t; world.show(t, { pop: false }); }, go, tell, finish, build, choose, draw: () => gfx.draw(world.scene({ yaw: eye().yaw }), eye()), eye, touched, seen, coach, binder, pick, down, print, develop, front, reshuffle, get stamps() { return stamps; }, get message() { return message; }, get posted() { return posted; }, rename, volume, shaken, press, get held() { return held; }, portrait, Photographer, album, dates, get pics() { return pics; }, get show() { return show; }, resize };

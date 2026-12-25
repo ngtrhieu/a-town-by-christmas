@@ -140,7 +140,7 @@ body:not(.keys) .corner:focus-visible { outline: none; } /* a finger needs no te
 .received .corner { inset: 0; width: 100%; height: 100%; transform: none; } .received .corner::before, .received .corner::after { display: none; } /* one that came by post turns over wherever it is tapped */
 .received :is(#msg, #from, #to, #way, #postage, #mark, #pencil, .tools) { display: none !important; }
 .aside { position: absolute; bottom: 14px; padding: 10px 18px; background: var(--paper); color: var(--ink); } .aside:not(:focus-visible) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.gift #how { display: none; } .gift #begin { order: 1; } .gift #motion { order: 3; background: none; box-shadow: none; font-size: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 4px; }
+:is(.gift, .lost) #how { display: none; } .gift #begin { order: 1; } .gift #motion { order: 3; background: none; box-shadow: none; font-size: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 4px; }
 #watching { left: 0; right: 0; bottom: max(26px, env(safe-area-inset-bottom)); text-align: center; color: #fff3df; pointer-events: none; text-shadow: 0 1px 12px #06100f; } #watching button { pointer-events: auto; }
 body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #watching button, body:not([data-state="finale"]) #finale button { pointer-events: none; } /* not while they fade */
 .gift #title > * { transition: translate .45s cubic-bezier(.3,.9,.3,1); } .gift.leaning #title { opacity: 0; visibility: hidden; transition-duration: .3s; } .gift.leaning #title > * { translate: -70px 0; } /* out of the way of a closer look */
