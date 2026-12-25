@@ -66,7 +66,7 @@ When players see no difference, say in the same plain way what changes for whoev
 
 When an issue or pull request changes what players see, attach pictures of the running game to it: screenshots, and a GIF when it moves (a `.webm` or `.mp4` recording also works).
 
-1. Take them with Playwright, from the change as built. In CI, the builder takes them there. `e2e/smoke.spec.mjs` shows how to open the game and drive it, and `playwright.config.mjs` has the flags WebGL2 needs without a graphics card.
+1. Take them with Playwright, from the change as built. `e2e/smoke.spec.mjs` shows how to open the game and drive it, and `playwright.config.mjs` has the flags WebGL2 needs without a graphics card.
 2. Look at each one: it must show the change. Add a "before" when the difference is hard to see.
 3. Keep them out of the commit, and attach them with `gh --attach` (gh 2.99 or newer), each with a one-line caption saying what to look for:
 
@@ -76,4 +76,4 @@ gh pr comment 12 --attach ./lamp.png --body 'The lamp by the river now lights th
 ![The lamp by the river at night](./lamp.png)'
 ```
 
-`gh pr create` and `gh issue comment` take `--attach` too. It needs a person's token: GitHub refuses uploads from most GitHub App tokens, which is what a workflow normally has ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). If an upload is refused, say so on the pull request and describe what to look for on the preview. Never leave the pictures out silently.
+`gh pr create` and `gh issue comment` take `--attach` too. It needs a person's token: GitHub refuses uploads from most GitHub App tokens, which is what a workflow normally has ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). So Claude on GitHub Actions doesn't have to post pictures when it can't: it says in the pull request what to look for on the Vercel preview instead.
