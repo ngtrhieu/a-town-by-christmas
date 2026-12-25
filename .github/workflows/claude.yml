@@ -48,13 +48,13 @@ jobs:
       actions: read
     steps:
       # AGENTS.md asks for pictures of visual changes, attached with `gh --attach`, new in gh 2.99.
+      # Only a warning: a run that can't attach them says what to look for on the preview instead.
       - name: Check gh is 2.99 or newer
         run: |
           have=$(gh --version | awk 'NR == 1 { print $3 }')
           echo "gh $have"
           if ! printf '%s\n' 2.99.0 "$have" | sort -V -C; then
-            echo "::error::gh $have is too old: gh --attach needs 2.99.0 or newer"
-            exit 1
+            echo "::warning::gh $have is too old to attach pictures: gh --attach needs 2.99.0 or newer"
           fi
 
       - uses: actions/checkout@v4
