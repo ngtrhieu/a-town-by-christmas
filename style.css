@@ -188,3 +188,5 @@ body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #w
   #card[data-near="from"] #flip { translate: -6vw calc(var(--seen, 0px) + 90px - 90vw); } #card:is([data-near="to"], [data-near="way"]) #flip { width: 230vw; translate: -130.5vw calc(var(--seen, 0px) + 40px - 81vw); } /* the name and the address together */
   #card[data-near] #lang { display: none; } }
 @media (max-height: 500px) { body[data-state="title"] #toast { top: auto; bottom: 10px; } }
+/* Safari makes room for the plain letters of this handwriting, but draws its wider alternates, which stick out of the bubble. So plain letters only; last, because `font` undoes it. */
+#chatter p, #coach p, #coach button, #pencil { font-variant-ligatures: no-contextual; font-feature-settings: "calt" 0; }
