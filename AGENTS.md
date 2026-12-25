@@ -22,11 +22,16 @@ npm start          # play it at http://localhost:4224
 npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
 npm run check      # every file the page loads is there, and every module loads
 
-npm ci && npx playwright install chromium   # once, before the browser test
+# once, before the browser test
+npm ci
+npx playwright install chromium   # not needed when CHROME_PATH names a Chrome already installed
+
 npm run test:e2e   # a real browser builds a town, makes the link and opens it
 ```
 
-Run all three tests before you push.
+Stop `npm start`, and anything else on port 4224, before the browser test: it plays whatever is already served there instead of your build.
+
+Run all three tests before you push. If one can't run where you work, say so in the pull request: CI runs them all.
 
 ## What must not break
 
@@ -68,7 +73,7 @@ When an issue or pull request changes what players see, attach pictures of the r
 
 1. Take them with Playwright, from the change as built. `e2e/smoke.spec.mjs` shows how to open the game and drive it, and `playwright.config.mjs` has the flags WebGL2 needs without a graphics card.
 2. Look at each one: it must show the change. Add a "before" when the difference is hard to see.
-3. Keep them out of the commit, and attach them with `gh --attach` (gh 2.99 or newer), each with a one-line caption saying what to look for:
+3. Keep them out of the commit, and attach them, each with a one-line caption saying what to look for. With `gh` 2.99 or newer:
 
 ```sh
 gh pr comment 12 --attach ./lamp.png --body 'The lamp by the river now lights the snow around it.
@@ -76,4 +81,6 @@ gh pr comment 12 --attach ./lamp.png --body 'The lamp by the river now lights th
 ![The lamp by the river at night](./lamp.png)'
 ```
 
-`gh pr create` and `gh issue comment` take `--attach` too. It needs a person's token: GitHub refuses uploads from most GitHub App tokens, which is what a workflow normally has ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). So Claude on GitHub Actions doesn't have to post pictures when it can't: it says in the pull request what to look for on the Vercel preview instead.
+`gh pr create` and `gh issue comment` take `--attach` too. Any other GitHub tool will do, for the pull request as well as the pictures.
+
+If you can't attach pictures where you work, say in the pull request what to look for on the Vercel preview instead. That is normal in a workflow or a cloud session: `--attach` needs a person's token, and GitHub refuses uploads from most GitHub App tokens ([cli/cli#14309](https://github.com/cli/cli/issues/14309)).
