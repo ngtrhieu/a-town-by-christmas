@@ -4,6 +4,15 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "test": "node --test"
+    "build": "node tools/build.mjs",
+    "test": "node --test",
+    "check": "node --experimental-vm-modules --disable-warning=ExperimentalWarning tools/check.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

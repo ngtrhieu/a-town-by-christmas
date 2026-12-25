@@ -1,10 +1,10 @@
 // A tiny static server, so there is nothing to install.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { join, extname, normalize, sep } from 'node:path';
+import { join, extname, normalize, sep, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const root = process.argv[2] ? resolve(process.argv[2]) + sep : fileURLToPath(new URL('..', import.meta.url)); // or the folder given, such as _site
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', ".svg": "image/svg+xml" };
 const port = Number(process.env.PORT) || 4224;
 
