@@ -116,8 +116,21 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/card.js`, `js/letters.js`, `js/binder.js`, `js/link.js` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh
-npm start   # http://localhost:4224, needs Node 20 or newer
-npm test    # the rules, the land, the railway, the links and the song
+npm start          # http://localhost:4224, needs Node 22 or newer
+npm test           # the rules, the land, the railway, the links and the song
+npm run check      # every file the page loads is there, and every module loads
+npm run test:e2e   # a real browser builds a town, makes the link and opens it (npm ci and npx playwright install chromium first)
 ```
+
+## How a change reaches players
+
+`main` is what players get, so nothing lands there directly.
+
+1. A change is made on a branch and opened as a pull request.
+2. CI runs on the pull request: the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
+3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview.
+4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so every link already sent keeps working.
+
+Comment `@claude` on an issue or pull request, or add the `claude-fix` label to an issue, and Claude Code picks it up and opens a pull request.
 
 MIT licensed. Made with Claude, Christmas Eve 2026.
