@@ -138,7 +138,8 @@ function toast(src, name, text) {
 }
 let arrived = null; // stamps that came by post and were not in the binder yet: said once there is nothing in front of the globe
 function receive() { const fresh = collect(stamps.map((s) => [s.id, s.pic]), { town: sent.name, by: message.from, post: 1 }); if (fresh.length) arrived = fresh; }
-function unpack() { if (!arrived) return; toast(album[arrived[0]], t('New stamps: {n}', { n: arrived.length }), t('Your binder has {n} of {of}', tally())); song.chime(); world.table.props.binder.nudge = world.time; arrived = null; }
+function unpack() { if (!arrived || held || (coach.on && !wide())) return; // a phone has no room for it during a lesson: it comes right after
+  toast(album[arrived[0]], t('New stamps: {n}', { n: arrived.length }), t('Your binder has {n} of {of}', tally())); song.chime(); world.table.props.binder.nudge = world.time; arrived = null; }
 function found(ids) {
   const photos = ids.length ? atNight(() => ids.map((id) => portrait(id, 260, 320))) : [];
   ids.forEach((id, i) => {
@@ -251,7 +252,7 @@ addEventListener('mousedown', (e) => { if (pressed < lifted) e.preventDefault();
 addEventListener('click', (e) => { if (e.detail && pressed < lifted) { e.stopImmediatePropagation(); e.preventDefault(); if ($('naming').open) $('called').focus(); } }, true);
 function down() {
   const what = held; if (!what || $(what).classList.contains('down')) return; coach.stop(false); const dlg = $(what); if (what === 'card') { loupe.reset(true); document.activeElement?.blur(); if (!gift) world.table.picture(front(message.pic)); turn('front'); } play('page', 0.9);
-  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); unpack(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); }, still ? 0 : what === 'binder' ? 800 : 380);
+  dlg.classList.add('down'); if (what === 'binder') { $('book').classList.add('shut'); binder.close(); } setTimeout(() => { document.body.append($('lang')); dlg.close(); dlg.classList.remove('down'); world.table.props[what].held = false; world.table.props[what].nudge = world.time - 0.9; held = null; delete document.body.dataset.held; play('thup', 0.8); serenade(); if (what === 'card') lessons(); else setTimeout(offerCard, 900); unpack(); }, still ? 0 : what === 'binder' ? 800 : 380);
 }
 function openCard() { // yours lands ready to be written on; one that came by post can only be read
   const came = !!gift; deal(); $('card').classList.toggle('received', came); view.want = 1; for (const k of ['to', 'from', 'msg', 'way']) { $(k).value = message[k] ?? DEFAULT_WAY; $(k).disabled = came; } backside(); if (!came) { ink(); post(posted); }
@@ -417,7 +418,7 @@ function aim(cell) { cursor = cell; world.point(cell, cell >= 0 && (mat < 0 || !
 // Every new game starts with them, and so does every globe that comes by post. "Skip" is for those who know.
 let taught = {}; const learn = (what) => Object.assign(taught, what), touch = matchMedia('(pointer: coarse)').matches;
 function lessons() {
-  const known = taught, ball = () => [innerWidth / 2, innerHeight * (wide() ? 0.4 : 0.43)]; if (coach.on || held) return;
+  const known = taught, ball = () => [innerWidth / 2, Math.max(innerHeight * (wide() ? 0.4 : 0.43), document.body.classList.contains('leaning') ? $('tag').getBoundingClientRect().bottom + 150 : 0)]; if (coach.on || held) return;
   const look = [
     { say: touch ? 'Drag with one finger to turn the globe.' : 'Drag to turn the globe.', move: 'drag', at: ball, done: (s) => s.turn > 0.5 },
     { say: touch ? 'Spread two fingers to lean in.' : 'Scroll up to lean in.', move: touch ? 'pinch' : 'scroll', at: ball, done: () => view.want > 1.5 },
@@ -434,7 +435,7 @@ function lessons() {
   const game = state === 'play' && !town.taps.length, steps = [...((game || (gift && state === 'title')) && !known.look ? look : []), ...(game && !known.build ? make : [])]; if (!steps.length) return;
   if (game && steps.includes(make[0]) && mat >= 0) choose(-1); // with nothing in the hand yet
   steps.push({ say: game ? 'The rest is yours to find out. Have fun!' : 'Tap anybody, or anything, and it answers!', at: ball, last: 5000 });
-  coach.start(steps, (learned) => { if (learned) learn({ build: known.build || game, look: true }); if (mat < 0 && !town.taps.length) choose(0); if (state === 'play') hint(HINTS[town.taps.length] ?? ''); });
+  coach.start(steps, (learned) => { setTimeout(unpack, 400); if (learned) learn({ build: known.build || game, look: true }); if (mat < 0 && !town.taps.length) choose(0); if (state === 'play') hint(HINTS[town.taps.length] ?? ''); });
 }
 // The town is finished: an arrow to the postcard on the table, and then to each line there is to fill in.
 function offerCard() {
@@ -582,10 +583,11 @@ function frame(now) {
 }
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0); resize(); view.frame = view.to = framing(); logo(); world.table.layout(wide(), room());
-if (gift) { message = gift.card; put($('lede'), message.to ? '{from} built this town for {to}.' : '{from} built this town, and sent it to you.', { from: message.from || say('Somebody'), to: message.to }, 'serif'); sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
+const tag = $('tag').children;
+if (gift) { message = gift.card; for (const e of [$('lede'), tag[0]]) put(e, message.to ? '{from} built this town for {to}.' : '{from} built this town, and sent it to you.', { from: message.from || say('Somebody'), to: message.to }, 'serif'); sent = town = revive(gift); document.body.classList.add('gift'); if (!town.done) { gift = null; document.body.classList.remove('gift'); town = dream(430); } } else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
 world.show(town, { pop: false }); world.dusk = 1; world.aurora = world.wantAurora; world.calm = still;
 view.frame = view.to = framing(); world.table.layout(wide(), room());
-if (gift) { put($('begin'), 'Build another town'); $('watch').className = 'primary'; $('watch').hidden = false; }
+if (gift) { put($('begin'), 'Build another town'); $('watch').className = 'primary'; $('watch').hidden = false; tag[1].onclick = () => $('watch').click(); tag[2].onclick = () => $('begin').click(); }
 tongue(lang);
 const fonts = Promise.all([fetchFont(), document.fonts?.load('20px Mynerve'), document.fonts?.load('700 20px "Averia Serif Libre"'), gift && brush(message)]).catch(() => {});
 if (gift) { // the card and the stamps came with it, and can be read before anything else
