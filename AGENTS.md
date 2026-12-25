@@ -1,20 +1,79 @@
 # Agent guide
 
+For anyone changing the game, person or agent.
+
 A Town by Christmas is a public browser game. `main` is production: every merge deploys to
 https://ngtrhieu.github.io/a-town-by-christmas/ for real players.
 
 ## How a change ships
 
 1. Branch from `main` and open a pull request. Never push to or merge into `main`; it is protected, and the owner merges.
-2. CI must pass: `npm test` (rules, land, railway, links, song), `npm run check` (every file the page loads loads) and `npm run test:e2e` (a real browser builds a town, makes the link and opens it).
+2. CI must pass: `npm test`, `npm run check` and `npm run test:e2e`.
 3. The owner plays the Vercel preview linked on the pull request, then merges. GitHub Pages deploys `main` after CI passes again.
 
-Run before you push: `npm ci && npm test && npm run check && npx playwright install chromium && npm run test:e2e`.
+Keep each pull request to one change, and put no game change into a tooling pull request.
 
-## Rules that protect players
+## Running and testing
 
-- **Every link already sent must keep opening the same town.** The town lives in the link after `#` (`t=`, `w=`, `v=`, `x=`, `y=`), and so do the message and the name. Never change how an old link decodes; a new format gets a new letter. The live site stays at its github.io address.
-- **Nothing a player writes is sent to a server.** The card text travels only in the link.
-- **English, Chinese and Vietnamese are equals.** New words need all three in `js/words.js`.
-- **No runtime libraries, no build step yet.** The page runs as written; `npm run build` only gathers files into `_site/`. Dev tools (Playwright) are dev dependencies only.
-- Keep each pull request to one change, and put no game change into a tooling pull request.
+Needs Node 22 or newer.
+
+```sh
+npm start          # play it at http://localhost:4224
+npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
+npm run check      # every file the page loads is there, and every module loads
+
+npm ci && npx playwright install chromium   # once, before the browser test
+npm run test:e2e   # a real browser builds a town, makes the link and opens it
+```
+
+Run all three tests before you push.
+
+## What must not break
+
+- **Links already sent.** Every one must keep opening the same town, with the same name and card. The town lives in the link after `#` (`t=`, `w=`, `v=`, `x=`, `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`).
+  - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter.
+  - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
+  - Never edit a test's expected result for an old link to make it pass.
+  - The live site stays at its github.io address.
+- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `js/town.js`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
+
+## What stays on the player's device
+
+- **Everything, except the link they send.** No analytics, no accounts, no server of ours. The page fetches its own files and fonts from Google Fonts, and nothing else.
+- **Card text is never sent to any service**, and neither is a town's own name. This includes font requests: ask Google Fonts for the letters of a text (`text=`) only when the words are the game's own. For what a player wrote, load the whole face, as `fetchName` in `js/words.js` does.
+
+## Three languages
+
+English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `js/words.js`.
+
+- What the game says is looked up by its English text: add it to both `ZH` and `VI`. `npm test` catches most missing lines, not all.
+- What people say, and the messages and addresses the dice throw, are written afresh in each language rather than translated. Write something a native speaker would say.
+
+## No libraries, no build step
+
+The page runs as written. `npm run build` only gathers files into `_site/`. Test tools (Playwright) are dev dependencies and never reach players.
+
+## Commit messages
+
+Write a plain sentence about what a player sees, not about the code. For example:
+
+- `Speech stays inside its bubble in Safari`
+- `Open a shared link in the language it was sent in`
+
+When players see no difference, say in the same plain way what changes for whoever works on the game.
+
+## Show visual changes
+
+When an issue or pull request changes what players see, attach pictures of the running game to it: screenshots, and a GIF when it moves (a `.webm` or `.mp4` recording also works).
+
+1. Take them with Playwright, from the change as built. In CI, the builder takes them there. `e2e/smoke.spec.mjs` shows how to open the game and drive it, and `playwright.config.mjs` has the flags WebGL2 needs without a graphics card.
+2. Look at each one: it must show the change. Add a "before" when the difference is hard to see.
+3. Keep them out of the commit, and attach them with `gh --attach` (gh 2.99 or newer), each with a one-line caption saying what to look for:
+
+```sh
+gh pr comment 12 --attach ./lamp.png --body 'The lamp by the river now lights the snow around it.
+
+![The lamp by the river at night](./lamp.png)'
+```
+
+`gh pr create` and `gh issue comment` take `--attach` too. It needs a person's token: GitHub refuses uploads from most GitHub App tokens, which is what a workflow normally has ([cli/cli#14309](https://github.com/cli/cli/issues/14309)). If an upload is refused, say so on the pull request and describe what to look for on the preview. Never leave the pictures out silently.

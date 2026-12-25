@@ -124,7 +124,7 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it (
 
 ## How a change reaches players
 
-`main` is what players get, so nothing lands there directly.
+`main` is what players get, so nothing lands there directly. Before changing anything, read [the guide for anyone changing the game](AGENTS.md): what must not break, and how to test and show a change.
 
 1. A change is made on a branch and opened as a pull request.
 2. CI runs on the pull request: the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.

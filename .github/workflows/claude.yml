@@ -47,6 +47,16 @@ jobs:
       id-token: write
       actions: read
     steps:
+      # AGENTS.md asks for pictures of visual changes, attached with `gh --attach`, new in gh 2.99.
+      - name: Check gh is 2.99 or newer
+        run: |
+          have=$(gh --version | awk 'NR == 1 { print $3 }')
+          echo "gh $have"
+          if ! printf '%s\n' 2.99.0 "$have" | sort -V -C; then
+            echo "::error::gh $have is too old: gh --attach needs 2.99.0 or newer"
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
