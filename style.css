@@ -1,5 +1,5 @@
 /* What lies over what, from the globe up. The card, the binder, the nameplate and the note about the link open above all of it, in the top layer. */
-:root { --z-speech: 1; --z-words: 2; --z-tag: 3; --z-toast: 4; --z-coach: 5; --z-controls: 6; }
+:root { --z-speech: 1; --z-cheer: 2; --z-words: 3; --z-tag: 4; --z-toast: 5; --z-coach: 6; --z-controls: 7; }
 :root { --red: #b8362b; --paper: #fbf5e9; --ink: #29423f; --on: #fff3df; font-family: "Averia Serif Libre", "Noto Serif SC", "LXGW WenKai TC", "Kaiti SC", "KaiTi", Georgia, serif; }
 :root:lang(vi) { font-family: "Lora", Georgia, "Noto Serif", serif; } /* the other has no ắ or ợ */
 body[data-tone="light"] { --on: #29423f; }
@@ -38,6 +38,9 @@ nav { display: grid; gap: 6px; justify-items: end; } nav button { position: abso
 
 #play { left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); text-align: center; pointer-events: none; }
 #hint { width: fit-content; max-width: min(560px, calc(100vw - 32px)); margin: 0 auto 10px; padding: 8px 18px; border-radius: 14px; background: var(--paper); color: var(--ink); font-size: 18px; line-height: 1.35; box-shadow: 0 6px 24px #0005; text-wrap: balance; } #hint:empty { visibility: hidden; }
+/* How many builds are left: a tab on top of the tray. The last one is red, and beats. */
+#togo { width: fit-content; margin: 0 auto -1px; padding: 3px 16px 2px; border-radius: 13px 13px 0 0; background: var(--paper); color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3; white-space: nowrap; transform-origin: 50% 100%; } #togo:empty { visibility: hidden; } #togo:empty::before { content: "\a0"; }
+#togo.last { background: var(--red); color: #fff3df; font-size: 20px; padding: 4px 22px 3px; animation: beat 1.3s ease-in-out infinite; } @keyframes beat { 50% { transform: scale(1.12); } }
 #tray { display: inline-flex; gap: 4px; padding: 7px; border-radius: 24px; background: var(--paper); color: var(--ink); box-shadow: 0 6px 24px #0005; pointer-events: auto; }
 #tray button { width: 78px; padding: 6px 0 7px; border-radius: 18px; font-size: 16px; line-height: 1.2; display: grid; justify-items: center; transition: background .15s; }
 #tray svg { width: 42px; height: 42px; transition: transform .2s; } #tray button:hover svg { transform: translateY(-3px); }
@@ -151,6 +154,9 @@ body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #w
 #listen { position: fixed; z-index: var(--z-controls); left: 50%; translate: -50%; top: max(16px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px 8px 14px; background: var(--paper); color: var(--ink); font-size: 17px; white-space: nowrap; box-shadow: 0 3px 14px #0006; } #listen svg { width: 24px; height: 24px; color: var(--red); }
 @media (max-width: 820px) { #listen, #snack { top: calc(max(12px, env(safe-area-inset-top)) + 50px); } } /* clear of the languages */
 [data-state="replay"] #listen { top: auto; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 56px); } body:not([data-state="title"], [data-state="replay"]) #listen, [data-held] #listen { display: none; }
+/* What floats up after every build. Light, with a dark edge, so that it reads over snow at noon and over the night. */
+#cheer p { --edge: #10231f; position: fixed; z-index: var(--z-cheer); left: 0; top: 0; margin: 0; width: max-content; white-space: nowrap; color: #fffaf0; font-size: 22px; font-weight: 700; line-height: 1.2; pointer-events: none; text-shadow: 2px 0 var(--edge), -2px 0 var(--edge), 0 2px var(--edge), 0 -2px var(--edge), 1.5px 1.5px var(--edge), -1.5px 1.5px var(--edge), 1.5px -1.5px var(--edge), -1.5px -1.5px var(--edge), 0 0 5px var(--edge); animation: rise 1.4s cubic-bezier(.2, .8, .3, 1) both, dim .2s; transition: opacity .45s; }
+#cheer .gone { opacity: 0; } @keyframes rise { to { transform: translateY(-40px); } } @media (max-width: 460px) { #cheer p { font-size: 18px; } }
 /* The first lessons, in the same red pencil as the note about the stamp. The pale edge keeps it readable over anything. */
 /* What people say. */
 #chatter p { position: fixed; z-index: var(--z-speech); left: 0; top: 0; margin: 0; padding: 5px 12px 6px; width: max-content; max-width: min(230px, 60vw); border-radius: 16px; background: #fffaf0; color: #29423f; font: 400 18px/1.15 "Mynerve", "Segoe Print", "LXGW WenKai TC", "Kaiti SC", "KaiTi", cursive; text-align: center; text-wrap: balance; pointer-events: none; filter: drop-shadow(0 2px 5px #0006); margin-top: -9px; transform-origin: calc(50% + var(--tail, 0px)) 115%; animation: pop .35s cubic-bezier(.3, 1.7, .5, 1) both; transition: opacity .22s, scale .22s; }
@@ -183,7 +189,7 @@ body:not([data-state="title"]) #title button, body:not([data-state="replay"]) #w
 @media (max-width: 460px) { #tray:lang(vi) button { font-size: 12.5px; } #place { padding-top: 8px; } }
 @media (max-width: 400px) { #tag p { font-size: 14.5px; } #tag button { font-size: 13px; } .gift #listen { font-size: 14px; gap: 5px; padding: 8px 12px 8px 9px; } #place { padding-top: 10px; } #lang button { min-width: 32px; height: 32px; padding: 0 6px; font-size: 13px; } #hud #date { font-size: clamp(18px, 5.6vw, 22px); } }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { #tray svg { width: 30px; height: 30px; } #undo svg { height: 30px; } #lede { margin: 6px 0 12px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; } #cheer p { animation: none !important; transition: opacity .45s !important; } }
 @media (max-width: 760px) and (max-height: 739px) { #title { bottom: 12px; } .gift #lede { font-size: 15px; } .gift #title .primary { font-size: 17px; padding: 10px 20px; } #finale { bottom: 6px; } }
 /* On a small screen the card comes nearer while you write on it. */
 @media (max-width: 760px), (max-aspect-ratio: 1) { #flip { transition: width .35s, translate .35s; } #card[data-near] { align-content: start; justify-items: start; padding: 0; } #card[data-near] #flip { width: 186vw; translate: -6vw calc(var(--seen, 0px) + 24px - 19.5vw); }

@@ -106,6 +106,7 @@ No libraries, no build step, no models, no sound files. Two web fonts come from 
 | `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
 | `js/words.js` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `js/coach.js` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
+| `js/cheer.js` | the line that floats up after every build: how many are left, or something seasonal |
 | `js/life.js`, `js/fun.js` | who lives there and what they get up to |
 | `js/chatter.js` | what they say about it, in speech bubbles |
 | `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |

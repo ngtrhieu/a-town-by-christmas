@@ -55,6 +55,7 @@
 
   <section id="play" aria-label="What to build">
     <p id="hint" role="status" aria-live="polite"></p>
+    <p id="togo"></p><!-- how many builds are left; not a live region, or a screen reader would say it after every tap -->
     <div id="tray" role="radiogroup" aria-label="Material">
       <button role="radio" data-m="0"><svg><use href="#i-house"/></svg>House</button>
       <button role="radio" data-m="1"><svg><use href="#i-pine"/></svg>Pine</button>
@@ -78,6 +79,8 @@
 <aside id="tag"><p></p><button type="button">Watch it go up</button><button type="button">Build another town</button></aside>
 
 <div id="chatter" aria-hidden="true"></div>
+<div id="cheer" aria-hidden="true"></div>
+<p id="told" class="vh" role="status" aria-live="polite"></p><!-- the one line of those that is read out: that a single build is left -->
 
 <div id="coach" hidden>
   <svg aria-hidden="true"><path class="halo"/><path pathLength="1"/></svg>
