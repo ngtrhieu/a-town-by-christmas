@@ -6,6 +6,7 @@ import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.ts';
 import { Binder } from './binder.ts';
 import { play as sound, murmur } from './sounds.ts';
 import { encode, openLink, tidyName } from './link.ts';
+import { save, recall as comeback, forget, keeping } from './keep.ts';
 import { brush, drawFront, drawBack, drawStamp, postmark, hand, pictures } from './card.ts';
 import {
   t,
@@ -40,6 +41,7 @@ import type { Shot, Verdict } from './photo.ts';
 import type { Actor, Train } from './life.ts';
 import type { Prop } from './table.ts';
 import type { Card, Gift } from './link.ts';
+import type { Kept as Own } from './keep.ts';
 import type { Lang } from './words.ts';
 import type { CheerMemo } from './cheer.ts';
 import type { Step } from './coach.ts';
@@ -58,6 +60,7 @@ interface Ids {
   motion: HTMLButtonElement;
   binder: HTMLDialogElement;
   naming: HTMLDialogElement;
+  restart: HTMLDialogElement;
   card: HTMLDialogElement;
   called: HTMLInputElement;
   to: HTMLInputElement;
@@ -109,7 +112,6 @@ interface Framed {
   home?: number[] | null;
   seek?: number[] | null;
 }
-type Saved = Omit<Gift, 'card'> & { card?: Card; message?: Message }; // what a town is built from
 const $ = <K extends string>(id: K) => document.getElementById(id) as K extends keyof Ids ? Ids[K] : HTMLElement;
 const play = (...a: Parameters<typeof sound>) => song.soon(() => sound(...a));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -662,6 +664,7 @@ function build(cell: number, what = mat, from: Point | null = null) {
   world.puff(cell);
   song.thud();
   tell();
+  keep();
   hint(tip());
   if (town.taps.length > 7) coach.stop(true); // somebody busy building does not want to be stopped
   rejoice(cell, from);
@@ -672,9 +675,10 @@ function build(cell: number, what = mat, from: Point | null = null) {
   found(res.fresh.filter((id) => id !== 'sleigh'));
   if (town.done) ring();
 }
-function start(seed = Math.floor(Math.random() * 65536)) {
+function lay(next: Town) {
+  // a town of your own on the stand, and nothing left on the table of whatever was there before
   world.sealed = false;
-  town = new Town(seed, [], LATEST);
+  town = next;
   gift = null;
   count();
   document.body.classList.remove('gift');
@@ -689,10 +693,10 @@ function start(seed = Math.floor(Math.random() * 65536)) {
   dealt = null;
   posted = '';
   $('tocard').hidden = true;
+  put($('fresh'), 'Build another town');
   history.replaceState(null, '', location.pathname + location.search);
   if (held) down();
   (document.activeElement as HTMLElement | null)?.blur?.();
-  shake(1.8, true);
   taught = {};
   told = '';
   cheered = {};
@@ -703,6 +707,11 @@ function start(seed = Math.floor(Math.random() * 65536)) {
   [view.yaw, view.pitch] = facing();
   view.home = null;
   view.want = 1;
+}
+function start(seed = Math.floor(Math.random() * 65536)) {
+  forget();
+  lay(new Town(seed, [], LATEST));
+  shake(1.8, true);
   go('shaken');
   setTimeout(() => {
     world.show(town, { pop: false });
@@ -713,6 +722,35 @@ function start(seed = Math.floor(Math.random() * 65536)) {
   }, 850);
   song.band(song.clock() + 1, softly());
 }
+// Your own town again, as you left it: after a reload, or after looking at one that somebody sent.
+function resume({ town: mine, card, written }: Own) {
+  lay(mine);
+  message = { ...card, pic: card.pic ?? 0 };
+  if (written) {
+    // nothing is thrown over what is on the card, not even over what was rubbed out
+    const { msg, way = '' } = card,
+      thrown = (Object.keys(LANGS) as Lang[]).some((l) => ways(town, l).includes(way));
+    dealt = { name: town.name, msg: canned(town, msg) ? msg : '', way: thrown ? way : '' };
+    learn({ pick: true, card: true });
+  }
+  world.show(town, { pop: false });
+  lettering();
+  if (town.done) {
+    if (album.sleigh) {
+      perform();
+      print();
+      finish(true);
+    } else finish(); // it was left before the sleigh came
+  } else {
+    told = 'before';
+    go('play');
+    tell();
+    hint(town.taps.length ? '' : HINTS[0]);
+    song.band(song.clock() + 1, softly());
+  }
+  snack('back');
+}
+const keep = () => !gift && save(town, message, !!dealt);
 // Christmas Eve is over: the bells ring, and every building jumps to one of them. The globe steps back, turns once all the way round under the fireworks,
 // and only then is it yours to hold again.
 let moment: { t: number; next: number; yaw: number; pitch: number } | null = null;
@@ -772,6 +810,7 @@ function finish(wrapped?: boolean) {
   put($('bye'), 'Merry Christmas from {town}', { town: town.name }, 'serif');
   world.table.show('card');
   world.table.props.card.nudge = world.time + 1;
+  keep();
   setTimeout(offerCard, 1800);
 }
 function shake(power = 1, hush = false) {
@@ -1209,6 +1248,7 @@ function renamed() {
     fronts = {};
     print();
   }
+  keep();
 }
 function volume(v = (world.table.level + 2) % 3) {
   world.table.level = v;
@@ -1382,11 +1422,12 @@ function snack(how: string) {
       copied: 'Link copied. Share it to {to}.',
       bar: 'Copy the link from the address bar.',
       asked: 'Message copied. Send it to whoever sent you the link.',
+      back: 'Welcome back! {town} is just as you left it.',
       lost: 'That town did not come through. Ask whoever sent it for the link again.',
     }[how];
   if (!word) return;
   clearTimeout(snack.due);
-  put(e, word, { to: message.to || say('your loved ones') }, 'serif');
+  put(e, word, { to: message.to || say('your loved ones'), town: town.name }, 'serif');
   e.classList.remove('going');
   if (e.showPopover) {
     if (e.matches(':popover-open')) e.hidePopover();
@@ -2094,7 +2135,7 @@ function lean(dt: number) {
   if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
-  if (e.isComposing || e.keyCode === 229 || $('naming').open) return; // these keys are choosing a Chinese character
+  if (e.isComposing || e.keyCode === 229 || $('naming').open || $('restart').open) return; // these keys are choosing a Chinese character
   if (e.key === 'Escape' && held) {
     e.preventDefault();
     down();
@@ -2201,12 +2242,29 @@ $('undo').onclick = () => {
   town.undo();
   world.show(town);
   tell();
+  keep();
   sink();
   hint(town.taps.length ? '' : HINTS[0]);
 };
 function begin() {
+  // building goes on where you left off, if there is anywhere
   song.wake();
-  start();
+  const own = comeback();
+  if (own) resume(own);
+  else start();
+}
+function restart() {
+  // asked once, and only when there is something to lose
+  if (held || $('restart').open || !['play', 'finale'].includes(state)) return;
+  if (!keeping()) {
+    start();
+    return;
+  }
+  coach.stop(false);
+  world.point(-1);
+  play('click', 0.6);
+  $('restart').showModal();
+  lifted = performance.now();
 }
 $('begin').onclick = begin;
 $('resend').onclick = resend;
@@ -2222,7 +2280,10 @@ $('watch').onclick = () => {
   song.wake();
   replay(gift!);
 };
-addEventListener('visibilitychange', () => song.sleep(document.hidden));
+addEventListener('visibilitychange', () => {
+  song.sleep(document.hidden);
+  if (document.hidden) note(); // a phone may never come back to it
+});
 $('skip').onclick = skip;
 $('sound').onclick = () => {
   aloud();
@@ -2340,7 +2401,18 @@ $('write').oninput = () => {
 $('write').onsubmit = (e) => e.preventDefault();
 $('postage').onclick = send;
 $('fresh').onclick = () => {
-  if (performance.now() - skipped > 900) start();
+  if (performance.now() - skipped <= 900) return;
+  if (gift) begin();
+  else restart();
+};
+$('anew').onclick = restart;
+$('restart').onclick = (e) => {
+  if (e.target === $('restart') && pressedOn === e.target) $('restart').close();
+};
+$('stay').onclick = () => $('restart').close();
+$('leave').onclick = () => {
+  $('restart').close();
+  start();
 };
 $('naming').onclick = (e) => {
   if (e.target === $('naming') && pressedOn === e.target) $('naming').close();
@@ -2501,27 +2573,24 @@ function step(dt: number) {
   world.from = cam.pos;
   ears(dt);
 }
-// Phones sometimes take the graphics away, or the whole page. A town that is being built is noted down as it goes, and stands there again afterwards.
-// Leaving the page on purpose clears the note, so only what was cut short comes back.
+// Your own town is saved with every build, and what is written on the card a moment after it is written.
+// Phones sometimes take the graphics away, or the whole page. That leaves a mark, which leaving the page on purpose does not, and the next time the picture is a little coarser.
 let cut = false;
-const now = (v?: Saved | null): Saved | null => {
+const mark = (on?: boolean) => {
   try {
-    if (v === undefined) return JSON.parse(sessionStorage.getItem('atbc.now')!);
-    if (v) sessionStorage.setItem('atbc.now', JSON.stringify(v));
+    if (on === undefined) return !!sessionStorage.getItem('atbc.now');
+    if (on) sessionStorage.setItem('atbc.now', '1');
     else sessionStorage.removeItem('atbc.now');
   } catch {
-    /* then it cannot be kept */
+    /* then nobody will know */
   }
-  return null;
+  return false;
 };
 const note = () => {
   if (cut) return;
-  const mine = !gift && town?.taps.length && ['play', 'moment', 'finale', 'card'].includes(state);
-  now(
-    mine
-      ? { seed: town.seed, taps: town.taps, edition: town.edition, called: town.called, own: town.own, message }
-      : null,
-  );
+  const mine = !gift && ['play', 'moment', 'finale', 'card'].includes(state);
+  mark(mine);
+  if (mine && keeping() && !$('naming').open) keep(); // not a name that may yet be taken back
 };
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -2530,26 +2599,12 @@ canvas.addEventListener('webglcontextlost', (e) => {
 });
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('pagehide', () => {
-  if (!cut) now(null);
+  note();
+  if (!cut) mark(false);
 });
 addEventListener('pageshow', (e) => {
   if (e.persisted) note();
 });
-function resume(was: Saved) {
-  town = revive(was);
-  if (was.message) message = was.message;
-  world.sealed = false;
-  world.show(town, { pop: false });
-  [view.yaw, view.pitch] = facing();
-  count();
-  if (town.done) finish();
-  else {
-    told = 'before';
-    go('play');
-    tell();
-    song.band(song.clock() + 1, softly());
-  }
-}
 function frame(now: number) {
   requestAnimationFrame(frame);
   if (cut) return;
@@ -2581,7 +2636,8 @@ resize();
 view.frame = view.to = framing();
 logo();
 world.table.layout(wide(), room());
-const tag = $('tag').children;
+const tag = $('tag').children,
+  own = comeback();
 if (gift) {
   message = gift.card as Message;
   for (const e of [$('lede'), tag[0]])
@@ -2601,12 +2657,14 @@ if (gift) {
   put($('begin'), 'Build your own town');
   $('begin').className = 'primary';
   $('resend').hidden = false;
-} else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
+} else if (own) town = own.town;
+else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
 world.show(town, { pop: false });
 if (lost) world.name('');
 world.dusk = 1;
 world.aurora = world.wantAurora;
 world.calm = still;
+world.update(0.0001, 1); // lit before the first frame: a finished town is photographed for its card at once
 view.frame = view.to = framing();
 world.table.layout(wide(), room());
 if (gift) {
@@ -2616,6 +2674,7 @@ if (gift) {
   (tag[1] as HTMLElement).onclick = () => $('watch').click();
   (tag[2] as HTMLElement).onclick = () => $('begin').click();
 }
+if (own && (gift || lost)) for (const e of [$('begin'), $('fresh'), tag[2]]) put(e, 'Back to your town');
 tongue(lang);
 const fonts = Promise.all([
   fetchFont(),
@@ -2649,17 +2708,22 @@ function bring() {
 } // a moment to see the globe, then the card comes up by itself
 requestAnimationFrame(frame);
 if (gift) song.wake(null, true);
-const before = gift ? null : now();
-if (before) {
+if (!gift && mark()) {
   quality *= 0.75;
   resize();
-  fonts.then(() => resume(before));
+}
+if (own && !gift && !lost) {
+  cam = eye();
+  resume(own);
+  fonts.then(() => town === own.town && town.done && signs()); // what was printed on the card before its letters came
 }
 setInterval(note, 2000);
 addEventListener('hashchange', () => {
   // a link opened over a globe that is already on the table. One that cannot be read is not worth a town somebody is building
   const next = openLink(location.hash);
-  if (next.gift || (next.lost && (gift || state === 'title'))) location.reload();
+  if (!next.gift && !next.lost && (gift || (lost && state === 'title')))
+    location.reload(); // back from a link, to your own town
+  else if (next.gift || (next.lost && (gift || state === 'title'))) location.reload();
   else if (next.lost) {
     history.replaceState(null, '', location.pathname + location.search);
     snack('lost');
