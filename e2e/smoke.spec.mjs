@@ -45,6 +45,7 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   const url = copied.includes('#') ? copied : page.url(); // without a clipboard the link goes into the address bar
   expect(url, 'the link carries the town').toMatch(/#y=[\w-]+.*&m=[\w-]+/);
   expect(errors, 'no errors while building').toEqual([]);
+  await sender.close(); // its fireworks go on for as long as it is open, and in software they leave next to nothing to draw the next page with
 
   // Somebody else opens it.
   const receiver = await browser.newContext();
@@ -57,7 +58,6 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   await other.waitForTimeout(2000); // let it draw a few frames before judging
   expect(theirErrors, 'no errors while opening the link').toEqual([]);
 
-  await sender.close();
   await receiver.close();
 });
 
