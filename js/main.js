@@ -144,7 +144,7 @@ let floating = 0; const RISE = 40; // as in style.css
 function float(text, [x, y], hold) {
   clearTimeout(floating); const e = document.createElement('p'); e.textContent = text; $('cheer').replaceChildren(e); const w = e.offsetWidth / 2 + 10, h = e.offsetHeight + 16, top = hold < LINGER ? chatter.roof() : $('toast').getBoundingClientRect().top + 2 * 122; // above the finger, not under it
   x = Math.min(innerWidth - w, Math.max(w, x)); y = Math.min($('togo').getBoundingClientRect().top, Math.max(top + RISE + h, y)); e.style.translate = `calc(${x.toFixed(1)}px - 50%) ${(y - h).toFixed(1)}px`;
-  floating = setTimeout(() => { e.classList.add('gone'); floating = setTimeout(() => e.remove(), 500); }, hold);
+  requestAnimationFrame(() => { if (e.isConnected) floating = setTimeout(() => { e.classList.add('gone'); floating = setTimeout(() => e.remove(), 500); }, hold); }); // from when it can be seen: a new stamp is photographed first, which takes a slow phone a while
 }
 function sink() { clearTimeout(floating); $('cheer').replaceChildren(); }
 let arrived = null; // stamps that came by post and were not in the binder yet: said once there is nothing in front of the globe
