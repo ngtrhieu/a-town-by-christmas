@@ -58,8 +58,10 @@ interface Ids {
   motion: HTMLButtonElement;
   binder: HTMLDialogElement;
   naming: HTMLDialogElement;
+  signing: HTMLDialogElement;
   card: HTMLDialogElement;
   called: HTMLInputElement;
+  signature: HTMLInputElement;
   to: HTMLInputElement;
   from: HTMLInputElement;
   way: HTMLTextAreaElement;
@@ -1358,7 +1360,14 @@ function link(): () => Promise<How> {
   if (navigator.share && matchMedia('(pointer: coarse)').matches)
     return () =>
       navigator
-        .share({ title: t('A town for you'), text: t('Somebody built you a town: {town}', { town: town.name }), url })
+        .share({
+          title: t('A town for you'),
+          text: t(message.from ? '{from} built you a town: {town}' : 'Somebody built you a town: {town}', {
+            from: message.from,
+            town: town.name,
+          }),
+          url,
+        })
         .then(
           (): How => 'shared',
           (e): How => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()),
@@ -1417,6 +1426,18 @@ function resend() {
       () => snack('lost'),
     );
 }
+// "Share it" on a card with no name on it asks for one first. Either button there shares at once, in the same tap, as browsers want it.
+let asked = 0;
+function offerShare() {
+  if (message.from) {
+    share();
+    return;
+  }
+  $('signature').value = '';
+  $('signing').showModal();
+  asked = performance.now();
+}
+const early = () => performance.now() - asked < 500; // the second half of a double tap on "Share it"
 async function share() {
   // from the last screen: the card as it is now, and stamped if it was not
   const ours = town,
@@ -2094,7 +2115,7 @@ function lean(dt: number) {
   if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
-  if (e.isComposing || e.keyCode === 229 || $('naming').open) return; // these keys are choosing a Chinese character
+  if (e.isComposing || e.keyCode === 229 || $('naming').open || $('signing').open) return; // these keys are choosing a Chinese character
   if (e.key === 'Escape' && held) {
     e.preventDefault();
     down();
@@ -2217,7 +2238,7 @@ $('shake').onclick = () => {
 $('stamps').onclick = () => pick('binder');
 $('rename').onclick = naming;
 $('tocard').onclick = () => pick('card');
-$('again').onclick = () => (gift ? replay(gift) : share());
+$('again').onclick = () => (gift ? replay(gift) : offerShare());
 $('watch').onclick = () => {
   song.wake();
   replay(gift!);
@@ -2348,6 +2369,27 @@ $('naming').onclick = (e) => {
 ($('naming').firstElementChild as HTMLFormElement).onsubmit = (e) => {
   e.preventDefault();
   $('naming').close();
+};
+$('signing').onclick = (e) => {
+  if (e.target === $('signing') && pressedOn === e.target && !early()) $('signing').close();
+};
+($('signing').firstElementChild as HTMLFormElement).onsubmit = (e) => {
+  e.preventDefault();
+  const from = $('signature').value.trim();
+  if (early()) return;
+  if (!from) {
+    $('signature').focus();
+    return;
+  }
+  message.from = from;
+  $('signing').close();
+  if (posted) post(''); // the card has changed, so it is stamped again
+  share();
+};
+$('unsigned').onclick = () => {
+  if (early()) return;
+  $('signing').close();
+  share();
 };
 for (const d of [$('card'), $('binder')]) {
   d.addEventListener('click', (e) => {
@@ -2570,7 +2612,14 @@ function frame(now: number) {
   chatter.update(
     dt,
     world.everyone(),
-    !!held || coach.on || !town || state === 'shaken' || (state === 'title' && !gift) || !!moment || $('naming').open,
+    !!held ||
+      coach.on ||
+      !town ||
+      state === 'shaken' ||
+      (state === 'title' && !gift) ||
+      !!moment ||
+      $('naming').open ||
+      $('signing').open,
   );
   document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04);
   gfx.draw(world.scene({ yaw: cam!.yaw }), cam!);

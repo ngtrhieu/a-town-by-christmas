@@ -51,6 +51,9 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   // The turn counts frames, so in software it is slow: allow it minutes, not seconds.
   await expect(page.locator('#tocard')).toBeVisible({ timeout: 240_000 });
   await page.locator('#again').click();
+  await page.waitForTimeout(600); // a tap sooner than that would be the other half of a double tap
+  await page.locator('#signature').fill('Mai');
+  await page.locator('#signed').click();
   await page.waitForFunction(() => dbg.posted, null, { timeout: 15_000 });
   const copied = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   const url = copied.includes('#') ? copied : page.url(); // without a clipboard the link goes into the address bar
@@ -67,6 +70,7 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   await expect(other.locator('body')).toHaveClass(/\bgift\b/);
   const opened = await snapshot(other);
   expect(opened, 'the same town arrives').toEqual(built);
+  await expect(other.locator('#lede')).toContainText('Mai built this town');
   await other.waitForTimeout(2000); // let it draw a few frames before judging
   expect(theirErrors, 'no errors while opening the link').toEqual([]);
 
