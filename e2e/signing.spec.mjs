@@ -62,9 +62,16 @@ for (const [lang, name, says] of [
 
 test('a card put down before its lessons comes up again, and after them it goes without a name', async ({ page }) => {
   await finished(page, 'en');
-  await page.locator('#again').click();
-  await expect(page.locator('#card')).toBeVisible();
-  await putDown(page);
+  expect(
+    await page.evaluate(() => {
+      // up and down again in one go: a slow machine takes longer over two than the lessons take to begin
+      document.getElementById('again').click();
+      const { held } = dbg;
+      dbg.down();
+      return held;
+    }),
+  ).toBe('card');
+  await page.waitForFunction(() => !dbg.held, null, SLOW);
   await page.locator('#again').click();
   await expect(page.locator('#card')).toBeVisible();
   await lesson(page);
@@ -78,4 +85,22 @@ test('a card put down before its lessons comes up again, and after them it goes 
     [sent] = await shared(page);
   expect(sent.text).toBe(`Somebody built you a town: ${town}`);
   expect(decode(new URL(sent.url).hash).card.from).toBe('');
+});
+
+test('after a reload, "Share it" brings up an unsigned card once and then shares', async ({ page }) => {
+  await finished(page, 'en');
+  await page.reload();
+  await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
+  await page.evaluate(() => {
+    dbg.gfx.draw = () => {};
+  });
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
+  await page.locator('#again').click();
+  await expect(page.locator('#card')).toBeVisible();
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 1800))); // as long as the lessons would take to begin
+  await putDown(page);
+  expect(await shared(page)).toEqual([]);
+  await page.locator('#again').click();
+  await expect.poll(async () => (await shared(page)).length, SLOW).toBe(1);
+  await expect(page.locator('#card')).toBeHidden();
 });
