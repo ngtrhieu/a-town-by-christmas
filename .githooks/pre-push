@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs before every git push: nothing leaves with a lint error, or laid out by hand.
+# npm ci turns it on ("prepare" in package.json). It looks at the files as they are now, committed or not.
+bad=0
+npm run --silent lint || bad=1
+npm run --silent format:check || bad=1
+if [ "$bad" = 1 ]; then
+  echo 'Not pushed. npm run format lays the code out; lint errors are yours to fix. Commit, and push again.' >&2
+  exit 1
+fi

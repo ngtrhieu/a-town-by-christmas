@@ -2,7 +2,6 @@ import { Renderer, camera, rayOf, FOV } from './render.ts';
 import { Photographer } from './photo.ts';
 import { Pinch } from './pinch.ts';
 import { World } from './world.ts';
-import { sideMid } from './land.ts';
 import { Town, WONDERS, DAYS, LATEST, dream, wonder } from './town.ts';
 import { Binder } from './binder.ts';
 import { play as sound, murmur } from './sounds.ts';
@@ -35,8 +34,7 @@ import * as song from './song.ts';
 import { Coach } from './coach.ts';
 import { Chatter } from './chatter.ts';
 import { cheer, LINGER } from './cheer.ts';
-import type { Colour } from './mesh.ts';
-import type { Tap, Thing } from './town.ts';
+import type { Tap } from './town.ts';
 import type { Item, Camera, Eye } from './render.ts';
 import type { Shot, Verdict } from './photo.ts';
 import type { Actor, Train } from './life.ts';
@@ -454,7 +452,7 @@ function portrait(id: string, w = 220, h = 280) {
   return pic;
 }
 declare namespace portrait {
-  let last: Verdict & Shot & { id: string };
+  export let last: Verdict & Shot & { id: string };
 } // for a look at it from the console
 function stampImage(pic: HTMLCanvasElement, size = 124) {
   const cv = Object.assign(document.createElement('canvas'), { width: size, height: Math.round(size * 1.26) });
@@ -1406,7 +1404,7 @@ function snack(how: string) {
   );
 }
 declare namespace snack {
-  let due: number;
+  export let due: number;
 }
 function resend() {
   // the town that was sent did not come through: words to ask for it again, to go back the way the link came
@@ -1527,7 +1525,7 @@ const both = () => {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) || 1];
 };
 declare namespace together {
-  let due: number;
+  export let due: number;
 }
 function together() {
   // both fingers at once, once a frame: taken one by one, each would look like a small pinch

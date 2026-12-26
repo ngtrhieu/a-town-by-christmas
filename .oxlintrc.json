@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["_site/", "playwright-report/", "test-results/"],
+  "rules": {
+    // A callback may name what it is given and does not use. For a variable, make sure that it does not draw from a
+    // random generator before you remove it: every number drawn after it would change, and so would towns already sent.
+    "no-unused-vars": ["error", { "args": "none" }],
+    // Wrong about link.ts: [...bytes] makes an array of a Uint8Array, and old links do not open without it.
+    "unicorn/no-useless-spread": "off",
+    // `then` is what a lesson or a replay does when it is over. Nobody awaits one.
+    "unicorn/no-thenable": "off",
+    "unicorn/no-new-array": "off",
+    // `cell?.kind!` is only about types: what is looked up may be undefined, and is then not found.
+    "typescript/no-non-null-asserted-optional-chain": "off"
+  }
+}

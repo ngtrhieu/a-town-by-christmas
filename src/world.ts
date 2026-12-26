@@ -2,12 +2,12 @@
 import { signed, SIGN } from './words.ts';
 import { Builder, MAT, rgb, trs, mul } from './mesh.ts';
 import { grounds } from './fun.ts';
-import { rise, isUp } from './rail.ts';
+import { rise } from './rail.ts';
 import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
-import { line, sideMid, WATERLINE } from './land.ts';
+import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
 import { rng } from './grid.ts';
 import { BALL } from './render.ts';
@@ -19,7 +19,7 @@ import type { Plot, V2 } from './grid.ts';
 import type { Land, River } from './land.ts';
 import type { Actor } from './life.ts';
 import type { Colour, Mat4x3, V3 } from './mesh.ts';
-import type { Ctx, Halt, PartOptions, Pose, Side } from './models.ts';
+import type { Ctx, Halt, Pose, Side } from './models.ts';
 import type { High, Tile } from './rail.ts';
 import type { Item, Light, Mesh, Renderer, Scene } from './render.ts';
 import type { Cell, Town } from './town.ts';
@@ -388,7 +388,7 @@ export class World {
   }
 
   // ---------- scenery ----------
-  terrain({ land, scale: K, grid }: Town) {
+  terrain({ land, scale: K }: Town) {
     // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh);
     this.gfx.free(this.water?.mesh);

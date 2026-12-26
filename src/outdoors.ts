@@ -13,7 +13,6 @@ import {
   doorAt,
   eaveBulbs,
   gable,
-  hip,
   chimney,
   lampPost,
   lampStone,
@@ -87,7 +86,7 @@ function siding(ctx: Ctx, off: number) {
     return { ...q, ry: Math.atan2(c.x - q.x, c.z - q.z), c, k: 0.9 };
   }
   let best = null as { x: number; z: number; v: number } | null;
-  const [A, B] = ctx.track;
+  const [A] = ctx.track;
   for (const p of ctx.poly)
     for (const f of [0.5, 0.56, 0.62]) {
       const x = p[0] * f,
@@ -1789,7 +1788,6 @@ export function tracks(b: Builder, town: Town) {
   track.forEach((t, i) => {
     const { poly } = grid[i],
       gold = cells[i]!.rail === (town.edition > 4 ? 3 : 2),
-      near = grid[i].near,
       by = doorstep(town, i);
     if (!peak(i))
       t.pairs.forEach(([p, q], k) => {

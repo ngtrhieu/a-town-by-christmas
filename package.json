@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || echo no git here, so no hook before a push",
     "start": "node tools/serve.mjs",
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test",

@@ -1,8 +1,8 @@
 // Everybody who lives here. Every activity belongs to something that was built, so a bigger town is
 // a busier one. Whatever happens is also reported to `world.hear`, which turns it into sound.
-import { MAT, trs, mul, mix, type Builder, type Mat4x3, type V3 } from './mesh.ts';
-import { person, wagon, conifer } from './models.ts';
-import { rise, type Route } from './rail.ts';
+import { MAT, trs, mul, type Builder, type Mat4x3, type V3 } from './mesh.ts';
+import { person, wagon } from './models.ts';
+import type { Route } from './rail.ts';
 import { chair, gondola, sledger, skier, swan, fish, fishTail, FISH, lantern, LIFT, JUMP } from './outdoors.ts';
 import { line, sideMid, sideIn, WATERLINE, type Land, type Line, type River } from './land.ts';
 import { HOMES, type Group, type Town } from './town.ts';
@@ -753,12 +753,11 @@ export class Life {
   }
   lighter(): Act {
     // out at dusk, from lamp to lamp
-    const { town } = this.w,
-      pole = this.w.stock('lighter', (b) => {
-        person(b, rng(77), { coat: '#33405a' });
-        b.bar([0.15, 0.1, 0.08], [0.2, 0.95, 0.12], 0.02, '#6b432c', MAT.bare);
-        b.gem(0.2, 0.98, 0.12, 0.05, '#ffd48a', MAT.bulb);
-      });
+    const pole = this.w.stock('lighter', (b) => {
+      person(b, rng(77), { coat: '#33405a' });
+      b.bar([0.15, 0.1, 0.08], [0.2, 0.95, 0.12], 0.02, '#6b432c', MAT.bare);
+      b.gem(0.2, 0.98, 0.12, 0.05, '#ffd48a', MAT.bulb);
+    });
     let a: number | null = null,
       to: number | null = null;
     const p = this.soul('kid', pole, 0, 0, { folk: true, ph: 1, hide: true });
@@ -836,7 +835,8 @@ export class Life {
         this.run(f, x, z, dt, 8);
         if ((step -= dt * v) < 0) {
           step = 0.16;
-          const s = (this.odd = !this.odd) ? 0.05 : -0.05;
+          this.odd = !this.odd;
+          const s = this.odd ? 0.05 : -0.05;
           if (this.prints.length < 160)
             this.prints.push({ x: x + Math.cos(a) * s, y: this.y(x, z) + 0.03, z: z + Math.sin(a) * s, life: 9 });
         }

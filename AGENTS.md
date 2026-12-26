@@ -8,7 +8,7 @@ https://ngtrhieu.github.io/a-town-by-christmas/ for real players.
 ## How a change ships
 
 1. Branch from `main` and open a pull request. Never push to or merge into `main`; it is protected, and the owner merges.
-2. CI must pass: `npm run typecheck`, `npm test`, `npm run check` and `npm run test:e2e`.
+2. CI must pass: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check` and `npm run test:e2e`.
 3. The owner plays the Vercel preview linked on the pull request, then merges. GitHub Pages deploys `main` after CI passes again.
 
 Keep each pull request to one change, and put no game change into a tooling pull request.
@@ -18,10 +18,12 @@ Keep each pull request to one change, and put no game change into a tooling pull
 Needs Node 22.18 or newer: the unit tests import `src/*.ts` as it is.
 
 ```sh
-npm ci             # once
+npm ci             # once; it also turns on the check before every push
 
 npm start          # play it at http://localhost:4224; refresh the page to see a change
 npm run typecheck  # the types (a second)
+npm run lint       # likely mistakes, with oxlint (a second)
+npm run format     # lays the code out, with Prettier
 npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
 npm run check      # builds _site/: every file the page loads is there, and every module loads
 
@@ -32,7 +34,9 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it
 
 Stop `npm start`, and anything else on port 4224, before the browser test: it plays whatever is already served there instead of your build.
 
-Run all four before you push. If one can't run where you work, say so in the pull request: CI runs them all.
+`git push` runs the lint and the format check first, from `.githooks/pre-push`, and stops if either fails. Don't get round it with `--no-verify`.
+
+Run the rest yourself before you push: the types, and the three tests. If one can't run where you work, say so in the pull request: CI runs them all.
 
 ## What must not break
 
@@ -63,6 +67,13 @@ The game is written in TypeScript, in `src/`. `npm run build` checks the types, 
 - Import a module by its real name, `./town.ts`, and a type with `import type`.
 - Declare a class's fields with `declare`. Without it, `gfx: Renderer;` is a real field that starts as `undefined`.
 - Fix a type error rather than silence it: no `@ts-ignore`, and no `any` where a real type will do.
+
+## Lint and layout
+
+Prettier decides the layout (`.prettierrc.json`), so don't argue with it by hand. It leaves `index.html` alone, because the game looks for the first and last child of some elements and a space between tags would be one.
+
+- **Never delete a variable just because nothing reads it.** If its value came from a random generator (`r()`, `q()`, `rng`), every number drawn after it changes, and so do towns already sent. Keep the call.
+- Some tests read the source as text (`test/town.test.mjs`). When you change how they look for something, make sure that they still find all of it.
 
 ## Commit messages
 

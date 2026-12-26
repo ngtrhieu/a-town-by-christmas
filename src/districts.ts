@@ -9,7 +9,6 @@ import {
   garland,
   edge,
   V,
-  mid,
   pick,
   windowAt,
   doorAt,
@@ -22,7 +21,6 @@ import {
   shore,
   fence,
   penguin,
-  horse,
   floor,
   gates,
   spun,
@@ -42,7 +40,7 @@ import {
 import { rng } from './grid.ts';
 import type { Rand, V2 } from './grid.ts';
 import type { Builder, Colour, V3 } from './mesh.ts';
-import type { Ctx, Model } from './models.ts';
+import type { Model } from './models.ts';
 
 const ring = (n: number, fn: (c: number, s: number, a: number, i: number) => void, spin = 0) => {
   for (let i = 0; i < n; i++) {
@@ -2186,17 +2184,7 @@ const NEW: Record<string, Model> = {
         }
       }
       for (let i = 0; i < 5; i++)
-        m.box(
-          -0.68 - i * 0.0,
-          0,
-          -0.52 + i * 0.11,
-          0.3,
-          0.17 * (i + 1),
-          0.11,
-          mix(tint, '#ffffff', r() * 0.4),
-          MAT.ice,
-          0.35,
-        );
+        m.box(-0.68, 0, -0.52 + i * 0.11, 0.3, 0.17 * (i + 1), 0.11, mix(tint, '#ffffff', r() * 0.4), MAT.ice, 0.35);
       m.box(-0.68, 0, 0.08, 0.3, 0.89, 0.34, tint, MAT.ice, 0.35);
       for (let i = 0; i < 2; i++)
         ctx.part(
@@ -2607,7 +2595,7 @@ const NEW: Record<string, Model> = {
   // ---------- the mountain ----------
   spa(m, ctx) {
     // the grand hotel's terrace
-    const { r, q } = ctx;
+    const { r } = ctx;
     m.at(
       0,
       0,
@@ -2661,7 +2649,7 @@ const NEW: Record<string, Model> = {
     ctx.top = 1;
   },
   stargazers(m, ctx) {
-    const { r, q } = ctx;
+    const { r } = ctx;
     m.at(
       0,
       0,
@@ -2705,7 +2693,7 @@ const NEW: Record<string, Model> = {
     ctx.top = 0.9;
   },
   yetikids(m, ctx) {
-    const { r, q } = ctx,
+    const { r } = ctx,
       fur = '#e4f0fa',
       skin = '#7fa3c4',
       kid = (b: Builder, c: Colour) => {

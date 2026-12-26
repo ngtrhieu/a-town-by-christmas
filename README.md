@@ -117,9 +117,11 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `src/card.ts`, `src/letters.ts`, `src/binder.ts`, `src/link.ts` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh
-npm ci             # once: TypeScript and the browser test. Needs Node 22.18 or newer
+npm ci             # once: the tools, and the check before every push. Needs Node 22.18 or newer
 npm start          # http://localhost:4224
 npm run typecheck  # the types
+npm run lint       # likely mistakes (oxlint)
+npm run format     # lays the code out (Prettier)
 npm test           # the rules, the land, the railway, the links and the song
 npm run check      # builds the site into _site/: every file the page loads is there, and every module loads
 npm run test:e2e   # a real browser builds a town, makes the link and opens it (npx playwright install chromium first)
@@ -130,7 +132,7 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it (
 `main` is what players get, so nothing lands there directly. Before changing anything, read [the guide for anyone changing the game](AGENTS.md): what must not break, and how to test and show a change.
 
 1. A change is made on a branch and opened as a pull request.
-2. CI runs on the pull request: the type check, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
+2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
 3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview.
 4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so every link already sent keeps working.
 

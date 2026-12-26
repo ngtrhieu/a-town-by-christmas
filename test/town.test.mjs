@@ -494,7 +494,6 @@ test('a second of the same kind becomes something that goes with the first', asy
 
 test('the third edition: a mountain or none, a river or none, and every one of them can be built on and sent', () => {
   const forms = {};
-  const t0 = performance.now();
   for (let seed = 0; seed < 400; seed++) {
     const town = new Town(seed, [], 3),
       { grid, land } = town,

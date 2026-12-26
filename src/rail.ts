@@ -264,8 +264,9 @@ export function routes(town: Town, map = tiles(town)): Route[] {
         const done = () => {
           if (!best || steps.length > best.steps.length) best = { steps: [...steps], loop };
         };
-        if (to === t.exit) loop || done();
-        else {
+        if (to === t.exit) {
+          if (!loop) done();
+        } else {
           const j = grid[c].near[to],
             back = grid[j].near.indexOf(c);
           if (loop && j === cell && back === side) {

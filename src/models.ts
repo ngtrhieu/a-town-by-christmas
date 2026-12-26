@@ -847,7 +847,7 @@ export const MODELS: Record<string, Model> = {
         },
         { ry: at * TAU },
       );
-    for (const [p, q] of [
+    for (const [p] of [
       [g.g0, E[0]],
       [g.g1, E[2]],
     ]) {
@@ -2219,7 +2219,7 @@ export const MODELS: Record<string, Model> = {
     ctx.top = 0.9;
   },
   carousel(m, ctx) {
-    const { r, q } = ctx,
+    const { q } = ctx,
       way = q() < 0.5 ? 1 : -1,
       spin = (t: number) => t * 0.55 * way,
       [A, B, C] = pick(q, [
