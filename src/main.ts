@@ -1398,7 +1398,14 @@ function link(): () => Promise<How> {
   if (navigator.share && matchMedia('(pointer: coarse)').matches)
     return () =>
       navigator
-        .share({ title: t('A town for you'), text: t('Somebody built you a town: {town}', { town: town.name }), url })
+        .share({
+          title: t('A town for you'),
+          text: t(message.from ? '{from} built you a town: {town}' : 'Somebody built you a town: {town}', {
+            from: message.from,
+            town: town.name,
+          }),
+          url,
+        })
         .then(
           (): How => 'shared',
           (e): How => (e.name === 'AbortError' ? 'kept' : e.name === 'NotAllowedError' && !posted ? 'kept' : bar()),
@@ -1457,6 +1464,11 @@ function resend() {
       () => snack(navigator.clipboard ? 'asked' : 'lost'),
       () => snack('lost'),
     );
+}
+function offerShare() {
+  // the first time, the card comes up with its lessons, so that there is a chance to sign it; after that it simply goes
+  if (taught.write || message.from) share();
+  else pick('card');
 }
 async function share() {
   // from the last screen: the card as it is now, and stamped if it was not
@@ -1788,6 +1800,7 @@ interface Taught {
   look?: boolean;
   build?: boolean;
   pick?: boolean;
+  write?: boolean; // the lessons on the card have begun
   card?: boolean;
 }
 let taught: Taught = {};
@@ -2021,6 +2034,7 @@ function cardLessons() {
     note: () => (face === 'back' ? on(67, 29) : scrap()),
     done: () => !!posted || $('write').classList.contains('landing'),
   });
+  learn({ write: true });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m: number) {
@@ -2275,7 +2289,7 @@ $('shake').onclick = () => {
 $('stamps').onclick = () => pick('binder');
 $('rename').onclick = naming;
 $('tocard').onclick = () => pick('card');
-$('again').onclick = () => (gift ? replay(gift) : share());
+$('again').onclick = () => (gift ? replay(gift) : offerShare());
 $('watch').onclick = () => {
   song.wake();
   replay(gift!);
