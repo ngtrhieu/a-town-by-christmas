@@ -60,6 +60,13 @@ const ZH: Record<string, string> = {
     '你送我的小镇没能打开，能把链接再发我一次吗？',
   'Message copied. Send it to whoever sent you the link.': '消息已复制，发给送你链接的人吧。',
   'That town did not come through. Ask whoever sent it for the link again.': '那座小镇没能寄到。请对方再发一次链接吧。',
+  // your own town, kept from one visit to the next
+  'New town': '新小镇',
+  'Start a new town? This one will be gone.': '要重新建一座吗？现在这座小镇就没有了。',
+  'Start a new town': '建一座新的',
+  'Keep this one': '留着这座',
+  'Back to your town': '回到自己的小镇',
+  'Welcome back! {town} is just as you left it.': '欢迎回来！{town} 还是你离开时的样子。',
   // the days
   'Christmas Eve': '平安夜',
   'December {n}': '12月{n}日',
@@ -319,6 +326,13 @@ const VI: Record<string, string> = {
   'Message copied. Send it to whoever sent you the link.': 'Đã sao chép lời nhắn. Gửi cho người đã gửi liên kết nhé!',
   'That town did not come through. Ask whoever sent it for the link again.':
     'Thị trấn đó không tới nơi. Hãy xin người gửi gửi lại liên kết nhé!',
+  // your own town, kept from one visit to the next
+  'New town': 'Thị trấn mới',
+  'Start a new town? This one will be gone.': 'Xây thị trấn mới nhé? Thị trấn này sẽ mất luôn đó.',
+  'Start a new town': 'Xây thị trấn mới',
+  'Keep this one': 'Giữ thị trấn này',
+  'Back to your town': 'Về thị trấn của bạn',
+  'Welcome back! {town} is just as you left it.': 'Mừng bạn trở lại! {town} vẫn y như lúc bạn rời đi.',
   'A Town by Christmas': 'Thị trấn Giáng sinh',
   'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.':
     'Thị trấn này đã có người xây xong. Hãy lắc quả cầu để bắt đầu lại từ đầu, rồi tự xây thị trấn của bạn trong 24 ngày trước Giáng sinh.',

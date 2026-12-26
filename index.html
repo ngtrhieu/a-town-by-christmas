@@ -55,6 +55,7 @@
 
   <section id="play" aria-label="What to build">
     <p id="hint" role="status" aria-live="polite"></p>
+    <div id="desk">
     <p id="togo"></p><!-- how many builds are left; not a live region, or a screen reader would say it after every tap -->
     <div id="tray" role="radiogroup" aria-label="Material">
       <button role="radio" data-m="0"><svg><use href="#i-house"/></svg>House</button>
@@ -63,6 +64,8 @@
       <button role="radio" data-m="3"><svg><use href="#i-light"/></svg>Light</button>
       <button role="radio" data-m="4"><svg><use href="#i-rail"/></svg>Track</button>
       <button id="undo" aria-label="Take back the last thing"><svg><use href="#i-undo"/></svg>Undo</button>
+    </div>
+    <button id="anew">New town</button>
     </div>
   </section>
 
@@ -109,6 +112,11 @@
     <button type="button" id="roll" aria-label="Another name"><svg><use href="#i-die"/></svg></button>
     <button id="engrave">Done</button>
   </form>
+</dialog>
+
+<dialog id="restart" aria-label="Start a new town">
+  <p>Start a new town? This one will be gone.</p>
+  <div class="row"><button type="button" id="leave" class="primary">Start a new town</button><button type="button" id="stay" class="quiet" autofocus>Keep this one</button></div>
 </dialog>
 
 <dialog id="card" aria-label="Your postcard">
