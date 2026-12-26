@@ -5,7 +5,11 @@
 export type V2 = [number, number];
 export type Rand = () => number;
 // One plot: its four corners, the plot across each of its sides (-1 is the glass), and its middle.
-export interface Plot { poly: V2[]; near: number[]; c: V2 }
+export interface Plot {
+  poly: V2[];
+  near: number[];
+  c: V2;
+}
 export type Grid = Plot[];
 
 export function rng(seed: number): Rand {
@@ -23,12 +27,19 @@ export const TOWN_RADIUS = 7.1;
 // Some patchworks leave a plot with a corner so flat that nothing could be built on it. Deal again.
 export function makeGrid(seed: number, rings = 2, radius = TOWN_RADIUS): Grid {
   const rand = rng(seed * 7919 + 17);
-  for (let grid: Grid; ;) if ((grid = patchwork(rand, 4, rings, radius)).every((g) => sharpest(g.poly) > 0.15)) return grid;
+  for (let grid: Grid; ;)
+    if ((grid = patchwork(rand, 4, rings, radius)).every((g) => sharpest(g.poly) > 0.15)) return grid;
 }
-const sharpest = (poly: V2[]) => Math.min(...poly.map((a, i) => {
-  const b = poly[(i + 1) % 4], d = poly[(i + 3) % 4], u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - a[0], d[1] - a[1]];
-  return (u[0] * v[1] - u[1] * v[0]) / Math.hypot(...u) / Math.hypot(...v);
-}));
+const sharpest = (poly: V2[]) =>
+  Math.min(
+    ...poly.map((a, i) => {
+      const b = poly[(i + 1) % 4],
+        d = poly[(i + 3) % 4],
+        u = [b[0] - a[0], b[1] - a[1]],
+        v = [d[0] - a[0], d[1] - a[1]];
+      return (u[0] * v[1] - u[1] * v[0]) / Math.hypot(...u) / Math.hypot(...v);
+    }),
+  );
 
 function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: number): Grid {
   const pts: V2[] = [[0, 0]];
@@ -42,23 +53,29 @@ function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: numb
   }
   const at = (k: number, i: number) => (k === 0 ? 0 : start[k] + (i % (sectors * k)));
   const tris: number[][] = [];
-  for (let s = 0; s < sectors; s++) for (let k = 1; k <= rings; k++) {
-    for (let i = 0; i < k; i++) tris.push([at(k, s * k + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i)]);
-    for (let i = 0; i < k - 1; i++) tris.push([at(k - 1, s * (k - 1) + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i + 1)]);
-  }
+  for (let s = 0; s < sectors; s++)
+    for (let k = 1; k <= rings; k++) {
+      for (let i = 0; i < k; i++) tris.push([at(k, s * k + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i)]);
+      for (let i = 0; i < k - 1; i++)
+        tris.push([at(k - 1, s * (k - 1) + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i + 1)]);
+    }
 
   // Merge random neighbouring triangles into quads.
   const edges = new Map<string, number[]>();
-  tris.forEach((t, i) => t.forEach((a, j) => {
-    const b = t[(j + 1) % 3], key = a < b ? `${a}-${b}` : `${b}-${a}`;
-    edges.set(key, [...(edges.get(key) || []), i]);
-  }));
+  tris.forEach((t, i) =>
+    t.forEach((a, j) => {
+      const b = t[(j + 1) % 3],
+        key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      edges.set(key, [...(edges.get(key) || []), i]);
+    }),
+  );
   const pairs = [...edges.values()].filter((e) => e.length === 2);
   for (let i = pairs.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
   }
-  const used = new Set<number>(), faces: number[][] = [];
+  const used = new Set<number>(),
+    faces: number[][] = [];
   for (const [a, b] of pairs) {
     if (used.has(a) || used.has(b)) continue;
     used.add(a).add(b);
@@ -74,7 +91,8 @@ function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: numb
   tris.forEach((t, i) => used.has(i) || faces.push(t));
 
   // Cut every face into quads through its middle.
-  const mids = new Map<string, number>(), quads: number[][] = [];
+  const mids = new Map<string, number>(),
+    quads: number[][] = [];
   const mid = (a: number, b: number) => {
     const key = a < b ? `${a}-${b}` : `${b}-${a}`;
     if (!mids.has(key)) mids.set(key, pts.push([(pts[a][0] + pts[b][0]) / 2, (pts[a][1] + pts[b][1]) / 2]) - 1);
@@ -88,39 +106,74 @@ function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: numb
 
   // Who shares which edge.
   const share = new Map<string, number[]>();
-  quads.forEach((q, i) => q.forEach((a, j) => {
-    const b = q[(j + 1) % 4], key = a < b ? `${a}-${b}` : `${b}-${a}`;
-    share.set(key, [...(share.get(key) || []), i]);
-  }));
+  quads.forEach((q, i) =>
+    q.forEach((a, j) => {
+      const b = q[(j + 1) % 4],
+        key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      share.set(key, [...(share.get(key) || []), i]);
+    }),
+  );
   const rim = new Set<number>();
-  const near = quads.map((q, i) => q.map((a, j) => {
-    const b = q[(j + 1) % 4], s = share.get(a < b ? `${a}-${b}` : `${b}-${a}`)!;
-    if (s.length === 1) { rim.add(a); rim.add(b); return -1; }
-    return s[0] === i ? s[1] : s[0];
-  }));
+  const near = quads.map((q, i) =>
+    q.map((a, j) => {
+      const b = q[(j + 1) % 4],
+        s = share.get(a < b ? `${a}-${b}` : `${b}-${a}`)!;
+      if (s.length === 1) {
+        rim.add(a);
+        rim.add(b);
+        return -1;
+      }
+      return s[0] === i ? s[1] : s[0];
+    }),
+  );
 
   // Relax.
-  const side = Math.sqrt((Math.PI * TOWN_RADIUS ** 2) / quads.length), half = side * Math.SQRT1_2;
-  for (const p of pts) { p[0] *= TOWN_RADIUS / rings; p[1] *= TOWN_RADIUS / rings; }
+  const side = Math.sqrt((Math.PI * TOWN_RADIUS ** 2) / quads.length),
+    half = side * Math.SQRT1_2;
+  for (const p of pts) {
+    p[0] *= TOWN_RADIUS / rings;
+    p[1] *= TOWN_RADIUS / rings;
+  }
   for (let pass = 0; pass < 140; pass++) {
     const push = pts.map(() => [0, 0, 0]);
     for (const q of quads) {
-      const cx = q.reduce((s, v) => s + pts[v][0], 0) / 4, cy = q.reduce((s, v) => s + pts[v][1], 0) / 4;
-      let ax = 0, ay = 0;
+      const cx = q.reduce((s, v) => s + pts[v][0], 0) / 4,
+        cy = q.reduce((s, v) => s + pts[v][1], 0) / 4;
+      let ax = 0,
+        ay = 0;
       q.forEach((v, i) => {
-        const x = pts[v][0] - cx, y = pts[v][1] - cy;
-        [[x, y], [y, -x], [-x, -y], [-y, x]][i].forEach((n, k) => (k ? (ay += n) : (ax += n)));
+        const x = pts[v][0] - cx,
+          y = pts[v][1] - cy;
+        [
+          [x, y],
+          [y, -x],
+          [-x, -y],
+          [-y, x],
+        ][i].forEach((n, k) => (k ? (ay += n) : (ax += n)));
       });
       const len = Math.hypot(ax, ay) || 1;
-      ax *= half / len; ay *= half / len;
+      ax *= half / len;
+      ay *= half / len;
       q.forEach((v, i) => {
-        const [tx, ty] = [[ax, ay], [-ay, ax], [-ax, -ay], [ay, -ax]][i];
-        push[v][0] += cx + tx - pts[v][0]; push[v][1] += cy + ty - pts[v][1]; push[v][2]++;
+        const [tx, ty] = [
+          [ax, ay],
+          [-ay, ax],
+          [-ax, -ay],
+          [ay, -ax],
+        ][i];
+        push[v][0] += cx + tx - pts[v][0];
+        push[v][1] += cy + ty - pts[v][1];
+        push[v][2]++;
       });
     }
     pts.forEach((p, i) => {
-      p[0] += (push[i][0] / push[i][2]) * 0.35; p[1] += (push[i][1] / push[i][2]) * 0.35;
-      if (rim.has(i)) { const r = Math.hypot(p[0], p[1]); p[0] *= TOWN_RADIUS / r; p[1] *= TOWN_RADIUS / r; }
+      p[0] += (push[i][0] / push[i][2]) * 0.35;
+      p[1] += (push[i][1] / push[i][2]) * 0.35;
+      if (rim.has(i)) {
+        const r = Math.hypot(p[0], p[1]);
+        p[0] *= TOWN_RADIUS / r;
+        p[1] *= TOWN_RADIUS / r;
+      }
     });
   }
   return quads.map((q, i) => {

@@ -18,7 +18,11 @@ export async function build({ draft = false } = {}) {
   if (!draft) await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   for (const f of SITE) await cp(join(root, f), join(out, f), { recursive: true });
-  const code = await new Promise((done, fail) => spawn(process.execPath, [TSC, '-p', root, ...(draft ? ['--noEmitOnError', 'false'] : [])], { stdio: 'inherit' }).on('error', fail).on('close', done));
+  const code = await new Promise((done, fail) =>
+    spawn(process.execPath, [TSC, '-p', root, ...(draft ? ['--noEmitOnError', 'false'] : [])], { stdio: 'inherit' })
+      .on('error', fail)
+      .on('close', done),
+  );
   return code === 0;
 }
 
@@ -26,5 +30,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     if (!(await build())) throw new Error('not built: fix the type errors above');
     console.log(`_site/: ${SITE.join(', ')}, js`);
-  } catch (e) { console.error(e.message); process.exit(1); }
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
 }

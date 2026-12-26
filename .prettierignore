@@ -1,0 +1,11 @@
+# Built, or written by a tool
+_site/
+playwright-report/
+test-results/
+package-lock.json
+
+# The game looks for the first and last child of some of its elements, so the spaces between tags matter
+index.html
+
+# Prose and its tables
+*.md

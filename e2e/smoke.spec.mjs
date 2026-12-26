@@ -12,19 +12,30 @@ function watch(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`console.error: ${m.text()}`));
-  page.on('response', (r) => r.url().startsWith('http://localhost:4224') && r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  page.on(
+    'response',
+    (r) => r.url().startsWith('http://localhost:4224') && r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`),
+  );
   return errors;
 }
 
 const ready = (page) => page.waitForFunction(() => globalThis.dbg?.town, null, { timeout: 30_000 });
-const snapshot = (page) => page.evaluate(() => { const t = dbg.town; return { seed: t.seed, edition: t.edition, name: t.name, taps: t.taps.map(([c, k]) => [c, k]), done: t.done }; });
+const snapshot = (page) =>
+  page.evaluate(() => {
+    const t = dbg.town;
+    return { seed: t.seed, edition: t.edition, name: t.name, taps: t.taps.map(([c, k]) => [c, k]), done: t.done };
+  });
 
 test('build a town, make the link, and the link opens the same town', async ({ browser }) => {
   const sender = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
-  const page = await sender.newPage(), errors = watch(page);
+  const page = await sender.newPage(),
+    errors = watch(page);
   await page.goto('/?lang=en');
   await ready(page);
-  expect(await page.evaluate(() => !!document.querySelector('canvas')?.getContext('webgl2')), 'WebGL2 is available').toBe(true);
+  expect(
+    await page.evaluate(() => !!document.querySelector('canvas')?.getContext('webgl2')),
+    'WebGL2 is available',
+  ).toBe(true);
 
   // A fresh globe, then "R" (anything, anywhere it will go) until Christmas Eve.
   await page.evaluate((seed) => dbg.start(seed), SEED);
@@ -49,7 +60,8 @@ test('build a town, make the link, and the link opens the same town', async ({ b
 
   // Somebody else opens it.
   const receiver = await browser.newContext();
-  const other = await receiver.newPage(), theirErrors = watch(other);
+  const other = await receiver.newPage(),
+    theirErrors = watch(other);
   await other.goto(url.replace(/^https?:\/\/[^/]+/, ''));
   await ready(other);
   await expect(other.locator('body')).toHaveClass(/\bgift\b/);
@@ -62,10 +74,16 @@ test('build a town, make the link, and the link opens the same town', async ({ b
 });
 
 test('a link that cannot be read, or holds an unfinished town, says so', async ({ browser }) => {
-  const whole = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' }), half = encode(new Town(7, dream(7, LATEST).taps.slice(0, 20), LATEST), { to: 'Mum' });
+  const whole = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' }),
+    half = encode(new Town(7, dream(7, LATEST).taps.slice(0, 20), LATEST), { to: 'Mum' });
   const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
-  for (const [lang, hash, words, build] of [['en', whole.slice(0, 40), 'did not come through', 'Build your own town'], ['zh', half, '没能寄到', '建一座自己的小镇'], ['vn', '#y=abc', 'không tới nơi', 'Xây thị trấn của riêng bạn']]) {
-    const page = await context.newPage(), errors = watch(page);
+  for (const [lang, hash, words, build] of [
+    ['en', whole.slice(0, 40), 'did not come through', 'Build your own town'],
+    ['zh', half, '没能寄到', '建一座自己的小镇'],
+    ['vn', '#y=abc', 'không tới nơi', 'Xây thị trấn của riêng bạn'],
+  ]) {
+    const page = await context.newPage(),
+      errors = watch(page);
     await page.goto(`/?lang=${lang}${hash}`);
     await ready(page);
     await expect(page.locator('#lede')).toContainText(words);
@@ -83,7 +101,9 @@ test('a link that cannot be read, or holds an unfinished town, says so', async (
 
       // Another broken one, opened over the town being built, says so and leaves the town alone.
       const { seed } = await snapshot(page);
-      await page.evaluate(() => { location.hash = 'y=abc'; });
+      await page.evaluate(() => {
+        location.hash = 'y=abc';
+      });
       await expect(page.locator('#snack')).toContainText('did not come through');
       expect((await snapshot(page)).seed).toBe(seed);
       expect(page.url()).not.toContain('#');
