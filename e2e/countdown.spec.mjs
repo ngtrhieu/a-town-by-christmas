@@ -51,7 +51,7 @@ test('the builds that are left are counted down, and the last one cannot be miss
   expect(await anything()).toMatchObject({ togo: '', red: false, lines: 1, state: 'moment' }); await expect(togo).toBeHidden(SLOW);
 
   const all = await texts(page), merry = all.filter((s) => !/^\d+ left$/.test(s)).slice(0, -2); expect(all).toHaveLength(49); expect(all.at(-1)).toBe('Merry Christmas!');
-  expect(merry.length).toBeGreaterThan(7); for (const s of merry) expect(LINES).toContain(s.replace(/\d+/, '{n}'));
+  expect(merry.length).toBeGreaterThan(7); expect(new Set(merry.map((s) => s.replace(/\d+/, '{n}'))).size, 'none twice in one town').toBe(merry.length); for (const s of merry) expect(LINES).toContain(s.replace(/\d+/, '{n}'));
   expect(await page.evaluate(() => told), 'read out once').toEqual(['Last build, make it count.']);
   await expect(page.locator('#cheer p')).toHaveCount(0, SLOW); expect((await floated(page)).at(-1).stayed, 'long enough to read').toBeGreaterThan(4000);
 });
