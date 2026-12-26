@@ -1,4 +1,4 @@
-// "Share it" on a card with no name on it: a chance to sign it first, and the name in what the phone shares.
+// "Share it" brings up the card and its lessons the first time, and simply shares after that; and the name in what the phone shares.
 import { test, expect } from '@playwright/test';
 import { decode } from '../src/link.ts';
 
@@ -28,60 +28,52 @@ const finished = async (page, lang) => {
   await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
 };
 const shared = (page) => page.evaluate(() => globalThis.shared);
-const ask = async (page) => {
-  await page.locator('#again').click();
-  await expect(page.locator('#signing')).toBeVisible();
-  await page.waitForTimeout(600); // a tap sooner than that would be the other half of a double tap
-};
 const stamped = (page) => page.waitForFunction(() => dbg.posted, null, SLOW);
+const lesson = (page) => expect(page.locator('#card #coach p')).toBeVisible(SLOW);
+const putDown = async (page) => {
+  await page.evaluate(() => dbg.down());
+  await page.waitForFunction(() => !dbg.held, null, SLOW);
+};
 
 for (const [lang, name, says] of [
   ['en', 'Mai', (town) => `Mai built you a town: ${town}`],
   ['zh', '小梅', (town) => `小梅 为你建了一座小镇：${town}`],
   ['vn', 'Hiền', (town) => `Hiền đã xây tặng bạn thị trấn ${town}`],
 ])
-  test(`an unsigned card can be signed on its way out (${lang})`, async ({ page }) => {
+  test(`the first "Share it" brings up the card, and a signed one names its sender (${lang})`, async ({ page }) => {
     await finished(page, lang);
-    await ask(page);
-    expect(await shared(page), 'nothing is sent before the answer').toEqual([]);
+    await page.locator('#again').click();
+    await expect(page.locator('#card')).toBeVisible();
+    await lesson(page);
+    expect(await shared(page), 'nothing is sent yet').toEqual([]);
 
-    // An empty name is not a signature.
-    await page.locator('#signature').fill('  ');
-    await page.locator('#signed').click();
-    await expect(page.locator('#signing')).toBeVisible();
-    expect(await shared(page)).toEqual([]);
-
-    await page.locator('#signature').fill(` ${name} `);
-    await page.locator('#signed').click();
-    await expect(page.locator('#signing')).toBeHidden();
+    await page.locator('#from').fill(name);
+    await putDown(page);
+    await page.locator('#again').click();
     await stamped(page);
+    await expect(page.locator('#card')).toBeHidden();
     const town = await page.evaluate(() => dbg.town.name),
       [sent] = await shared(page);
     expect(sent.text).toBe(says(town));
     expect(sent.active, 'in the same moment as the tap').toBe(true);
     expect(sent.url).toMatch(/#y=/);
     expect(decode(new URL(sent.url).hash).card.from).toBe(name);
-
-    // Signed now, so it is not asked again, and the name is on the card.
-    await page.locator('#again').click();
-    await expect.poll(async () => (await shared(page)).length, SLOW).toBe(2);
-    await expect(page.locator('#signing')).toBeHidden();
-    await page.evaluate(() => dbg.pick('card'));
-    await expect(page.locator('#from')).toHaveValue(name);
   });
 
-test('a card can still go without a name, or not go at all', async ({ page }) => {
+test('a card put down before its lessons comes up again, and after them it goes without a name', async ({ page }) => {
   await finished(page, 'en');
-  await ask(page);
-  await page.locator('#signature').fill('Mai');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#signing')).toBeHidden();
-  expect(await shared(page), 'put away, and nothing sent').toEqual([]);
+  await page.locator('#again').click();
+  await expect(page.locator('#card')).toBeVisible();
+  await putDown(page);
+  await page.locator('#again').click();
+  await expect(page.locator('#card')).toBeVisible();
+  await lesson(page);
+  await putDown(page);
+  expect(await shared(page)).toEqual([]);
 
-  await ask(page);
-  await expect(page.locator('#signature')).toHaveValue('');
-  await page.locator('#unsigned').click();
+  await page.locator('#again').click();
   await stamped(page);
+  await expect(page.locator('#card')).toBeHidden();
   const town = await page.evaluate(() => dbg.town.name),
     [sent] = await shared(page);
   expect(sent.text).toBe(`Somebody built you a town: ${town}`);

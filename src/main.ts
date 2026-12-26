@@ -58,10 +58,8 @@ interface Ids {
   motion: HTMLButtonElement;
   binder: HTMLDialogElement;
   naming: HTMLDialogElement;
-  signing: HTMLDialogElement;
   card: HTMLDialogElement;
   called: HTMLInputElement;
-  signature: HTMLInputElement;
   to: HTMLInputElement;
   from: HTMLInputElement;
   way: HTMLTextAreaElement;
@@ -1426,18 +1424,11 @@ function resend() {
       () => snack('lost'),
     );
 }
-// "Share it" on a card with no name on it asks for one first. Either button there shares at once, in the same tap, as browsers want it.
-let asked = 0;
 function offerShare() {
-  if (message.from) {
-    share();
-    return;
-  }
-  $('signature').value = '';
-  $('signing').showModal();
-  asked = performance.now();
+  // the first time, the card comes up with its lessons, so that there is a chance to sign it; after that it simply goes
+  if (taught.write || message.from) share();
+  else pick('card');
 }
-const early = () => performance.now() - asked < 500; // the second half of a double tap on "Share it"
 async function share() {
   // from the last screen: the card as it is now, and stamped if it was not
   const ours = town,
@@ -1768,6 +1759,7 @@ interface Taught {
   look?: boolean;
   build?: boolean;
   pick?: boolean;
+  write?: boolean; // the lessons on the card have begun
   card?: boolean;
 }
 let taught: Taught = {};
@@ -2001,6 +1993,7 @@ function cardLessons() {
     note: () => (face === 'back' ? on(67, 29) : scrap()),
     done: () => !!posted || $('write').classList.contains('landing'),
   });
+  learn({ write: true });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m: number) {
@@ -2115,7 +2108,7 @@ function lean(dt: number) {
   if (near) view.want = Math.min(nearest(), Math.max(1, view.want * Math.exp(near * dt * 1.3)));
 }
 addEventListener('keydown', (e) => {
-  if (e.isComposing || e.keyCode === 229 || $('naming').open || $('signing').open) return; // these keys are choosing a Chinese character
+  if (e.isComposing || e.keyCode === 229 || $('naming').open) return; // these keys are choosing a Chinese character
   if (e.key === 'Escape' && held) {
     e.preventDefault();
     down();
@@ -2370,27 +2363,6 @@ $('naming').onclick = (e) => {
   e.preventDefault();
   $('naming').close();
 };
-$('signing').onclick = (e) => {
-  if (e.target === $('signing') && pressedOn === e.target && !early()) $('signing').close();
-};
-($('signing').firstElementChild as HTMLFormElement).onsubmit = (e) => {
-  e.preventDefault();
-  const from = $('signature').value.trim();
-  if (early()) return;
-  if (!from) {
-    $('signature').focus();
-    return;
-  }
-  message.from = from;
-  $('signing').close();
-  if (posted) post(''); // the card has changed, so it is stamped again
-  share();
-};
-$('unsigned').onclick = () => {
-  if (early()) return;
-  $('signing').close();
-  share();
-};
 for (const d of [$('card'), $('binder')]) {
   d.addEventListener('click', (e) => {
     if ((e.target as Element).closest('.down-again') || (e.target === d && pressedOn === d && !leaning)) down();
@@ -2612,14 +2584,7 @@ function frame(now: number) {
   chatter.update(
     dt,
     world.everyone(),
-    !!held ||
-      coach.on ||
-      !town ||
-      state === 'shaken' ||
-      (state === 'title' && !gift) ||
-      !!moment ||
-      $('naming').open ||
-      $('signing').open,
+    !!held || coach.on || !town || state === 'shaken' || (state === 'title' && !gift) || !!moment || $('naming').open,
   );
   document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04);
   gfx.draw(world.scene({ yaw: cam!.yaw }), cam!);

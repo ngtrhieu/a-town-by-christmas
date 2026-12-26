@@ -51,9 +51,10 @@ test('build a town, make the link, and the link opens the same town', async ({ b
   // The turn counts frames, so in software it is slow: allow it minutes, not seconds.
   await expect(page.locator('#tocard')).toBeVisible({ timeout: 240_000 });
   await page.locator('#again').click();
-  await page.waitForTimeout(600); // a tap sooner than that would be the other half of a double tap
-  await page.locator('#signature').fill('Mai');
-  await page.locator('#signed').click();
+  await expect(page.locator('#coach p')).toHaveText('Who is it for? Write it here!', { timeout: 60_000 }); // the first time, the card comes up to be written on
+  await page.locator('#from').fill('Mai');
+  await page.keyboard.press('Enter'); // on to the stamp
+  await page.locator('#postage').press('Enter');
   await page.waitForFunction(() => dbg.posted, null, { timeout: 15_000 });
   const copied = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   const url = copied.includes('#') ? copied : page.url(); // without a clipboard the link goes into the address bar

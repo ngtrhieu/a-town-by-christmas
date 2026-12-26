@@ -13,7 +13,7 @@ Shake the globe clean and you have fresh snow and nobody in it: with a mountain,
 1. Shake the globe: shake your phone, or drag hard back and forth three times.
 2. Pick a material: **house**, **pine**, **ice**, **light** or **track**.
 3. Tap the snow. Then try tapping something you already built, or the mountain, or the river.
-4. After day 24, pick up the postcard and write on it. Tap the empty corner to stamp and postmark it: that makes the link to send. "Share it" on the last screen does the same without picking up the card, and asks for your name first if the card is not signed.
+4. After day 24, pick up the postcard and write on it. Tap the empty corner to stamp and postmark it: that makes the link to send. "Share it" on the last screen hands you the card the first time, and after that does the same without picking it up.
 
 Materials change each other, and order matters: a light on a pine is a Christmas tree, and a house on a light is not a light on a house. The land has its say too, and most things can be built up further.
 

@@ -584,59 +584,6 @@ dialog::backdrop {
     margin: 74px auto auto;
   }
 } /* the keyboard comes up from below */
-/* A slip of the same paper as the card, and the same handwriting on it. */
-#signing {
-  width: min(92vw, 420px);
-  border-radius: 10px;
-  box-shadow: 0 14px 44px #000a;
-}
-#signing::backdrop {
-  background: #07151366;
-}
-#signing form {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 24px 24px 12px;
-  text-align: center;
-}
-#signing label {
-  font-size: 19px;
-  text-wrap: balance;
-}
-#signature {
-  width: 100%;
-  height: 56px;
-  margin-bottom: 14px;
-  border: 0;
-  border-bottom: 2px dashed #29423f66;
-  background: none;
-  color: var(--ink);
-  font:
-    400 28px/1.3 'Mynerve',
-    'Segoe Print',
-    'Bradley Hand',
-    'LXGW WenKai TC',
-    'Kaiti SC',
-    'KaiTi',
-    cursive;
-  text-align: center;
-}
-#signature::placeholder {
-  color: #29423f99;
-}
-#signing :focus-visible {
-  outline-color: var(--red);
-}
-#signature:focus-visible {
-  outline: 0;
-  border-bottom: 2px solid var(--red);
-}
-@media (pointer: coarse) {
-  #signing {
-    margin: 74px auto auto;
-  }
-} /* the keyboard comes up from below */
 #card,
 #binder {
   width: 100vw;
