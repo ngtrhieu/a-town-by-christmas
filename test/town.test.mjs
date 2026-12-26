@@ -394,3 +394,18 @@ test('passengers wait on their own platform and never across the track, however 
   }
   assert.ok(halts > 40 && raised > 25, `${halts} halts, ${raised} raised`);
 });
+
+test('what floats up after a build is short, in every language', async () => {
+  const { CHEERS, LANGS, WORDS } = await import('../js/words.js'), words = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  const long = { // the number itself is not counted, nor is punctuation
+    en: [6, words], zh: [10, (s) => s.match(/\p{L}/gu)?.length ?? 0],
+    vi: [9, (s) => words(s.replace(/Noel/g, 'No el').replace(/Jingle/g, 'Jin gle'))],
+  };
+  assert.deepEqual(Object.keys(CHEERS), Object.keys(LANGS));
+  for (const [l, pool] of Object.entries(CHEERS)) {
+    assert.ok(pool.length >= 10, l); assert.equal(new Set(pool).size, pool.length, l);
+    for (const s of [...pool, ...['{n} left', 'Last build, make it count.', 'Merry Christmas!'].map((k) => WORDS[l][k] ?? k)]) {
+      assert.ok(s.split('{n}').length < 3 && !/[{}]/.test(s.replace('{n}', '')), s); const [most, count] = long[l], n = count(s.replace('{n}', '')); assert.ok(n > 0 && n <= most, `${s}: ${n}`);
+    }
+  }
+});

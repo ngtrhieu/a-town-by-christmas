@@ -29,7 +29,7 @@ export class Coach {
     this.box = box; this.text = box.querySelector('p'); this.count = box.querySelector('small'); this.ink = box.querySelector('svg'); this.paths = [...box.querySelectorAll('path')]; this.spots = [...box.querySelectorAll('.spot')]; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.steps = null; box.querySelector('button').onclick = () => this.stop(true);
   }
   get on() { return !!this.steps; }
-  // Each step: { say, move, at, note, done }. All but `done` may be functions, so that a step can follow what the player does.
+  // Each step: { say, move, at, note, done }. To 'point' is to 'tap' without the rings that ask for a finger. All but `done` may be functions, so that a step can follow what the player does.
   // `at` is what it is about, or null for nothing just now; `also` a second thing to point at; `note` is where to write, if not simply next to it.
   start(steps, then, { on = document.body, name = '' } = {}) { on.append(this.box); this.steps = steps; this.then = then; this.i = -1; document.body.dataset.coach = name; this.next(); } // `on`: an open dialog covers everything outside it
   next() { do this.i++; while (this.steps[this.i]?.skip && this.steps[this.i].done({})); this.sum = {}; this.since = performance.now(); this.passed = 0; this.key = null; this.box.classList.remove('well'); document.body.dataset.lesson = this.steps[this.i]?.name ?? ''; if (this.i >= this.steps.length) this.stop(true); else this.update(); }
@@ -41,9 +41,9 @@ export class Coach {
     if (this.passed) { if (now > this.passed) this.next(); return; }
     if (s.last ? now - this.since > s.last : s.done(this.sum)) { if (s.last) { this.next(); return; } this.passed = now + 650; document.body.dataset.lesson = ''; this.box.classList.add('well'); return; }
     const p = of(s.at), move = of(s.move), t = tr(now < this.until ? this.aside : of(s.say)), n = this.steps.filter((x) => !x.last).length;
-    this.box.hidden = false; this.text.hidden = !p; this.ink.style.display = p && move ? '' : 'none'; const all = !p ? [] : [p, of(s.also)].filter(Boolean); this.spots.forEach((e, i) => { const q = all[i]; e.hidden = !q || move !== 'tap'; if (q) e.style.translate = `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`; }); this.box.classList.toggle('tap', move === 'tap'); this.box.classList.toggle('once', /scroll/.test(move)); this.count.textContent = s.last || n < 2 ? '' : tr('{i} of {n}', { i: this.i + 1, n }); if (!p) { this.key = null; return; }
+    this.box.hidden = false; this.text.hidden = !p; this.ink.style.display = p && move ? '' : 'none'; const all = !p ? [] : [p, of(s.also)].filter(Boolean); this.spots.forEach((e, i) => { const q = all[i]; e.hidden = !q || move !== 'tap'; if (q) e.style.translate = `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`; }); this.box.classList.toggle('tap', move === 'tap' || move === 'point'); this.box.classList.toggle('once', /scroll/.test(move)); this.count.textContent = s.last || n < 2 ? '' : tr('{i} of {n}', { i: this.i + 1, n }); if (!p) { this.key = null; return; }
     const key = `${t}|${move}`; if (key !== this.key) { this.key = key; this.text.textContent = t; this.size = [this.text.offsetWidth, this.text.offsetHeight]; for (const e of [this.text, ...this.paths]) { e.style.animation = 'none'; void e.getBoundingClientRect(); e.style.animation = ''; } }
-    const [w, h] = this.size, W = innerWidth, side = p[0] > W / 2 ? -1 : 1, tap = move === 'tap'; let [x, y] = of(s.note) ?? (tap ? [p[0] + side * Math.min(80, W * 0.16), p[1] - 74 - h / 2] : [p[0], p[1] - (move ? 78 : 0) - h / 2]);
+    const [w, h] = this.size, W = innerWidth, side = p[0] > W / 2 ? -1 : 1, tap = move === 'tap' || move === 'point'; let [x, y] = of(s.note) ?? (tap ? [p[0] + side * Math.min(80, W * 0.16), p[1] - 74 - h / 2] : [p[0], p[1] - (move ? 78 : 0) - h / 2]);
     if (!s.note) { x = clamp(x, w / 2 + 14, W - w / 2 - 14); if (y - h / 2 < 64) y = tap ? p[1] + 74 + h / 2 : 64 + h / 2; } this.text.style.translate = pt(x - w / 2, y - h / 2).replace(' ', 'px ') + 'px';
     if (!move) return; let d;
     if (tap) d = all.map((p) => { // it draws back and jabs at the thing
