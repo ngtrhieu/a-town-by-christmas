@@ -97,30 +97,34 @@ When Christmas Eve is done the bells ring, the globe steps back and turns once a
 
 ## How it is made
 
-No libraries, no build step, no models, no sound files. Two web fonts come from Google Fonts.
+No libraries, no models, no sound files. Two web fonts come from Google Fonts. It is written in TypeScript: the build checks the types and takes them off, and the page loads what is left, one plain module for each file.
 
 | File | What it does |
 | --- | --- |
-| `js/town.js` | the rules, the 54 wonders, the town's name |
-| `js/grid.js`, `js/land.js`, `js/rail.js` | the irregular ground plan, the mountain and river, and where trains can go |
-| `js/mesh.js`, `js/models.js`, `js/outdoors.js`, `js/districts.js` | a small modelling kit, and everything built with it |
-| `js/words.js` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
-| `js/coach.js` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
-| `js/cheer.js` | the line that floats up after every build: how many are left, or something seasonal |
-| `js/life.js`, `js/fun.js` | who lives there and what they get up to |
-| `js/chatter.js` | what they say about it, in speech bubbles |
-| `js/render.js` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
-| `js/world.js`, `js/table.js` | the globe, the light from morning to midnight, and the things beside it |
-| `js/song.js`, `js/sounds.js` | the carol and its instruments, and every other noise |
-| `js/photo.js` | where to stand to photograph a wonder, with nothing in front of it |
-| `js/pinch.js` | two fingers on the postcard or on a stamp |
-| `js/card.js`, `js/letters.js`, `js/binder.js`, `js/link.js` | the postcard, its hand-drawn alphabet, the stamps, and the link |
+| `src/town.ts` | the rules, the 54 wonders, the town's name |
+| `src/grid.ts`, `src/land.ts`, `src/rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
+| `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
+| `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
+| `src/coach.ts` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
+| `src/cheer.ts` | the line that floats up after every build: how many are left, or something seasonal |
+| `src/life.ts`, `src/fun.ts` | who lives there and what they get up to |
+| `src/chatter.ts` | what they say about it, in speech bubbles |
+| `src/render.ts` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
+| `src/world.ts`, `src/table.ts` | the globe, the light from morning to midnight, and the things beside it |
+| `src/song.ts`, `src/sounds.ts` | the carol and its instruments, and every other noise |
+| `src/photo.ts` | where to stand to photograph a wonder, with nothing in front of it |
+| `src/pinch.ts` | two fingers on the postcard or on a stamp |
+| `src/card.ts`, `src/letters.ts`, `src/binder.ts`, `src/link.ts` | the postcard, its hand-drawn alphabet, the stamps, and the link |
 
 ```sh
-npm start          # http://localhost:4224, needs Node 22 or newer
+npm ci             # once: the tools, and the check before every push. Needs Node 22.18 or newer
+npm start          # http://localhost:4224
+npm run typecheck  # the types
+npm run lint       # likely mistakes (oxlint)
+npm run format     # lays the code out (Prettier)
 npm test           # the rules, the land, the railway, the links and the song
-npm run check      # every file the page loads is there, and every module loads
-npm run test:e2e   # a real browser builds a town, makes the link and opens it (npm ci and npx playwright install chromium first)
+npm run check      # builds the site into _site/: every file the page loads is there, and every module loads
+npm run test:e2e   # a real browser builds a town, makes the link and opens it (npx playwright install chromium first)
 ```
 
 ## How a change reaches players
@@ -128,7 +132,7 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it (
 `main` is what players get, so nothing lands there directly. Before changing anything, read [the guide for anyone changing the game](AGENTS.md): what must not break, and how to test and show a change.
 
 1. A change is made on a branch and opened as a pull request.
-2. CI runs on the pull request: the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
+2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
 3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview.
 4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so every link already sent keeps working.
 

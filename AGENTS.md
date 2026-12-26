@@ -8,30 +8,35 @@ https://ngtrhieu.github.io/a-town-by-christmas/ for real players.
 ## How a change ships
 
 1. Branch from `main` and open a pull request. Never push to or merge into `main`; it is protected, and the owner merges.
-2. CI must pass: `npm test`, `npm run check` and `npm run test:e2e`.
+2. CI must pass: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check` and `npm run test:e2e`.
 3. The owner plays the Vercel preview linked on the pull request, then merges. GitHub Pages deploys `main` after CI passes again.
 
 Keep each pull request to one change, and put no game change into a tooling pull request.
 
 ## Running and testing
 
-Needs Node 22 or newer.
+Needs Node 22.18 or newer: the unit tests import `src/*.ts` as it is.
 
 ```sh
-npm start          # play it at http://localhost:4224
-npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
-npm run check      # every file the page loads is there, and every module loads
+npm ci             # once; it also turns on the check before every push
 
-# once, before the browser test
-npm ci
-npx playwright install chromium   # not needed when CHROME_PATH names a Chrome already installed
+npm start          # play it at http://localhost:4224; refresh the page to see a change
+npm run typecheck  # the types (a second)
+npm run lint       # likely mistakes, with oxlint (a second)
+npm run format     # lays the code out, with Prettier
+npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
+npm run check      # builds _site/: every file the page loads is there, and every module loads
+
+npx playwright install chromium   # once, before the browser test; not needed when CHROME_PATH names a Chrome already installed
 
 npm run test:e2e   # a real browser builds a town, makes the link and opens it
 ```
 
 Stop `npm start`, and anything else on port 4224, before the browser test: it plays whatever is already served there instead of your build.
 
-Run all three tests before you push. If one can't run where you work, say so in the pull request: CI runs them all.
+`git push` runs the lint and the format check first, from `.githooks/pre-push`, and stops if either fails. Don't get round it with `--no-verify`.
+
+Run the rest yourself before you push: the types, and the three tests. If one can't run where you work, say so in the pull request: CI runs them all.
 
 ## What must not break
 
@@ -40,23 +45,35 @@ Run all three tests before you push. If one can't run where you work, say so in 
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.
-- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `js/town.js`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
+- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `src/town.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
 
 ## What stays on the player's device
 
 - **Everything, except the link they send.** No analytics, no accounts, no server of ours. The page fetches its own files and fonts from Google Fonts, and nothing else.
-- **Card text is never sent to any service**, and neither is a town's own name. This includes font requests: ask Google Fonts for the letters of a text (`text=`) only when the words are the game's own. For what a player wrote, load the whole face, as `fetchName` in `js/words.js` does.
+- **Card text is never sent to any service**, and neither is a town's own name. This includes font requests: ask Google Fonts for the letters of a text (`text=`) only when the words are the game's own. For what a player wrote, load the whole face, as `fetchName` in `src/words.ts` does.
 
 ## Three languages
 
-English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `js/words.js`.
+English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `src/words.ts`.
 
 - What the game says is looked up by its English text: add it to both `ZH` and `VI`. `npm test` catches most missing lines, not all.
 - What people say, and the messages and addresses the dice throw, are written afresh in each language rather than translated. Write something a native speaker would say.
 
-## No libraries, no build step
+## TypeScript, and no libraries
 
-The page runs as written. `npm run build` only gathers files into `_site/`. Test tools (Playwright) are dev dependencies and never reach players.
+The game is written in TypeScript, in `src/`. `npm run build` checks the types, takes them off, and puts one plain module for each file into `_site/js/`, beside the page and its pictures. GitHub Pages and the Vercel previews serve `_site/`. A type error stops the build. TypeScript and Playwright are dev dependencies and never reach players: the game itself has no libraries.
+
+- Types only: nothing in `src/` may need more than having its types taken off, since Node runs the same files in the tests. So no `enum`, no `namespace` with code in it, no parameter properties. `npm run typecheck` says so if one slips in.
+- Import a module by its real name, `./town.ts`, and a type with `import type`.
+- Declare a class's fields with `declare`. Without it, `gfx: Renderer;` is a real field that starts as `undefined`.
+- Fix a type error rather than silence it: no `@ts-ignore`, and no `any` where a real type will do.
+
+## Lint and layout
+
+Prettier decides the layout (`.prettierrc.json`), so don't argue with it by hand. It leaves `index.html` alone, because the game looks for the first and last child of some elements and a space between tags would be one.
+
+- **Never delete a variable just because nothing reads it.** If its value came from a random generator (`r()`, `q()`, `rng`), every number drawn after it changes, and so do towns already sent. Keep the call.
+- Some tests read the source as text (`test/town.test.mjs`). When you change how they look for something, make sure that they still find all of it.
 
 ## Commit messages
 

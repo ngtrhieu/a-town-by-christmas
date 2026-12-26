@@ -1,8 +1,8 @@
 name: CI
 
 # Runs on every pull request, and from pages.yml before each deploy of main.
-# Branch protection should require all three jobs: Unit tests, Every file loads, Browser smoke test.
-# Typecheck and lint jobs slot in beside them once the code has them.
+# Branch protection should require all five jobs: Type check, Lint and format, Unit tests, Every file loads, Browser smoke test.
+# A type error also fails the last two, because the site doesn't build with one.
 
 on:
   pull_request:
@@ -17,6 +17,33 @@ permissions:
   contents: read
 
 jobs:
+  types:
+    name: Type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  lint:
+    name: Lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
@@ -37,10 +64,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm run check
-      - run: npm run build
-      - name: Check the built site loads
-        run: npm run check -- _site
+          cache: npm
+      - run: npm ci
+      - name: Build the site and check that it loads
+        run: npm run check
 
   smoke:
     name: Browser smoke test
@@ -56,7 +83,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:
-          CI: "true"
+          CI: 'true'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

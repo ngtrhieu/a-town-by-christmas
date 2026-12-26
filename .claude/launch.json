@@ -1,6 +1,4 @@
 {
   "version": "0.0.1",
-  "configurations": [
-    { "name": "town", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs"], "port": 4224 }
-  ]
+  "configurations": [{ "name": "town", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.mjs"], "port": 4224 }]
 }

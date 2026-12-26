@@ -7,7 +7,8 @@ const PIC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABA
 // Exactly as the browser holds it, under atbc.album and atbc.dates.
 // Like the links in test/links.test.mjs, neither this nor what it must show is ever edited to make a test pass.
 const ALBUM = `{"clocktower":"${PIC}#one","xmastree":"${PIC}#two","aurora":"${PIC}#three","railway":"${PIC}#four","lodge":"${PIC}#five","express":"${PIC}#six"}`;
-const DATES = '{"clocktower":{"at":1766577900000,"town":"Pinemere","clear":1},"xmastree":{"at":1766621100000,"town":"Phố của Mẹ","by":"Hiền","post":1,"clear":1},"aurora":{"at":0,"clear":1},"railway":{"at":1767225540000,"town":"圣诞小镇","by":"","post":1,"clear":1},"express":{"at":1798088400000,"town":"Emberpool"}}';
+const DATES =
+  '{"clocktower":{"at":1766577900000,"town":"Pinemere","clear":1},"xmastree":{"at":1766621100000,"town":"Phố của Mẹ","by":"Hiền","post":1,"clear":1},"aurora":{"at":0,"clear":1},"railway":{"at":1767225540000,"town":"圣诞小镇","by":"","post":1,"clear":1},"express":{"at":1798088400000,"town":"Emberpool"}}';
 const UNDATED = ['', 'Collected before the binder kept dates']; // at: 0, or collected before dates were kept at all
 const SHOWS = {
   'The Clock Tower': ['one', '24 Dec 2025, 19:05', 'Collected 24 Dec 2025, 19:05', 'Built in Pinemere'],
@@ -21,7 +22,13 @@ const SHOWS = {
 test.use({ locale: 'en-GB', timezoneId: 'Asia/Ho_Chi_Minh' }); // dates are written the way the reader's own browser writes them
 
 test('a saved collection opens with every stamp and its date', async ({ page }) => {
-  await page.addInitScript(([album, dates]) => { localStorage.setItem('atbc.album', album); localStorage.setItem('atbc.dates', dates); }, [ALBUM, DATES]);
+  await page.addInitScript(
+    ([album, dates]) => {
+      localStorage.setItem('atbc.album', album);
+      localStorage.setItem('atbc.dates', dates);
+    },
+    [ALBUM, DATES],
+  );
   await page.goto('/?lang=en');
   await page.waitForFunction(() => globalThis.dbg?.town, null, { timeout: 30_000 });
 
@@ -33,7 +40,8 @@ test('a saved collection opens with every stamp and its date', async ({ page }) 
 
   // Leaf through it, and take out every stamp there is.
   const shown = await page.evaluate(() => {
-    const { binder } = dbg, all = {};
+    const { binder } = dbg,
+      all = {};
     for (;;) {
       for (const li of document.querySelectorAll('#binder :is(#left, #right) li.got')) {
         binder.hold(+li.dataset.k);
@@ -48,9 +56,15 @@ test('a saved collection opens with every stamp and its date', async ({ page }) 
   expect(shown).toEqual(SHOWS);
 
   // The next stamp is saved together with all of these.
-  await page.evaluate(() => { dbg.down(); });
+  await page.evaluate(() => {
+    dbg.down();
+  });
   await page.waitForFunction(() => !dbg.held);
-  await page.evaluate(() => { const plot = dbg.town.land.kind.indexOf('flat'); dbg.build(plot, 0); dbg.build(plot, 3); });
+  await page.evaluate(() => {
+    const plot = dbg.town.land.kind.indexOf('flat');
+    dbg.build(plot, 0);
+    dbg.build(plot, 3);
+  });
   const saved = await page.evaluate(() => ['album', 'dates'].map((k) => JSON.parse(localStorage.getItem(`atbc.${k}`))));
   expect(Object.keys(saved[0])).toContain('chapel');
   expect(saved[0]).toMatchObject(JSON.parse(ALBUM));

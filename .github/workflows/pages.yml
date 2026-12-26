@@ -36,10 +36,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       # The same build Vercel previews run: only what players need, in _site/.
-      - run: npm run build
-      - name: Check the built site loads
-        run: npm run check -- _site
+      - name: Build the site and check that it loads
+        run: npm run check
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
