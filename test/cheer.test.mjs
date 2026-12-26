@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cheer, READ, LINGER } from '../js/cheer.js';
-import { CHEERS } from '../js/words.js';
+import { cheer, READ, LINGER } from '../src/cheer.ts';
+import { CHEERS } from '../src/words.ts';
 
 const dice = (seed) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 const game = (builds, pool, rand) => { const memo = {}; return Array.from({ length: builds }, (_, i) => ({ left: builds - 1 - i, ...cheer(builds - 1 - i, memo, pool, rand) })); };

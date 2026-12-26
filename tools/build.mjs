@@ -1,13 +1,30 @@
 // Gathers what players get into _site/: the same folder goes to GitHub Pages and to every Vercel preview.
-// Today that is a copy, since the game runs as written. A real build step (TypeScript, bundling) replaces this file.
+// The game is written in TypeScript, in src/. Here its types are checked and taken off again, which leaves one plain
+// module in _site/js/ for each file in src/. Nothing is bundled or rewritten. A type error stops the build.
 import { rm, mkdir, cp } from 'node:fs/promises';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url)), out = join(root, '_site');
-const SITE = ['index.html', 'style.css', 'icon.svg', 'og.jpg', '.nojekyll', 'LICENSE', 'js', 'docs'];
+const root = fileURLToPath(new URL('..', import.meta.url));
+export const out = join(root, '_site');
+const SITE = ['index.html', 'style.css', 'icon.svg', 'og.jpg', '.nojekyll', 'LICENSE', 'docs'];
+const TSC = join(root, 'node_modules/typescript/bin/tsc');
 
-await rm(out, { recursive: true, force: true });
-await mkdir(out);
-for (const f of SITE) await cp(join(root, f), join(out, f), { recursive: true });
-console.log(`_site/: ${SITE.join(', ')}`);
+// Gives true if the types are right. `draft` is for working on the game: a type error is reported, and the page is made all the same.
+export async function build({ draft = false } = {}) {
+  if (!existsSync(TSC)) throw new Error('TypeScript is not installed: run npm ci first');
+  if (!draft) await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  for (const f of SITE) await cp(join(root, f), join(out, f), { recursive: true });
+  const code = await new Promise((done, fail) => spawn(process.execPath, [TSC, '-p', root, ...(draft ? ['--noEmitOnError', 'false'] : [])], { stdio: 'inherit' }).on('error', fail).on('close', done));
+  return code === 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    if (!(await build())) throw new Error('not built: fix the type errors above');
+    console.log(`_site/: ${SITE.join(', ')}, js`);
+  } catch (e) { console.error(e.message); process.exit(1); }
+}

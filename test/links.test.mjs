@@ -3,14 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Town, WONDERS } from '../js/town.js';
-import { isUp } from '../js/rail.js';
-import { encode, decode } from '../js/link.js';
-import { asked } from '../js/words.js';
+import { Town, WONDERS } from '../src/town.ts';
+import { isUp } from '../src/rail.ts';
+import { encode, decode } from '../src/link.ts';
+import { asked } from '../src/words.ts';
 
 const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 16);
 const round = (v, k) => (Array.isArray(v) ? v.map((x) => round(x, k)) : Math.round(v * k) + 0);
-const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own); // as js/main.js opens a gift
+const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own); // as src/main.ts opens a gift
 
 // Everything a link opens, small enough to read when it differs.
 function opens(link) {

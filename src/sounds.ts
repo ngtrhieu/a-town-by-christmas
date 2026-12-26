@@ -1,23 +1,26 @@
 // The sounds of the town, all made up on the spot. From across the room there is only the music;
 // lean in and you hear snowballs, skates, the river, somebody laughing.
-import { studio } from './song.js';
+import { studio } from './song.ts';
 
-const R = Math.random, some = (l) => l[Math.floor(R() * l.length)];
-let hiss, beds, busy = 0;
-const noiseOf = (ctx) => { if (hiss?.ctx !== ctx) { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; hiss = { ctx, b }; } return hiss.b; };
+type Beds = { ctx: BaseAudioContext } & Record<string, { g: GainNode; vol: number }>; // the sounds that never stop, by name
+
+const R = Math.random, some = <T>(l: T[]) => l[Math.floor(R() * l.length)];
+let hiss: { ctx: BaseAudioContext; b: AudioBuffer } | undefined, beds: Beds | undefined, busy = 0;
+const noiseOf = (ctx: BaseAudioContext) => { if (hiss?.ctx !== ctx) { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; hiss = { ctx, b }; } return hiss.b; };
 
 // A kit bound to one place in the stereo picture and one distance.
-export function kit(to, ctx, t0) {
-  const shape = (g, t, v, a, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+export type Kit = ReturnType<typeof kit>;
+export function kit(to: AudioNode, ctx: BaseAudioContext, t0: number) {
+  const shape = (g: GainNode, t: number, v: number, a: number, d: number) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
   return {
-    ping(f, t, v, d, type = 'sine', f2 = f, a = 0.004) { const o = ctx.createOscillator(), g = ctx.createGain(); t += t0; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + a + d); shape(g, t, v, a, d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + 0.05); },
-    puff(f, t, v, d, { q = 0.8, to: f2 = f, a = 0.005, type = 'bandpass' } = {}) { const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); t += t0; n.buffer = noiseOf(ctx); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + a + d); shape(g, t, v, a, d); n.connect(b).connect(g).connect(to); n.start(t, R() * 1.5); n.stop(t + a + d + 0.05); },
+    ping(f: number, t: number, v: number, d: number, type: OscillatorType = 'sine', f2 = f, a = 0.004) { const o = ctx.createOscillator(), g = ctx.createGain(); t += t0; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + a + d); shape(g, t, v, a, d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + 0.05); },
+    puff(f: number, t: number, v: number, d: number, { q = 0.8, to: f2 = f, a = 0.005, type = 'bandpass' }: { q?: number; to?: number; a?: number; type?: BiquadFilterType } = {}) { const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); t += t0; n.buffer = noiseOf(ctx); b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f2, t + a + d); shape(g, t, v, a, d); n.connect(b).connect(g).connect(to); n.start(t, R() * 1.5); n.stop(t + a + d + 0.05); },
     // A little throat: a buzz, two resonances, and a tune for the pitch.
-    voice(pitch, t, v, d, form = [700, 1500]) { const o = ctx.createOscillator(), g = ctx.createGain(); t += t0; o.type = 'sawtooth'; pitch.forEach((f, i) => (i ? o.frequency.exponentialRampToValueAtTime(f, t + (d * i) / (pitch.length - 1)) : o.frequency.setValueAtTime(f, t))); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + Math.min(0.04, d * 0.3)); g.gain.setValueAtTime(v, t + d * 0.65); g.gain.linearRampToValueAtTime(0.0001, t + d); for (const f of form) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 5; o.connect(b).connect(g); } g.connect(to); o.start(t); o.stop(t + d + 0.05); },
+    voice(pitch: number[], t: number, v: number, d: number, form = [700, 1500]) { const o = ctx.createOscillator(), g = ctx.createGain(); t += t0; o.type = 'sawtooth'; pitch.forEach((f, i) => (i ? o.frequency.exponentialRampToValueAtTime(f, t + (d * i) / (pitch.length - 1)) : o.frequency.setValueAtTime(f, t))); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + Math.min(0.04, d * 0.3)); g.gain.setValueAtTime(v, t + d * 0.65); g.gain.linearRampToValueAtTime(0.0001, t + d); for (const f of form) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 5; o.connect(b).connect(g); } g.connect(to); o.start(t); o.stop(t + d + 0.05); },
   };
 }
 const kid = () => 330 + R() * 170;
-export const SOUNDS = {
+export const SOUNDS: Record<string, (k: Kit) => void> = {
   // people
   giggle(k) { const f = kid(), n = 3 + Math.floor(R() * 3); for (let i = 0; i < n; i++) k.voice([f * (1.25 - i * 0.06), f * (0.95 - i * 0.05)], i * 0.12, 0.5, 0.085, [900, 2300]); },
   laugh(k) { const f = kid() * 0.75; for (let i = 0; i < 5; i++) k.voice([f * (1.2 - i * 0.05), f * (0.85 - i * 0.04)], i * 0.15, 0.6, 0.11, [800, 1300]); },
@@ -57,7 +60,7 @@ export const SOUNDS = {
 };
 
 // `near` is 0 (across the room) to 1 (nose against the glass); `pan` is left to right.
-export function play(kind, near, pan = 0) {
+export function play(kind: string, near: number, pan = 0) {
   const s = studio(); if (!s || near < 0.02 || !SOUNDS[kind] || s.ctx.state !== 'running' || busy > 22) return;
   const { ctx, out, wet } = s, g = ctx.createGain(), p = ctx.createStereoPanner(), w = ctx.createGain(), t = ctx.currentTime + 0.01;
   g.gain.value = Math.min(1, near) * 0.5; p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); w.gain.value = 0.35; g.connect(p); p.connect(out); p.connect(w).connect(wet);
@@ -65,10 +68,10 @@ export function play(kind, near, pan = 0) {
 }
 
 // Things that never stop: the river, a fire, a crowd, the wind on the mountain. Levels are 0 to 1.
-export function murmur(levels) {
+export function murmur(levels: Record<string, number>) {
   const s = studio(); if (!s) return; const { ctx, out } = s;
   if (beds?.ctx !== ctx) {
-    beds = { ctx }; const bed = (name, f, q, vol, wob, rate) => { const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); n.buffer = noiseOf(ctx); n.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; l.frequency.value = rate; lg.gain.value = wob; l.connect(lg).connect(b.frequency); g.gain.value = 0; n.connect(b).connect(g).connect(out); n.start(0, R()); l.start(); beds[name] = { g, vol }; };
+    beds = { ctx } as Beds; const bed = (name: string, f: number, q: number, vol: number, wob: number, rate: number) => { const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); n.buffer = noiseOf(ctx); n.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; l.frequency.value = rate; lg.gain.value = wob; l.connect(lg).connect(b.frequency); g.gain.value = 0; n.connect(b).connect(g).connect(out); n.start(0, R()); l.start(); beds![name] = { g, vol }; };
     bed('river', 900, 0.7, 0.1, 260, 0.7); bed('fire', 420, 0.5, 0.09, 150, 3.1); bed('crowd', 520, 2.2, 0.16, 170, 2.3); bed('wind', 380, 3, 0.14, 180, 0.13);
   }
   for (const k in levels) beds[k].g.gain.setTargetAtTime(levels[k] * beds[k].vol, ctx.currentTime, 0.4);

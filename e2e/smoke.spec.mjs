@@ -1,8 +1,8 @@
 // One whole trip through the game, as a player makes it: open the page, build a town to Christmas Eve,
 // make the link, and open that link somewhere else to find the same town.
 import { test, expect } from '@playwright/test';
-import { encode } from '../js/link.js';
-import { Town, dream, LATEST } from '../js/town.js';
+import { encode } from '../src/link.ts';
+import { Town, dream, LATEST } from '../src/town.ts';
 
 const SEED = 4242;
 

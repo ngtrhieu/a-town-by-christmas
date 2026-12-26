@@ -1,9 +1,9 @@
-import { DEFAULT_WAY, ways } from '../js/words.js';
+import { DEFAULT_WAY, ways } from '../src/words.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream, LATEST } from '../js/town.js';
-import { encode, decode, openLink } from '../js/link.js';
-import { BARS, CUTS, cutAfter, plan } from '../js/song.js';
+import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream, LATEST } from '../src/town.ts';
+import { encode, decode, openLink } from '../src/link.ts';
+import { BARS, CUTS, cutAfter, plan } from '../src/song.ts';
 
 const [H, P, I, L, T] = [0, 1, 2, 3, 4], ALL = [H, P, I, L];
 const area = (p) => Math.abs(p.reduce((s, [x, y], i) => s + x * p[(i + 1) % 4][1] - p[(i + 1) % 4][0] * y, 0)) / 2;
@@ -144,7 +144,7 @@ test('a town that did not come through is told apart from no town at all, and ev
 test('a page can open on any town, run it, shake it and touch everything', async () => {
   const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {};
-  const { World } = await import('../js/world.js');
+  const { World } = await import('../src/world.ts');
   for (const seed of [...SAMPLES, 41528, 42377]) {
     const gfx = { mesh: (d) => { assert.ok(d.every(Number.isFinite), `seed ${seed}: a broken shape`); return { n: d.length / 11 }; }, free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
     const world = new World(gfx), town = dream(seed); world.show(town, { pop: false });
@@ -177,7 +177,7 @@ test('whoever joins the song stops at the end of a phrase', () => {
 });
 
 test('a second of the same kind becomes something that goes with the first', async () => {
-  const { MODELS } = await import('../js/models.js'); await import('../js/outdoors.js'); await import('../js/districts.js'); const { REACT } = await import('../js/life.js');
+  const { MODELS } = await import('../src/models.ts'); await import('../src/outdoors.ts'); await import('../src/districts.ts'); const { REACT } = await import('../src/life.ts');
   for (const [kind, others] of Object.entries(TOGETHER)) for (const look of [kind, ...others]) { assert.ok(MODELS[look], `${look} can be drawn`); assert.ok(REACT[look], `${look} answers a tap`); if (look !== kind) assert.ok(!WONDERS.some((w) => w.id === look), `${look} is not a stamp`); }
   const t = new Town(3), flat = (i) => i >= 0 && t.land.kind[i] === 'flat', a = t.grid.findIndex((g, i) => flat(i) && g.near.filter(flat).length > 2), [b, c] = t.grid[a].near.filter(flat);
   for (const cell of [b, a, c]) t.place(cell, 3);
@@ -218,7 +218,7 @@ test('the address on the card is yours to write, and the usual one costs the lin
 });
 
 test('a card written in Chinese survives its link, and breaks its lines where Chinese does', async () => {
-  const { wrap, brush } = await import('../js/card.js'), town = dream(391, 4), card = { to: '亲爱的妈妈', from: '小明𠮷', msg: '聖誕快樂！\n我蓋了一座小鎮送給你。'.repeat(5), pic: 0, way: '外婆家\n坐雪橇去' };
+  const { wrap, brush } = await import('../src/card.ts'), town = dream(391, 4), card = { to: '亲爱的妈妈', from: '小明𠮷', msg: '聖誕快樂！\n我蓋了一座小鎮送給你。'.repeat(5), pic: 0, way: '外婆家\n坐雪橇去' };
   assert.deepEqual(decode(encode(town, card)).card, card);
   assert.equal(decode(encode(town, { to: 'Mẹ Nguyễn'.normalize('NFD') })).card.to, 'Mẹ Nguyễn'.normalize('NFC')); // some keyboards send the letters and their accents apart
   const c = { measureText: (t) => ({ width: [...t].reduce((n, ch) => n + (ch > '\u2e80' ? 2 : 1), 0) }) }, text = '亲爱的妈妈，圣诞快乐！我给你盖了一座小镇（真的很小），叫 Junctiondale。有空来玩，记得带围巾。';
@@ -231,8 +231,8 @@ test('a card written in Chinese survives its link, and breaks its lines where Ch
 });
 
 test('everything is said in three languages, and nothing is translated that is no longer said', async () => {
-  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../js/words.js'), { readFileSync, readdirSync } = await import('node:fs');
-  const code = [...readdirSync('js').filter((f) => f !== 'words.js').map((f) => `js/${f}`), 'index.html'].map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\\'/g, "'"), holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../src/words.ts'), { readFileSync, readdirSync } = await import('node:fs');
+  const code = [...readdirSync('src').filter((f) => f !== 'words.ts').map((f) => `src/${f}`), 'index.html'].map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\\'/g, "'"), holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
   assert.deepEqual(Object.keys(WORDS.zh).sort(), Object.keys(WORDS.vi).sort());
   for (const w of WONDERS) for (const s of [w.name, w.hint]) assert.ok(s in WORDS.zh, s);
   const built = ['The mountain and the river turn', 'The mountain turns', 'The river turns', 'A loop of track']; // put together from pieces
@@ -242,7 +242,7 @@ test('everything is said in three languages, and nothing is translated that is n
 });
 
 test('the dice speak each language, and what they throw fits on the card and in the link', async () => {
-  const { ideas, canned, LANGS } = await import('../js/words.js');
+  const { ideas, canned, LANGS } = await import('../src/words.ts');
   for (let seed = 0; seed < 40; seed++) {
     const town = dream(seed, 4), sets = Object.keys(LANGS).map((l) => [ideas(town, l), ways(town, l)]);
     for (const [say, go] of sets) {
@@ -255,13 +255,13 @@ test('the dice speak each language, and what they throw fits on the card and in 
 });
 
 test('a link says which language to open in', async () => {
-  const { asked, CODES } = await import('../js/words.js');
+  const { asked, CODES } = await import('../src/words.ts');
   for (const [l, code] of Object.entries(CODES)) assert.equal(asked(`?lang=${code}`), l);
   assert.equal(asked('?lang=vi'), 'vi'); assert.equal(asked('?a=1&lang=ZH-hans'), 'zh'); for (const none of ['', '?lang=', '?lang=fr', '?lang=constructor']) assert.equal(asked(none), undefined);
 });
 
 test('a town can go by a name of your own, in the link and on the card', async () => {
-  const { tidyName } = await import('../js/link.js');
+  const { tidyName } = await import('../src/link.ts');
   const town = dream(391, 4), born = town.name, before = encode(town, {});
   assert.ok(!before.includes('&n='), 'nothing extra in the link of a town that kept its name');
   for (const name of ['Lan', "Mum's Town", 'Phố của Mẹ', '圣诞小镇', 'Ngôi làng của Đức', '🎄 Town 2026']) {
@@ -276,13 +276,13 @@ test('a town can go by a name of your own, in the link and on the card', async (
 });
 
 test('everybody has something short to say, in every language', async () => {
-  const { QUIPS, quip } = await import('../js/words.js'), { readFileSync } = await import('node:fs'), life = readFileSync('js/life.js', 'utf8'), does = Object.keys(QUIPS.en).sort();
+  const { QUIPS, quip } = await import('../src/words.ts'), { readFileSync } = await import('node:fs'), life = readFileSync('src/life.ts', 'utf8'), does = Object.keys(QUIPS.en).sort();
   for (const l in QUIPS) { assert.deepEqual(Object.keys(QUIPS[l]).sort(), does); for (const [k, all] of Object.entries(QUIPS[l])) { assert.ok(all.length > 2, k); assert.equal(new Set(all).size, all.length); for (const s of all) assert.ok(s.trim() && s.length <= 28, s); } }
   for (const m of life.matchAll(/add\([`']([a-z]+)[^,]*, \(\) => (?:this\.)?(\w+)/g)) if (!['fox', 'owl', 'squirrel', 'rabbit', 'robin', 'float', 'swan', 'floes', 'fish'].includes(m[1])) assert.ok(quip(m[1], 'en'), m[1]);
 });
 
 test('presents go from one front door to another, along open plots', async () => {
-  const { errand } = await import('../js/fun.js'); let found = 0;
+  const { errand } = await import('../src/fun.ts'); let found = 0;
   for (let seed = 1; seed < 40; seed++) {
     const town = dream(seed * 13, LATEST), { grid, look } = town, roads = grid.map((_, i) => ['street', 'market', 'edge'].includes(look.looks[i])), way = errand(grid, roads, look.homes); if (!way) continue; found++;
     assert.notEqual(way.a.h, way.b.h); assert.equal(way.cells[0], way.a.j); assert.equal(way.cells.at(-1), way.b.j); assert.equal(grid[way.b.j].near[way.b.side], way.b.h);
@@ -292,7 +292,7 @@ test('presents go from one front door to another, along open plots', async () =>
 });
 
 test('playgrounds and dogs keep to empty level ground, and stay where they are while the town grows', async () => {
-  const { grounds } = await import('../js/fun.js'); let moved = 0, kept = 0, some = 0;
+  const { grounds } = await import('../src/fun.ts'); let moved = 0, kept = 0, some = 0;
   for (let seed = 1; seed < 25; seed++) {
     const whole = dream(seed * 13, LATEST), town = new Town(whole.seed, [], LATEST); let was = null;
     for (const [cell, mat] of whole.taps) {
@@ -308,7 +308,7 @@ test('playgrounds and dogs keep to empty level ground, and stay where they are w
 });
 
 test('a loop that crosses itself goes over and then under, and no slope has a step in it', async () => {
-  const { RISE, rise } = await import('../js/rail.js'); let eights = 0;
+  const { RISE, rise } = await import('../src/rail.ts'); let eights = 0;
   for (let seed = 0; seed < 40; seed++) {
     const land = new Town(seed, [], LATEST), { grid } = land, flat = new Set(plots(land, 'flat')), meet = (a, b, x) => grid[a].near.find((j) => j !== x && flat.has(j) && grid[b].near.includes(j));
     for (const x of flat) {
@@ -332,7 +332,7 @@ test('track on track: up, then gold, and links from before are left on the groun
 
 test('people walk through under the arches, never along them, and every kind of raised track can be drawn', async () => {
   const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
-  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../js/world.js');
+  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../src/world.ts');
   const gfx = { mesh: (d) => { assert.ok(d.every(Number.isFinite), 'a broken shape'); return { n: d.length / 11 }; }, free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
   let through = 0, ways = 0; for (let seed = 0; seed < 9; seed++) {
     const bare = new Town(seed, [], LATEST), { grid } = bare, flat = new Set(plots(bare, 'flat')), x = [...flat].find((i) => grid[i].near.every((j) => flat.has(j) && !grid[j].near.includes(-1))); if (x === undefined) continue;
@@ -363,7 +363,7 @@ test('a climb takes two plots, stations keep level, and a raised line beside one
 });
 
 test('the train keeps to the rails, also when they are raised while it is running', async () => {
-  const { Life } = await import('../js/life.js'); let ran = 0;
+  const { Life } = await import('../src/life.ts'); let ran = 0;
   for (let seed = 0; seed < 24; seed++) {
     const whole = dream(seed, LATEST), town = new Town(whole.seed, [], LATEST), world = { town, time: 0, stock: () => ({}) }, life = new Life(world);
     for (const [cell, mat] of whole.taps) {
@@ -376,7 +376,7 @@ test('the train keeps to the rails, also when they are raised while it is runnin
 
 test('passengers wait on their own platform and never across the track, however the line is changed around them', async () => {
   const ink = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => {}), set: () => true });
-  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../js/world.js');
+  globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) }; globalThis.Path2D = class {}; const { World } = await import('../src/world.ts');
   const gfx = { mesh: (d) => ({ n: d.length / 11 }), free() {}, setPlaque() {}, paint: () => ({}), lamps: { data: new Float32Array(4800), n: 0, max: 600 }, points: { data: new Float32Array(72000), n: 0, max: 9000 } };
   let z = 7, halts = 0, raised = 0; const some = (n) => { z = (z * 1103515245 + 12345) & 0x7fffffff; return (z >> 8) % n; }, turn = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
   for (let run = 0; run < 60 && halts < 60; run++) {
@@ -396,7 +396,7 @@ test('passengers wait on their own platform and never across the track, however 
 });
 
 test('what floats up after a build is short, in every language', async () => {
-  const { CHEERS, LANGS, WORDS } = await import('../js/words.js'), words = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  const { CHEERS, LANGS, WORDS } = await import('../src/words.ts'), words = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   const long = { // the number itself is not counted, nor is punctuation
     en: [6, words], zh: [10, (s) => s.match(/\p{L}/gu)?.length ?? 0],
     vi: [9, (s) => words(s.replace(/Noel/g, 'No el').replace(/Jingle/g, 'Jin gle'))],

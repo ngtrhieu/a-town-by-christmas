@@ -1,7 +1,14 @@
 // Everything the game says, in three languages. The English is the key, so the code reads as it always did, and whatever has no translation is still said.
 // What people write themselves is theirs, and so are the names of towns: neither is ever translated.
-export const LANGS = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
-const ZH = {
+export const LANGS: Record<Lang, string> = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
+import type { Town } from './town.ts';
+
+export type Lang = 'en' | 'zh' | 'vi';
+// What fills the {blanks} of a line: words, numbers, or a line of its own.
+export type Vars = Record<string, string | number | Said>;
+export interface Said { key: string; vars?: Vars }
+
+const ZH: Record<string, string> = {
   // the page
   'A Town by Christmas': '圣诞小镇', 'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.': '这座小镇已经有人建好了。摇一摇雪花球，从头开始，用圣诞节前的二十四天建一座你自己的小镇。',
   'Shake it.': '摇一摇。', 'Grab it and drag hard, back and forth, three times.': '抓住它，用力来回拖动三次。', 'Shake your phone, or drag hard back and forth, three times.': '摇摇手机，或者用力来回拖动三次。',
@@ -50,7 +57,7 @@ const ZH = {
   'The Railway Bridge': '铁路桥', 'The railway does not get its feet wet.': '铁路可不想弄湿脚。', 'The Crossing': '铁轨交叉口', 'Two lines, one plot, four ways out.': '两条线，一块地，四个出口。', 'The Round Trip': '环游一圈', 'Bring the railway back to where it began.': '让铁路回到它出发的地方。', 'The Christmas Express': '圣诞特快', 'The Viaduct': '高架铁路', 'Lay track on track, and up it goes.': '铁轨上再铺一层，火车就上了桥。', 'The Shops Under the Arches': '桥洞小店', 'A house beneath the raised railway.': '在高架铁路下面盖座房子。', 'The Station in the Sky': '空中车站', 'Raise the track, and the platform goes with it.': '铁轨升高，站台也跟着升高。', 'The Treetop Line': '树梢线', 'Raise the track among the trees.': '让铁轨从树梢间穿过。', 'The Frozen Falls': '冰瀑布', 'Pour ice from the raised railway.': '从高架铁路上浇下冰来。', 'The Flyover': '立体交叉', 'Where two lines cross, lift one over the other.': '两条线相交的地方，让一条从另一条上面过去。', 'Three layers of track. The last one is gold.': '铺三层铁轨，最后一层是金的。',
 };
 // Said the way somebody would say it there and then, rather than as the English has it. The cards avoid "I" and "you", because in Vietnamese those depend on who is writing to whom.
-const VI = {
+const VI: Record<string, string> = {
   // how many builds are left
   '{n} builds left': 'Còn {n} lượt xây', 'Last build': 'Lượt cuối', '{n} left': 'Còn {n} lượt', 'Last build, make it count.': 'Lượt cuối rồi, chơi lớn đi!', 'Merry Christmas!': 'Giáng sinh vui vẻ!', 'Every day you get two builds, morning and evening. Christmas Eve is the last.': 'Mỗi ngày bạn có hai lượt xây, sáng và tối. Đêm Giáng sinh là ngày cuối.',
   // a link that cannot be read
@@ -92,64 +99,66 @@ const VI = {
   'The Railway Bridge': 'Cầu đường sắt', 'The railway does not get its feet wet.': 'Tàu hỏa muốn qua sông mà không bị ướt.', 'The Crossing': 'Ngã tư đường ray', 'Two lines, one plot, four ways out.': 'Hai đường ray, một ô đất, bốn ngả đi.', 'The Round Trip': 'Chuyến tàu vòng quanh', 'Bring the railway back to where it began.': 'Cho đường ray chạy một vòng rồi về lại chỗ cũ.', 'The Christmas Express': 'Tàu tốc hành Giáng sinh',
   'The Viaduct': 'Cầu cạn', 'Lay track on track, and up it goes.': 'Đặt thêm một lớp đường ray, tàu sẽ chạy trên cao.', 'The Shops Under the Arches': 'Tiệm dưới gầm cầu', 'A house beneath the raised railway.': 'Dựng một ngôi nhà dưới đường ray trên cao.', 'The Station in the Sky': 'Nhà ga trên cao', 'Raise the track, and the platform goes with it.': 'Nâng đường ray lên, sân ga cũng lên theo.', 'The Treetop Line': 'Chuyến tàu trên ngọn cây', 'Raise the track among the trees.': 'Nâng đường ray lên giữa hàng cây.', 'The Frozen Falls': 'Thác băng', 'Pour ice from the raised railway.': 'Đổ băng xuống từ đường ray trên cao.', 'The Flyover': 'Cầu vượt', 'Where two lines cross, lift one over the other.': 'Ở chỗ hai đường ray cắt nhau, cho một đường vượt lên trên.', 'Three layers of track. The last one is gold.': 'Ba lớp đường ray, lớp cuối cùng bằng vàng.',
 };
-export const WORDS = { en: {}, zh: ZH, vi: VI };
+export const WORDS: Record<Lang, Record<string, string>> = { en: {}, zh: ZH, vi: VI };
 
 const page = typeof document !== 'undefined';
-export const CODES = { en: 'en', zh: 'zh', vi: 'vn' }; // as links have it: ?lang=vn
-export const asked = (search) => { const l = new URLSearchParams(search).get('lang')?.slice(0, 2).toLowerCase(); return Object.keys(LANGS).find((k) => k === l || CODES[k] === l); };
-const first = () => { // what the link asks for, or what was chosen last time, or else what the browser is in
-  if (!page) return 'en'; const l = asked(location.search); if (l) return l; try { const was = JSON.parse(localStorage.getItem('atbc.lang')); if (LANGS[was]) return was; } catch { /* private window */ }
-  return (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => LANGS[l]) ?? 'en';
+export const CODES: Record<Lang, string> = { en: 'en', zh: 'zh', vi: 'vn' }; // as links have it: ?lang=vn
+export const asked = (search: string) => { const l = new URLSearchParams(search).get('lang')?.slice(0, 2).toLowerCase(); return (Object.keys(LANGS) as Lang[]).find((k) => k === l || CODES[k] === l); };
+const first = (): Lang => { // what the link asks for, or what was chosen last time, or else what the browser is in
+  if (!page) return 'en'; const l = asked(location.search); if (l) return l; try { const was = JSON.parse(localStorage.getItem('atbc.lang')!); if (LANGS[was as Lang]) return was; } catch { /* private window */ }
+  return (navigator.languages ?? [navigator.language]).map((l) => l.slice(0, 2).toLowerCase() as Lang).find((l) => LANGS[l]) ?? 'en';
 };
 export let lang = first();
-export const missed = new Set(); // for the tests: said in English for want of a translation
-export function t(key, vars) { // `vars` may hold phrases of their own, as say() makes them
+export const missed = new Set<string>(); // for the tests: said in English for want of a translation
+export function t(key: string, vars?: Vars | null): string { // `vars` may hold phrases of their own, as say() makes them
   if (lang !== 'en' && key && !(key in WORDS[lang])) missed.add(key);
-  return (WORDS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => { const v = vars?.[k]; return v?.key ? t(v.key, v.vars) : v ?? ''; });
+  return (WORDS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => { const v = vars?.[k]; return (v as Said)?.key ? t((v as Said).key, (v as Said).vars) : (v ?? '') as string; });
 }
-export const say = (key, vars) => ({ key, vars });
+export const say = (key: string, vars?: Vars): Said => ({ key, vars });
 
 // Put words somewhere and remember where, so that they can be said again in another language.
 // `where`: 'text', 'serif' (text that may hold somebody's name) or the name of an attribute.
-const said = new Map();
-export function put(e, key, vars, where = 'text') { if (!said.has(e)) said.set(e, {}); said.get(e)[where] = [key, vars]; write(e, where, key, vars); }
-function write(e, where, key, vars) {
-  const s = t(key, vars); if (where !== 'text' && where !== 'serif') { e.setAttribute(where, s); return; }
-  if (e.nodeType === 3) e.nodeValue = e.nodeValue.replace(/\S(.*\S)?/s, () => s); else e.textContent = s;
-  if (where === 'serif') { const odd = VIET.test(s) && lang !== 'vi'; e.style.fontFamily = odd ? PRINT.vi : ''; if (odd) fetchFont('vi'); }
+type Line = [key: string, vars?: Vars | null];
+const said = new Map<Node, Record<string, Line>>();
+export function put(e: Node, key: string, vars?: Vars | null, where = 'text') { if (!said.has(e)) said.set(e, {}); said.get(e)![where] = [key, vars]; write(e, where, key, vars); }
+function write(e: Node, where: string, key: string, vars?: Vars | null) {
+  const s = t(key, vars); if (where !== 'text' && where !== 'serif') { (e as Element).setAttribute(where, s); return; }
+  if (e.nodeType === 3) e.nodeValue = e.nodeValue!.replace(/\S(.*\S)?/s, () => s); else e.textContent = s;
+  if (where === 'serif') { const odd = VIET.test(s) && lang !== 'vi'; (e as HTMLElement).style.fontFamily = odd ? PRINT.vi : ''; if (odd) fetchFont('vi'); }
 }
-export function gather(root) { // what is on the page to begin with
-  const walk = document.createTreeWalker(root, 4); for (let n; (n = walk.nextNode());) { const key = n.nodeValue.trim(); if (key in ZH) said.set(n, { text: [key] }); }
-  for (const a of ['aria-label', 'placeholder', 'data-say']) for (const e of root.querySelectorAll(`[${a}]`)) if (e.getAttribute(a) in ZH) said.set(e, { ...said.get(e), [a]: [e.getAttribute(a)] });
+export function gather(root: ParentNode) { // what is on the page to begin with
+  const walk = document.createTreeWalker(root, 4); for (let n; (n = walk.nextNode());) { const key = n.nodeValue!.trim(); if (key in ZH) said.set(n, { text: [key] }); }
+  for (const a of ['aria-label', 'placeholder', 'data-say']) for (const e of root.querySelectorAll(`[${a}]`)) if (e.getAttribute(a)! in ZH) said.set(e, { ...said.get(e), [a]: [e.getAttribute(a)!] });
 }
-export function speak(l) { lang = l; document.documentElement.lang = LANGS[l]; document.title = t('A Town by Christmas'); for (const [e, all] of said) for (const where in all) write(e, where, ...all[where]); }
+export function speak(l: Lang) { lang = l; document.documentElement.lang = LANGS[l]; document.title = t('A Town by Christmas'); for (const [e, all] of said) for (const where in all) write(e, where, ...all[where]); }
 
 // ---------- letters to write them with ----------
 // The printed letters have no ắ or ợ, and half a word in each looks broken, so Vietnamese is printed in a face of its own.
 const VIET = /[\u0100-\u1fff]/; export const KAI = 'LXGW WenKai TC', PRINT = { en: `"Averia Serif Libre", "Noto Serif SC", "${KAI}", "Kaiti SC", "KaiTi", Georgia, serif`, vi: '"Lora", Georgia, "Noto Serif", serif' };
-export const typeface = (text) => (VIET.test(text) ? PRINT.vi : PRINT.en);
-export const SIGN = { zh: '"ZCOOL KuaiLe", "LXGW WenKai TC", sans-serif', vi: '"Baloo 2", "Arial Rounded MT Bold", sans-serif' }; // for the title, and the front of the binder
-export const signed = (text) => (/[\u2e80-\u9fff\uf900-\ufaff]/.test(text) ? SIGN.zh : SIGN.vi); // for a name somebody wrote
-export const LOGO = { en: [['A Town', 34, 92], ['by', 160, 50], ['Christmas', 244, 88]], zh: [['圣诞', 36, 132], null, ['小镇', 206, 132]], vi: [['Thị Trấn', 62, 92], null, ['Giáng Sinh', 226, 80]] };
-const sheets = {}, css = (q) => (sheets[q] ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?${q}&display=swap`, onload: done, onerror: fail }))));
+export const typeface = (text: string) => (VIET.test(text) ? PRINT.vi : PRINT.en);
+export const SIGN: Partial<Record<Lang, string>> = { zh: '"ZCOOL KuaiLe", "LXGW WenKai TC", sans-serif', vi: '"Baloo 2", "Arial Rounded MT Bold", sans-serif' }; // for the title, and the front of the binder
+export const signed = (text: string) => (/[\u2e80-\u9fff\uf900-\ufaff]/.test(text) ? SIGN.zh : SIGN.vi); // for a name somebody wrote
+export const LOGO: Record<Lang, ([text: string, y: number, size: number] | null)[]> = { en: [['A Town', 34, 92], ['by', 160, 50], ['Christmas', 244, 88]], zh: [['圣诞', 36, 132], null, ['小镇', 206, 132]], vi: [['Thị Trấn', 62, 92], null, ['Giáng Sinh', 226, 80]] };
+const sheets: Record<string, Promise<unknown>> = {}, css = (q: string) => (sheets[q] ??= new Promise((done, fail) => document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?${q}&display=swap`, onload: done, onerror: fail }))));
 export const kai = () => css(`family=${KAI.replace(/ /g, '+')}`);
 // Everything a language needs before it can be drawn in a picture; on the page the browser sees to that itself.
-export function fetchFont(l = lang) {
-  if (l === 'en' || !page) return Promise.resolve(); const signs = [...LOGO[l].filter(Boolean).map((x) => x[0]), WORDS[l].Stamps].join(''), only = [...new Set(signs)].join('');
-  const drawn = ['Greetings from', 'where every day of Advent built something', 'NOËL 24', 'You'].map((k) => WORDS[l][k]).join('') + JSON.stringify([1, 2].map((n) => Object.values(TALLY[l]).map((f) => f(n, n, n, n, n))));
+export function fetchFont(l = lang): Promise<unknown> {
+  if (l === 'en' || !page) return Promise.resolve(); const signs = [...LOGO[l].filter(Boolean).map((x) => x![0]), WORDS[l].Stamps].join(''), only = [...new Set(signs)].join('');
+  const drawn = ['Greetings from', 'where every day of Advent built something', 'NOËL 24', 'You'].map((k) => WORDS[l][k]).join('') + JSON.stringify([1, 2].map((n) => (Object.values(TALLY[l]) as ((...n: number[]) => string)[]).map((f) => f(n, n, n, n, n))));
   return Promise.all(l === 'zh' ? [kai().then(() => document.fonts.load(`20px "${KAI}"`, drawn)), css('family=Noto+Serif+SC:wght@400;700').then(() => Promise.all([400, 700].map((w) => document.fonts.load(`${w} 20px "Noto Serif SC"`, drawn)))), css(`family=ZCOOL+KuaiLe&text=${encodeURIComponent(only)}`).then(() => document.fonts.load('20px "ZCOOL KuaiLe"', only))]
     : [css('family=Lora:wght@400;700').then(() => Promise.all([400, 700].map((w) => document.fonts.load(`${w} 20px Lora`, drawn)))), document.fonts.load('20px Mynerve', drawn), css(`family=Baloo+2:wght@800&text=${encodeURIComponent(only)}`).then(() => document.fonts.load('800 20px "Baloo 2"', only))].map((p) => p.catch(() => {}))).catch(() => {});
 }
 
 // And what a name needs that somebody wrote, or null if the letters are all at hand. Whole faces, which come in slices: asking for the letters alone would tell the name to whoever serves them.
-export function fetchName(name) {
-  const text = name + name.toUpperCase(), load = (q, font) => css(q).then(() => document.fonts.load(font, text)); if (!/[^A-Za-z '’.!-]/.test(name)) return null;
+export function fetchName(name: string) {
+  const text = name + name.toUpperCase(), load = (q: string, font: string) => css(q).then(() => document.fonts.load(font, text)); if (!/[^A-Za-z '’.!-]/.test(name)) return null;
   return Promise.all([...(/[\u2e80-\uffef]/.test(name) ? [load('family=ZCOOL+KuaiLe', '20px "ZCOOL KuaiLe"'), kai().then(() => document.fonts.load(`700 20px "${KAI}"`, text))] : []), load('family=Baloo+2:wght@800', '800 20px "Baloo 2"'), ...(VIET.test(name) ? [load('family=Lora:wght@400;700', '700 20px Lora')] : [])].map((p) => p.catch(() => {})));
 }
 
 // ---------- the small print on the card ----------
-const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-export const TALLY = {
+const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+interface Tally { front: (wonders: number, souls: number) => string; made: (h: number, p: number, i: number, l: number, r: number, first?: boolean) => string; found: (n: number, of: number) => string }
+export const TALLY: Record<Lang, Tally> = {
   en: { front: (w, s) => `${plural(w, 'wonder')}, ${plural(s, 'soul')}, 24 days`, made: (h, p, i, l, r, first) => `Made of ${plural(h, 'house')}, ${plural(p, 'pine')}, ${plural(i, 'piece')} of ice${first ? ' and' : ','} ${plural(l, 'light')}${r ? ` and ${plural(r, 'length')} of track` : ''}.`, found: (n, of) => `${n} of ${of} wonders found. Silent Night arranged by the town.` },
   zh: { front: (w, s) => `${w} 处奇观，${s} 位居民，24 天`, made: (h, p, i, l, r) => `用了 ${h} 座房子、${p} 棵松树、${i} 块冰、${l} 盏灯${r ? `和 ${r} 段铁轨` : ''}。`, found: (n, of) => `找到 ${n} / ${of} 处奇观。《平安夜》由全镇编曲。` },
   vi: { front: (w, s) => `${w} kỳ quan, ${s} cư dân, 24 ngày`, made: (h, p, i, l, r) => `Xây từ ${h} ngôi nhà, ${p} cây thông, ${i} khối băng, ${l} ngọn đèn${r ? ` và ${r} đoạn đường ray` : ''}.`, found: (n, of) => `Đã tìm thấy ${n}/${of} kỳ quan. Cả thị trấn cùng hát “Đêm thánh vô cùng”.` },
@@ -161,7 +170,7 @@ export const DEFAULT_MSG = 'I built you a town for Christmas. Come and visit whe
 export const OPENING = { en: DEFAULT_MSG, zh: '我为你建了一座圣诞小镇。随时来玩，记得带围巾。', vi: 'Một thị trấn Giáng sinh xây riêng để tặng đây. Rảnh thì ghé chơi nhé, nhớ quàng khăn kẻo lạnh.' };
 // Where it is going, if you would rather not say: anywhere a sleigh can find.
 export const DEFAULT_WAY = 'wherever you are tonight\nby sleigh';
-const WAYS = { // the first is what it says until somebody changes it
+const WAYS: Record<Lang, (name: string) => string[]> = { // the first is what it says until somebody changes it
   en: (name) => [DEFAULT_WAY, 'the warm end of the sofa\nby reindeer', 'the house with the lights on\ndown the chimney, please', 'somewhere under a blanket\nby very small train', 'the kitchen, near the biscuits\nby snowball', `two hills over from ${name}\nby ski`,
     'the chair by the window\nby robin', 'wherever the kettle is\nurgent', 'your pillow\nbefore midnight', 'the far side of the snow\nby owl, signed for', 'the top of the stairs\nmind the presents', 'exactly where you are\nno rush', 'the last mince pie\nby hand',
     'under the tree, left side\nby toboggan', 'the queue for hot chocolate\nby hand, do not spill', 'your warmest coat\nleft pocket', 'the last train home\nwindow seat', 'the quiet end of the party\nby secret tunnel', 'behind the pile of socks\nby brave volunteer', 'the office, if you must\nplease go home', 'Grandma\'s table\nbefore the pudding',
@@ -175,7 +184,7 @@ const WAYS = { // the first is what it says until somebody changes it
     'cửa ra máy bay số 24\nvừa chạy vừa giao', 'bên kia bán cầu\nđi khinh khí cầu cho thong thả', 'trước cửa nhà\ngõ hai tiếng rồi trốn', 'chỗ nào có bánh kem\ngiao gấp kẻo hết', `sát vách ${name}\nđi bộ năm phút`, 'dưới ngôi sao sáng nhất\nnhờ người tuyết chuyển'],
 };
 // Each language has its own, written for the people who speak it: they are not translations of one another, and need not be as many.
-const IDEAS = { // for anybody, and then what only some towns can say
+const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only: Record<string, string>]> = { // for anybody, and then what only some towns can say
   en: (name, souls) => [['The snow is deep, the cocoa is hot, and nobody can find the other glove. Wish you were here.', `${name} is open for Christmas. Turn up whenever you like. Somebody will put the kettle on.`, 'I made you somewhere to go when it all gets too loud. Shake gently.',
     'A whole town, and not one parking space. Merry Christmas.', `It took twenty-four days to build ${name}, and I thought of you on most of them.`, 'Hold this up to your ear. Those are the carol singers.', `If you get lost in ${name}, follow the music.`, 'No deadlines here. Only snow. Come and do nothing with me.', 'Merry Christmas! Please do not feed the snowmen.', 'I would have sent socks, but the town was more fun to make.',
     'Everyone here has a scarf, a lamp and an opinion about gravy. You would fit right in.', 'I have checked the whole town twice. The only thing missing is you.', 'Put your feet up. The snow will do the rest.', 'It is always the day before Christmas in here. Come back whenever you need one.', 'The post office is shut, so I am sending the whole town instead.',
@@ -196,22 +205,22 @@ const IDEAS = { // for anybody, and then what only some towns can say
     'Hẹn rồi đấy nhé: Noel năm sau gặp nhau ngoài đời, không gặp qua thiệp nữa.'], {
     crowd: `Cả ${souls} người ở ${name} cùng gửi lời chúc Giáng sinh. Ồn ào mà vui lắm!`, train: `Tàu về ${name} tối nay vẫn còn chỗ, khỏi lo hết vé.`, fire: 'Lửa trại nhóm xong rồi, chỉ thiếu người nướng khoai cùng thôi.', ski: 'Lên núi trượt tuyết không? Không biết trượt thì ngồi cáp treo ngắm cảnh cũng được.', bath: 'Trời thì lạnh, suối thì nóng. Ngâm mình một lát là quên hết deadline.' }],
 };
-export const ways = (town, l = lang) => WAYS[l](town.name);
-export function ideas(town, l = lang) {
-  const [any, only] = IDEAS[l](town.name, town.population), has = (...ids) => ids.some((id) => town.look.wonders.has(id));
-  const holds = { crowd: town.population > 1, train: has('railway'), fire: has('bonfire'), ski: has('skilift', 'cablecar', 'lodge', 'hotel'), bath: has('spring') };
+export const ways = (town: Town, l = lang) => WAYS[l](town.name);
+export function ideas(town: Town, l = lang) {
+  const [any, only] = IDEAS[l](town.name, town.population), has = (...ids: string[]) => ids.some((id) => town.look.wonders.has(id));
+  const holds: Record<string, boolean> = { crowd: town.population > 1, train: has('railway'), fire: has('bonfire'), ski: has('skilift', 'cablecar', 'lodge', 'hotel'), bath: has('spring') };
   return [...any, ...Object.keys(only).filter((k) => holds[k]).map((k) => only[k])];
 }
 // Said out loud, in a bubble: short, and to do with whatever they are up to. `any` goes with everything but the last few.
 // What floats up now and then in place of the number of builds left ({n}). Each language has lines of its own rather than translations.
 // Short enough to read at a glance, and to fit on one line of a small phone: npm test knows how short.
-export const CHEERS = {
+export const CHEERS: Record<Lang, string[]> = {
   en: ['{n} left. Cocoa break?', '{n} left. Forgot the log cake?', '{n} left. The snow is settling in.', "{n} to go. Someone's humming carols.", "{n} left. The kettle's on.", "{n} left. Santa's checking his list.", '{n} to go. Smells like gingerbread.', '{n} left. Mind the reindeer.', "{n} left. The postman's running late.", '{n} left. Hang one more wreath?',
     'Jingle all the way.', 'Snowman approves.', 'Lights on, chimney warm.', 'Bells in the distance.', 'Fresh snow overnight.', 'Elves are impressed.', 'Cosy little town.', 'Sleigh bells soon.', 'Stockings are hung.', 'Almost Christmas Eve.'],
   zh: ['还剩 {n} 次，来杯热可可？', '还剩 {n} 次，树根蛋糕呢？', '还剩 {n} 次，稳住！', '还剩 {n} 次，再挂个花环？', '还剩 {n} 次，不慌。', '雪下得正好。', '有人在哼圣诞歌。', '麋鹿已经在排队了。', '邻居都看呆了。', '小镇越来越像样了。', '冷得想吃火锅。', '圣诞老人在查名单。', '烟花在等着呢。', '平安夜快到了。'],
   vi: ['Còn {n} lượt. Nghỉ tay uống trà gừng?', 'Còn {n} lượt. Quên bánh khúc cây rồi à?', 'Còn {n} lượt, ông già Noel đang đếm.', 'Còn {n} lượt. Thêm cây thông nữa?', 'Còn {n} lượt, từ từ thôi.', 'Tuyết rơi êm quá ha.', 'Phố nhỏ mà có võ.', 'Tuần lộc đang xếp hàng.', 'Ai đó vừa hát Jingle Bells.', 'Lạnh thế này phải có nồi lẩu.', 'Hàng xóm khen nức nở.', 'Chuông nhà thờ ngân xa.', 'Đẹp quá, chụp hình liền!'],
 };
-export const QUIPS = {
+export const QUIPS: Record<Lang, Record<string, string[]>> = {
   en: { any: ['Merry Christmas!', 'Woo!', 'Yay!', 'Hello!', 'So much snow!', 'Best day ever!'], walk: ['Hello there!', 'Lovely weather!', 'Mind the ice!', 'Is that cocoa I smell?', 'Good to see you!', 'Happy holidays!', 'Nice scarf!', 'Off to the shops!'], fight: ['Got you!', 'Missed me!', 'Incoming!', 'Right on the hat!', 'No fair!', 'Take cover!'], doors: ['Trick or... no, wrong day!', 'Any biscuits?', 'Next house!', 'Wait for me!', 'Knock knock!'], chase: ["Can't catch me!", 'You are it!', 'Faster!', 'I am so dizzy!'], dance: ['And around we go!', 'Hold hands!', 'Wheee!', 'One more time!'], carol: ['Fa la la la la!', 'La la laaa!', 'All together now!', 'Silent night...', 'Ahem. From the top!'], lighter: ['Let there be light!', 'One more lamp to go!', 'Good evening!'],
     ski: ['Wahoo!', 'Coming through!', 'Which one is the brake?', 'Pizza! Pizza!', 'Again!'], sled: ['Wheee!', 'Lean left!', 'Hold on tight!', 'Out of the way!'], jump: ['I can fly!', 'Geronimo!', 'Do not look down!', 'Ten out of ten!'], skate: ['Look, no hands!', 'Whoops!', 'Watch me spin!', 'I meant to do that!'], wait: ['Here it comes!', 'Is this the queue?', 'Window seat, please!', 'All aboard!', 'Two minutes late!'],
     play: ['Higher! Higher!', 'My turn!', 'Watch this!', 'Whoo!', 'Push me!', 'Again, again!'], fetch: ['Fetch!', 'Good dog!', 'Go get it!', 'Bring it back!', 'Who is a good dog?'], porter: ['Special delivery!', 'Do not shake it!', 'Is it for me?', 'Heavy!', 'No peeking!', 'I cannot see a thing!'],
@@ -228,8 +237,8 @@ export const QUIPS = {
     dog: ['Gâu!', 'Gâu gâu!', 'Bóng! Bóng!', 'Ném nữa đi!', '(vẫy đuôi)'], train: ['Tu tu!', 'Xình xịch!', 'Lên tàu thôi!'], sleigh: ['Hô hô hô!', 'Giáng sinh an lành!', 'Bay nào!'], shake: ['Ối!', 'Động đất!', 'Bám chắc vào!', 'Lại nữa hả?', 'Cái mũ của tôi!'],
     home: ['Vào đi, cửa mở mà!', 'Ai đó?', 'Vào uống trà nóng nè!', 'Ra liền!'], market: ['Hạt dẻ nóng đây!', 'Bánh gừng mới ra lò!', 'Mua một tặng một!', 'Ăn thử đi!'], ride: ['Hú!', 'Đã quá!', 'Đi nữa đi!', 'Thấy nhà mình kìa!'], bath: ['Đã quá...', 'Năm phút nữa thôi!', 'Ấm ghê!'], fire: ['Ăn khoai nướng không?', 'Ấm quá!', 'Lại đây sưởi nè!', 'Kể chuyện đi!'], school: ['Suỵt!', 'Khỏi làm bài tập!', 'Nghỉ lễ chưa vậy?'] },
 };
-const LIKE = { lift: 'ski', cable: 'ski' }, ALONE = new Set(['dog', 'train', 'sleigh', 'shake', 'home', 'market', 'bath', 'school', 'fire']), lately = [];
-export function quip(does, l = lang) { // nothing anybody has said just now
+const LIKE: Record<string, string> = { lift: 'ski', cable: 'ski' }, ALONE = new Set(['dog', 'train', 'sleigh', 'shake', 'home', 'market', 'bath', 'school', 'fire']), lately: string[] = [];
+export function quip(does: string, l = lang) { // nothing anybody has said just now
   const k = LIKE[does] ?? does, own = QUIPS[l][k]; if (!own) return ''; const from = !ALONE.has(k) && Math.random() < 0.25 ? QUIPS[l].any : own, fresh = from.filter((x) => !lately.includes(x)), s = (fresh.length ? fresh : from)[Math.floor(Math.random() * (fresh.length || from.length))]; lately.push(s); if (lately.length > 12) lately.shift(); return s;
 }
-export const canned = (town, text) => Object.keys(LANGS).some((l) => ideas(town, l).includes(text)); // thrown by the dice, in whatever language
+export const canned = (town: Town, text: string) => (Object.keys(LANGS) as Lang[]).some((l) => ideas(town, l).includes(text)); // thrown by the dice, in whatever language

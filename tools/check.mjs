@@ -1,7 +1,7 @@
 // Everything the page loads must load. Without running the game (it needs a browser), this checks that:
 //   - every file index.html and style.css point at is there,
 //   - every module parses, every import finds its file, and every name imported is exported.
-// The unit tests never import main.js or render.js, so a typo there would otherwise reach players.
+// It looks at the built site, _site/, which is what players get: build it first, as npm run check does.
 //
 //   node --experimental-vm-modules --disable-warning=ExperimentalWarning tools/check.mjs [site folder]
 import vm from 'node:vm';
@@ -9,7 +9,7 @@ import { readFile, readdir, access } from 'node:fs/promises';
 import { resolve, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(process.argv[2] ?? fileURLToPath(new URL('../_site', import.meta.url)));
 const SITE = 'https://ngtrhieu.github.io/a-town-by-christmas/';
 const problems = [];
 const exists = (p) => access(p).then(() => true, () => false);

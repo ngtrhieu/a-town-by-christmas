@@ -1,6 +1,6 @@
 // How many builds are left: on the tray at any moment, and floating up from every build.
 import { test, expect } from '@playwright/test';
-import { CHEERS } from '../js/words.js';
+import { CHEERS } from '../src/words.ts';
 
 const LINES = Object.values(CHEERS).flat(), TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 const SLOW = { timeout: 60_000 }; // a CI machine may take seconds over a frame, and longer over a stamp

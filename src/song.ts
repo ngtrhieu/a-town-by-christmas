@@ -1,45 +1,50 @@
 // "Silent Night" (Franz Xaver Gruber, 1818) is twenty-four bars long. So is Advent.
 // While you build, the accompaniment plays softly and each new building takes up the tune to the end
 // of a phrase. The finished town is the arrangement: each day's bar goes to whatever was built that day.
-// The lever on the stand sets how loud all of it is, the sounds of the town (sounds.js) included.
+// The lever on the stand sets how loud all of it is, the sounds of the town (sounds.ts) included.
+
+type Note = [pitch: number, at: number, beats: number];
+export interface Bar { notes: Note[]; chord: number[] }
+type Cast = number[][] | null; // the voices of each bar, the leader first
+interface Run { at: number; bus: GainNode; bed: GainNode; cast: Cast; loud: number; next: number; until: number[] }
 
 const C4 = 60, D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77;
 const C = [48, 55, 60, 64], F = [53, 57, 60, 65], G = [43, 55, 59, 62], G7 = [43, 53, 59, 62];
-const night = [[G4, 0, 1.5], [A4, 1.5, 0.5], [G4, 2, 1]], hold = [[E4, 0, 3]];
-const round = [[A4, 0, 2], [A4, 2, 1]], tender = [[C5, 0, 1.5], [B4, 1.5, 0.5], [A4, 2, 1]];
-export const BARS = [
+const night: Note[] = [[G4, 0, 1.5], [A4, 1.5, 0.5], [G4, 2, 1]], hold: Note[] = [[E4, 0, 3]];
+const round: Note[] = [[A4, 0, 2], [A4, 2, 1]], tender: Note[] = [[C5, 0, 1.5], [B4, 1.5, 0.5], [A4, 2, 1]];
+export const BARS: Bar[] = ([
   [night, C], [hold, C], [night, C], [hold, C],
   [[[D5, 0, 2], [D5, 2, 1]], G], [[[B4, 0, 3]], G7], [[[C5, 0, 2], [C5, 2, 1]], C], [[[G4, 0, 3]], C],
   [round, F], [tender, F], [night, C], [hold, C],
   [round, F], [tender, F], [night, C], [hold, C],
   [[[D5, 0, 2], [D5, 2, 1]], G], [[[F5, 0, 1.5], [D5, 1.5, 0.5], [B4, 2, 1]], G7], [[[C5, 0, 3]], C], [[[E5, 0, 3]], C],
   [[[C5, 0, 1], [G4, 1, 1], [E4, 2, 1]], C], [[[G4, 0, 1.5], [F4, 1.5, 0.5], [D4, 2, 1]], G7], [[[C4, 0, 3]], C], [[[C5, 0, 3]], C],
-].map(([notes, chord]) => ({ notes, chord }));
+] as [Note[], number[]][]).map(([notes, chord]) => ({ notes, chord }));
 
 export const BEAT = 0.44;
 export const BAR = BEAT * 3;
 
 const LEVELS = [0, 0.3, 0.8]; // off, low, high
-let ctx, out, wet, choir, volume = 2, off = 0, wait = null;
+let ctx!: BaseAudioContext, out!: GainNode, wet!: ConvolverNode, choir!: GainNode, volume = 2, off = 0, wait: { at: number; level: number; cast: Cast } | null = null; // the first four are empty until there is sound
 export const studio = () => ctx && { ctx, out, wet };
 
 // Browsers start sound only from inside a tap, and Safari is strict about it. Until one has really started, `raw` waits
 // and `ctx` stays empty: the clock runs on, the band waits, and whatever was meant for this very moment is kept for half a second.
-let raw = null, soonest = [];
+let raw: AudioContext | null = null, soonest: [number, () => void][] = [];
 export const awake = () => raw?.state === 'running';
-export const soon = (fn) => { if (ctx) fn(); else if (raw) soonest.push([performance.now(), fn]); };
-export const events = { wake: null };
-export function wake(own, eager) { // `own` lets a test bring an offline context; `eager` asks before anybody has touched anything, which some browsers allow
+export const soon = (fn: () => void) => { if (ctx) fn(); else if (raw) soonest.push([performance.now(), fn]); };
+export const events: { wake: (() => void) | null } = { wake: null };
+export function wake(own?: BaseAudioContext | null, eager?: boolean) { // `own` lets a test bring an offline context; `eager` asks before anybody has touched anything, which some browsers allow
   if (own) { build(own, true); return; }
   if (!raw) { if (!eager && navigator.userActivation && !navigator.userActivation.hasBeenActive) return; raw = new AudioContext(); raw.onstatechange = up; }
   if (raw.state !== 'running' && !document.hidden) raw.resume().then(up, () => {}); // an iPhone also calls it 'interrupted', after a phone call
   up();
 }
 function up() {
-  if (awake() && !ctx) { build(raw); const now = performance.now(); for (const [t, fn] of soonest.splice(0)) if (now - t < 500) fn(); }
+  if (awake() && !ctx) { build(raw!); const now = performance.now(); for (const [t, fn] of soonest.splice(0)) if (now - t < 500) fn(); }
   events.wake?.();
 }
-function build(c, own) {
+function build(c: BaseAudioContext, own?: boolean) {
   ctx = c;
   out = ctx.createGain();
   out.gain.value = LEVELS[volume];
@@ -60,13 +65,13 @@ function build(c, own) {
   off = own ? 0 : performance.now() / 1000 - ctx.currentTime;
   if (wait) { const w = wait; band(w.at, w.level, w.cast); }
 }
-export const setVolume = (v) => { volume = v; if (ctx) out.gain.setTargetAtTime(LEVELS[v], ctx.currentTime + 0.05, 0.05); };
-export const sleep = (away) => { if (raw) (away ? raw.suspend() : raw.resume()).catch(() => {}); }; // no music from a hidden tab
+export const setVolume = (v: number) => { volume = v; if (ctx) out.gain.setTargetAtTime(LEVELS[v], ctx.currentTime + 0.05, 0.05); };
+export const sleep = (away: boolean) => { if (raw) (away ? raw.suspend() : raw.resume()).catch(() => {}); }; // no music from a hidden tab
 export const clock = () => (ctx ? ctx.currentTime + off : performance.now() / 1000); // does not jump when the sound wakes up
 
-const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
-function tone(type, freq, t, peak, attack, decay, detune = 0, to = null) {
+function tone(type: OscillatorType, freq: number, t: number, peak: number, attack: number, decay: number, detune = 0, to: AudioNode | null = null) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.value = freq; o.detune.value = detune;
   g.gain.setValueAtTime(0, t);
@@ -76,7 +81,7 @@ function tone(type, freq, t, peak, attack, decay, detune = 0, to = null) {
   o.start(t); o.stop(t + attack + decay + 0.05);
 }
 
-const VOICES = [
+const VOICES: ((n: number, t: number, d: number, v: number, to?: AudioNode) => void)[] = [
   // houses: a wooden music box
   (n, t, d, v, to) => { const f = hz(n + 12); tone('sine', f, t, 0.3 * v, 0.003, 1.3, 0, to); tone('triangle', f * 2, t, 0.05 * v, 0.002, 0.5, 0, to); tone('sine', f * 5.4, t, 0.05 * v, 0.001, 0.08, 0, to); },
   // pines: a breathy recorder
@@ -96,12 +101,12 @@ const LOOP = BARS.length;
 // Where a singer can stop and sound finished: the end of a line that has come home to C. "All is calm"
 // has not (it wants "all is bright"), so those lines are sung in pairs.
 export const CUTS = [0, 2, 4, 8, 12, 16, 20];
-export function cutAfter(pos) {
+export function cutAfter(pos: number) {
   const lap = Math.floor(pos / LOOP) * LOOP, next = CUTS.find((c) => c > pos - lap + 1e-6);
   return lap + (next ?? LOOP);
 }
 // Somebody joins in at `pos`, already having notes up to `until`. From where to where do they sing?
-export function plan(pos, until = 0) {
+export function plan(pos: number, until = 0): [from: number, to: number] | null {
   const from = Math.max(pos, until);
   if (from >= cutAfter(cutAfter(pos))) return null; // plenty to sing already
   let to = cutAfter(from);
@@ -109,9 +114,9 @@ export function plan(pos, until = 0) {
   return [from, to];
 }
 
-let run = null, timer;
+let run: Run | null = null, timer: ReturnType<typeof setInterval> | undefined;
 // Begin at bar one at `at`. `cast` is who sings each bar (first the leader, then anyone joining in), or null to leave the tune to the player.
-export function band(at, level, cast = null) {
+export function band(at: number, level: number, cast: Cast = null) {
   if (!ctx) { wait = { at, level, cast }; return; }
   hush(0.5); at -= off;
   const bus = ctx.createGain(), bed = ctx.createGain();
@@ -126,7 +131,7 @@ export function hush(fade = 1) {
   setTimeout(() => bus.disconnect(), (fade + 4) * 1000); run = null; clearInterval(timer);
 }
 // How loud the accompaniment is, and how loud the cast is on later rounds.
-export function swell(level, loud = 1) { if (wait) wait.level = level; if (run) { run.bed.gain.setTargetAtTime(level, ctx.currentTime, 0.8); run.loud = loud; } }
+export function swell(level: number, loud = 1) { if (wait) wait.level = level; if (run) { run.bed.gain.setTargetAtTime(level, ctx.currentTime, 0.8); run.loud = loud; } }
 
 // Write out every bar that starts soon. The margin is wide because drawing a postcard holds up the page.
 export function pump(ahead = 1.6) {
@@ -134,38 +139,38 @@ export function pump(ahead = 1.6) {
     const i = run.next++, bar = i % LOOP, t = run.at + i * BAR;
     if (t < ctx.currentTime - 0.02) continue;
     const { chord } = BARS[bar], soft = Math.floor(bar / 4) % 2, end = bar === LOOP - 1;
-    (end ? [0, 1, 2, 3, 2, 3] : soft ? [0, 2, 3, 2, 1, 2] : [0, 2, 1, 3, 2, 1]).forEach((k, s) => VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run.bed));
+    (end ? [0, 1, 2, 3, 2, 3] : soft ? [0, 2, 3, 2, 1, 2] : [0, 2, 1, 3, 2, 1]).forEach((k, s) => VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run!.bed));
     for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
     for (const [n, at, d] of BARS[bar].notes) for (const [f, v] of [[0, 0.5], [-12, 0.6], [0.06, 0.4]]) ah(n + f, t + at * BEAT, d * BEAT, v);
-    if (run.cast) { (run.cast[bar] ?? [0]).forEach((voice, k) => sing(voice, i, i + 1, run.loud * (k ? 0.45 : 1))); VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus); }
+    if (run.cast) { (run.cast[bar] ?? [0]).forEach((voice, k) => sing(voice, i, i + 1, run!.loud * (k ? 0.45 : 1))); VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus); }
   }
 }
 // The carol singers know the same song. You hear them if you come close enough.
-function ah(n, t, d, v) {
+function ah(n: number, t: number, d: number, v: number) {
   const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(), w = ctx.createOscillator(), wg = ctx.createGain();
   o.type = 'sawtooth'; o.frequency.value = hz(n); w.frequency.value = 5.2; wg.gain.value = 5; w.connect(wg).connect(o.detune); f.type = 'bandpass'; f.frequency.value = 850; f.Q.value = 1.3;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.3, t + 0.09); g.gain.setValueAtTime(v * 0.3, t + d * 0.8); g.gain.linearRampToValueAtTime(0, t + d + 0.12);
   o.connect(f).connect(g).connect(choir); for (const s of [o, w]) { s.start(t); s.stop(t + d + 0.2); }
 }
-export const nearChoir = (v) => { if (ctx) choir.gain.setTargetAtTime(v, ctx.currentTime, 0.3); };
-function hum(n, t, d, v, to) { // a warm chord underneath, each one melting into the next
+export const nearChoir = (v: number) => { if (ctx) choir.gain.setTargetAtTime(v, ctx.currentTime, 0.3); };
+function hum(n: number, t: number, d: number, v: number, to: AudioNode) { // a warm chord underneath, each one melting into the next
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'triangle'; o.frequency.value = hz(n);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + d * 0.4); g.gain.setValueAtTime(v, t + d * 0.75); g.gain.linearRampToValueAtTime(0, t + d * 1.35);
   o.connect(g).connect(to); o.start(t); o.stop(t + d * 1.4);
 }
-function sing(voice, from, to, v = 1) {
+function sing(voice: number, from: number, to: number, v = 1) {
   for (let i = Math.floor(from); i < to; i++) for (const [n, at, d] of BARS[i % LOOP].notes) {
-    const t = run.at + i * BAR + at * BEAT;
-    if (i + at / 3 >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run.bus);
+    const t = run!.at + i * BAR + at * BEAT;
+    if (i + at / 3 >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run!.bus);
   }
 }
 // Something was built: its instrument answers on the next half beat, then carries the tune to the end of a phrase.
-export function join(voice) {
+export function join(voice: number) {
   if (!run) return null;
   const step = 1 / 6, now = Math.max(0, (ctx.currentTime + 0.03 - run.at) / BAR), pos = Math.ceil(now / step) * step;
   const busy = run.until[voice] > pos, { notes, chord } = BARS[Math.floor(pos + 1e-6) % LOOP], beat = ((pos + 1e-6) % 1) * 3;
-  const held = notes.findLast(([, at]) => at <= beat);
+  const held = notes.findLast(([, at]) => at <= beat)!;
   if (busy || beat - held[1] > 0.01) VOICES[voice](busy ? chord[3] : held[0], run.at + pos * BAR, BEAT, busy ? 0.5 : 0.8, run.bus);
   const part = plan(pos, run.until[voice]);
   if (part) { sing(voice, ...part); run.until[voice] = part[1]; }
@@ -173,7 +178,7 @@ export function join(voice) {
 }
 
 // ---------- the bells ----------
-function bell(n, t, v, ring) {
+function bell(n: number, t: number, v: number, ring: number) {
   const f = hz(n);
   [[0.5, 0.16, 1.2], [1, 0.2, 1], [1.2, 0.05, 0.7], [1.5, 0.05, 0.6], [2, 0.13, 0.6], [3, 0.05, 0.35], [4.1, 0.03, 0.2]].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.003, ring * l));
 }
