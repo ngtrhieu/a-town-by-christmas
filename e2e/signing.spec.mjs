@@ -15,7 +15,10 @@ const finished = async (page, lang) => {
   });
   await page.goto(`/?lang=${lang}`);
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
-  await page.evaluate(() => dbg.start(4242));
+  await page.evaluate(() => {
+    dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software a finished town takes all there is to draw, from the other tests too
+    dbg.start(4242);
+  });
   await expect(page.locator('body')).toHaveAttribute('data-state', 'play', SLOW);
   await page.evaluate(async () => {
     const { dream, LATEST } = await import('/js/town.js');
