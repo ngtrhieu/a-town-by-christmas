@@ -92,7 +92,7 @@ Write in any language: Chinese and Vietnamese have handwriting too, fetched only
 
 The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. A shared link opens in the language it was sent in: `?lang=en`, `?lang=zh` or `?lang=vn`. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
 
-The whole town is 64 bytes, so it travels in the link after the `#` along with your message and any name you gave it, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. Links made before the globe grew still open the same town. A link that was damaged or cut short on the way, or that holds an unfinished town, says so, and offers to ask for it again or to build a town of your own.
+The whole town is 64 bytes, so it travels in the link after the `#` along with your message and any name you gave it, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. A link that was damaged or cut short on the way, that holds an unfinished town, or that dates from the first hours of Christmas Eve 2026 (`t=`, `w=` or `v=` after the `#`), says so, and offers to build a town of your own.
 
 ## The town is the arrangement
 
@@ -140,7 +140,7 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it (
 1. A change is made on a branch and opened as a pull request.
 2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
 3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview.
-4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so every link already sent keeps working.
+4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so links already sent keep working.
 
 Comment `@claude` on an issue or pull request, or add the `claude-fix` label to an issue, and Claude Code picks it up and opens a pull request.
 

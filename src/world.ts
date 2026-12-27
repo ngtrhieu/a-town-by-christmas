@@ -3,7 +3,7 @@ import { signed, SIGN } from './words.ts';
 import { Builder, MAT, rgb, trs, mul } from './mesh.ts';
 import { grounds } from './fun.ts';
 import { rise } from './rail.ts';
-import { MODELS, conifer, person, penguin, deer, rails, wagon, sleigh, RAIL } from './models.ts';
+import { MODELS, conifer, person, penguin, deer, sleigh } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
@@ -289,7 +289,6 @@ function obstacles({ cells, land, look: { track }, grid }: Town): V3[] {
     if (c && !c.rail && land.kind[i] === 'flat') out.push([...grid[i].c, 0.85]);
   });
   track.forEach((t, i) => {
-    if (land.kind[i] === 'peak') return;
     for (const s of t.sides) {
       const m = sideMid(grid[i].poly, s);
       out.push([...m, land.kind[grid[i].near[s]] === 'peak' ? 1 : 0.5]);
@@ -336,7 +335,6 @@ export class World {
   declare seams: Drawn;
   declare cursor: Drawn | null;
   declare spray: [number, number, number, number[]] | null;
-  declare railBorn?: number;
   declare sleighBorn?: number;
   declare fireAt: V2 | null;
   declare nextFire?: number;
@@ -730,13 +728,13 @@ export class World {
   show(town: Town, { pop = true } = {}) {
     const fresh = this.town !== town;
     this.town = town;
-    town.land.built = town.land.peaks.filter((i) => town.cells[i] && town.cells[i].kind !== 'tunnel');
+    town.land.built = town.land.peaks.filter((i) => town.cells[i]);
     town.land.avoid = obstacles(town);
     const levelled = town.land.built.join();
     // `tuck` keeps what flies inside the glass
     if (fresh) {
       this.k = town.scale;
-      this.tuck = town.edition < 4 ? 1 : 0.71 / this.k;
+      this.tuck = 0.71 / this.k;
       this.plots.forEach((p) => this.drop(p));
       this.plots = [];
       this.terrain(town);
@@ -933,7 +931,7 @@ export class World {
                 return [x, Math.max(0, this.town.land.at(x, z)) + 0.05, z];
               },
               mix = (t: number): V2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t],
-              n = this.town.edition === 1 ? 1 : 5;
+              n = 5;
             for (let e = 0; e < n; e++) {
               const u = mix(e / n),
                 v = mix((e + 1) / n);
@@ -1112,51 +1110,9 @@ export class World {
           },
         });
     }
-    if (town.edition === 1 && wonders.has('railway')) {
-      this.railBorn ??= this.time;
-      list.push({
-        kind: 'rail',
-        mesh: this.stock('rail', rails),
-        move: () => trs(0, -0.12 * (1 - clamp((this.time - this.railBorn!) * 1.4)), 0),
-      });
-      for (let i = 0; i < 4; i++)
-        list.push({
-          kind: 'train',
-          i,
-          mesh: this.stock('w' + i, (b) => wagon(b, rng(i + 9), i)),
-          move: (t) => {
-            const a = t * 0.16 - i * 0.142;
-            return trs(
-              Math.cos(a) * RAIL,
-              0.06,
-              Math.sin(a) * RAIL,
-              -a,
-              0,
-              0,
-              clamp((this.time - this.railBorn! - i * 0.15) * 2),
-            );
-          },
-        });
-    } else this.railBorn = undefined;
     if (wonders.has('sleigh')) {
       this.sleighBorn ??= this.time;
-      const over = this.rounds(town),
-        fly =
-          over ??
-          ((t: number, lag: number) => {
-            const a = -(t - this.sleighBorn!) * 0.42 + lag,
-              y = 9.4 + Math.sin(a * 2) * 0.7,
-              R = 5.6;
-            return trs(
-              Math.cos(a) * R,
-              y,
-              Math.sin(a) * R,
-              Math.PI - a,
-              -Math.cos(a * 2) * 0.22,
-              0.16,
-              1.05 * clamp((this.time - this.sleighBorn!) * 0.8),
-            );
-          });
+      const fly = this.rounds(town);
       list.push({ kind: 'sleigh', mesh: this.stock('sleigh', (b) => sleigh(b, rng(4))), move: (t) => fly(t, 0) });
       for (let k = 0; k < 3; k++)
         for (const s of k === 2 ? [0] : [-0.17, 0.17])
@@ -1192,7 +1148,6 @@ export class World {
   }
   // On Christmas Eve the sleigh calls at the chimneys.
   rounds(town: Town) {
-    if (town.edition === 1) return null;
     const homes = town.look.homes
         .map((i) => ({ i, a: Math.atan2(town.grid[i].c[1], town.grid[i].c[0]) }))
         .sort((p, q) => q.a - p.a),
@@ -2138,7 +2093,6 @@ export class World {
   pick(o: number[], d: number[]) {
     if (!this.town || d[1] >= 0) return -1;
     o = o.map((v) => v / this.k);
-    const reach = this.k === 1 ? 52 : 103;
     const inside = (g: Plot, x: number, z: number) => {
       let s = 0;
       for (let i = 0; i < 4; i++) {
@@ -2156,7 +2110,7 @@ export class World {
       const x = o[0] + d[0] * t,
         y = o[1] + d[1] * t,
         z = o[2] + d[2] * t;
-      if (x * x + z * z < reach)
+      if (x * x + z * z < 103)
         for (let i = 0; i < this.town.grid.length; i++) {
           const g = this.town.grid[i];
           if (

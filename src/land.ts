@@ -1,5 +1,5 @@
-// The lie of the land. In the second edition always a mountain at the back and a river running from its foot to the glass;
-// since the third either of them may be missing, and what there is comes in more shapes. The fourth is the third, spread out as far as the glass.
+// The lie of the land: a mountain at the back and a river running from its foot to the glass. Either of them may be missing,
+// and what there is comes in many shapes.
 import { rng } from './grid.ts';
 import type { Grid, V2 } from './grid.ts';
 import type { V3 } from './mesh.ts';
@@ -120,40 +120,27 @@ export function way(grid: Grid, from: number, to: number, cost: (j: number) => n
   return null;
 }
 
-export const flat = (grid: Grid): Land => ({
-  kind: grid.map(() => 'flat'),
-  h: grid.map(() => 0),
-  river: null,
-  peaks: [],
-  built: [],
-  at: () => 0,
-  valley: () => [0, 0],
-});
-
-// What the third edition may be: mountain and river 45%, mountain 25%, river 20%, open snow 10%.
-export function lie(seed: number, edition: number) {
-  if (edition < 3) return { hill: true, stream: true, many: 10, swing: 1.5, bend: 1.3, stray: 1.8 };
+// What there may be: mountain and river 45%, mountain 25%, river 20%, open snow 10%.
+export function lie(seed: number) {
   const z = rng(seed * 977 + 5),
     u = z();
   return {
     hill: u < 0.7,
     stream: u < 0.45 || (u >= 0.7 && u < 0.9),
     many: 5 + Math.floor(z() * 9),
-    swing: 2.6,
-    bend: 2.4,
     stray: 1 + z() * 4,
   };
 }
-export function makeLand(seed: number, grid: Grid, edition = 2): Land {
-  const form = lie(seed, edition),
-    RIM = edition < 4 ? 12.4 : 10.12; // where the glass is
+export function makeLand(seed: number, grid: Grid): Land {
+  const form = lie(seed),
+    RIM = 10.12; // where the glass is
   const r = rng(seed * 613 + 29),
     kind = grid.map((): Ground => 'flat'),
     h = grid.map(() => 0);
   const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))),
     angle = (i: number) => Math.atan2(grid[i].c[1], grid[i].c[0]);
   // The mountain stands on the far side of the globe as it is first held.
-  const a = -Math.PI / 2 + (r() - 0.5) * form.swing,
+  const a = -Math.PI / 2 + (r() - 0.5) * 2.6,
     top = [Math.cos(a) * 6.4, Math.sin(a) * 6.4],
     far = (i: number) => Math.hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
   const near = grid
@@ -179,7 +166,7 @@ export function makeLand(seed: number, grid: Grid, edition = 2): Land {
         .map((_, i) => i)
         .filter((i) => kind[i] === 'flat' && !grid[i].near.includes(-1) && grid[i].near.some((j) => kind[j] === 'peak'))
         .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c));
-  const out = Math.PI / 2 + (r() - 0.5) * form.bend,
+  const out = Math.PI / 2 + (r() - 0.5) * 2.4,
     mouth = rim(out);
   const luck = grid.map(() => r()),
     cells: number[] = !form.stream

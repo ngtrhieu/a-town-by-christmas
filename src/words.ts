@@ -55,11 +55,7 @@ const ZH: Record<string, string> = {
   'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.':
     '有人送了你一座小镇，但没能寄到。链接坏了，或者少了一截。',
   'Build your own town': '建一座自己的小镇',
-  'Ask for the link again': '请对方再发一次链接',
-  'The town you sent me did not come through. Could you send me the link again?':
-    '你送我的小镇没能打开，能把链接再发我一次吗？',
-  'Message copied. Send it to whoever sent you the link.': '消息已复制，发给送你链接的人吧。',
-  'That town did not come through. Ask whoever sent it for the link again.': '那座小镇没能寄到。请对方再发一次链接吧。',
+  'That town did not come through.': '那座小镇没能寄到。',
   // your own town, kept from one visit to the next
   'New town': '新小镇',
   'Start a new town? This one will be gone.': '要重新建一座吗？现在这座小镇就没有了。',
@@ -72,7 +68,6 @@ const ZH: Record<string, string> = {
   'December {n}': '12月{n}日',
   'December {n}, evening': '12月{n}日，傍晚',
   '{town}, population {n}': '{town}，人口 {n}',
-  'Nobody lives here yet': '这里还没有人住',
   'Nobody lives in {town} yet': '{town} 还没有人住',
   'Tap the snow to build.': '点一下雪地就能建造。',
   'Five things to build with, and nobody has tried all of it. Go on.': '只有五种材料，却能搭出数不清的东西。快试试吧！',
@@ -321,12 +316,7 @@ const VI: Record<string, string> = {
   'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.':
     'Có người gửi tặng bạn một thị trấn, nhưng nó không tới nơi. Liên kết bị hỏng hoặc bị thiếu mất một phần.',
   'Build your own town': 'Xây thị trấn của riêng bạn',
-  'Ask for the link again': 'Xin lại liên kết',
-  'The town you sent me did not come through. Could you send me the link again?':
-    'Thị trấn gửi qua đây không mở được rồi. Gửi lại liên kết giúp nhé!',
-  'Message copied. Send it to whoever sent you the link.': 'Đã sao chép lời nhắn. Gửi cho người đã gửi liên kết nhé!',
-  'That town did not come through. Ask whoever sent it for the link again.':
-    'Thị trấn đó không tới nơi. Hãy xin người gửi gửi lại liên kết nhé!',
+  'That town did not come through.': 'Thị trấn đó không tới nơi.',
   // your own town, kept from one visit to the next
   'New town': 'Thị trấn mới',
   'Start a new town? This one will be gone.': 'Xây thị trấn mới nhé? Thị trấn này sẽ mất luôn đó.',
@@ -378,7 +368,6 @@ const VI: Record<string, string> = {
   'December {n}': 'Ngày {n} tháng 12',
   'December {n}, evening': 'Tối {n} tháng 12',
   '{town}, population {n}': '{town}, {n} cư dân',
-  'Nobody lives here yet': 'Nơi này vẫn chưa có người ở',
   'Nobody lives in {town} yet': '{town} vẫn chưa có người ở',
   'Tap the snow to build.': 'Bấm vào nền tuyết để xây.',
   'Five things to build with, and nobody has tried all of it. Go on.':
@@ -788,14 +777,14 @@ export function fetchName(name: string) {
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 interface Tally {
   front: (wonders: number, souls: number) => string;
-  made: (h: number, p: number, i: number, l: number, r: number, first?: boolean) => string;
+  made: (h: number, p: number, i: number, l: number, r: number) => string;
   found: (n: number, of: number) => string;
 }
 export const TALLY: Record<Lang, Tally> = {
   en: {
     front: (w, s) => `${plural(w, 'wonder')}, ${plural(s, 'soul')}, 24 days`,
-    made: (h, p, i, l, r, first) =>
-      `Made of ${plural(h, 'house')}, ${plural(p, 'pine')}, ${plural(i, 'piece')} of ice${first ? ' and' : ','} ${plural(l, 'light')}${r ? ` and ${plural(r, 'length')} of track` : ''}.`,
+    made: (h, p, i, l, r) =>
+      `Made of ${plural(h, 'house')}, ${plural(p, 'pine')}, ${plural(i, 'piece')} of ice, ${plural(l, 'light')}${r ? ` and ${plural(r, 'length')} of track` : ''}.`,
     found: (n, of) => `${n} of ${of} wonders found. Silent Night arranged by the town.`,
   },
   zh: {

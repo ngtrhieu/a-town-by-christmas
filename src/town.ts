@@ -1,7 +1,7 @@
 // The rules. A town is a seed and a list of taps; everything else is worked out from those.
-// Edition 1 towns (24 taps on a small, flat map) still arrive by link, so their rules are kept.
+// Towns of the fourth edition still arrive by link, so where the fifth differs, both rules are kept. The first three are gone.
 import { makeGrid, rng } from './grid.ts';
-import { makeLand, flat, way, curve } from './land.ts';
+import { makeLand, way, curve } from './land.ts';
 import { tiles, routes } from './rail.ts';
 import type { Grid } from './grid.ts';
 import type { Ground, Land } from './land.ts';
@@ -34,6 +34,7 @@ export interface Wonder {
 }
 
 export const DAYS = 24;
+export const LATEST = 5; // the edition new towns belong to
 export const RAIL = 4;
 const HEADS = [
   ['Ginger', 'Chimney', 'Thimble', 'Button', 'Cobble', 'Mitten'],
@@ -58,9 +59,9 @@ const MIX: Record<string, (string | null)[]> = {
   lamp: ['balloon', 'bonfire', 'spring', 'carousel'],
 };
 // The mountain and the river make something else of each material. '+' is another storey.
-const WILD: Partial<Record<Ground, { start: string[]; blank: string }>> = {
-  peak: { start: ['lodge', 'alpine', 'toboggan', 'skilift'], blank: 'tunnel' },
-  river: { start: ['watermill', 'bridge', 'canal', 'lanterns'], blank: 'trestle' },
+const WILD: Partial<Record<Ground, string[]>> = {
+  peak: ['lodge', 'alpine', 'toboggan', 'skilift'],
+  river: ['watermill', 'bridge', 'canal', 'lanterns'],
 };
 const WILDMIX: Record<string, string[]> = {
   lodge: ['+', 'glasshouse', 'igloo', 'observatory'],
@@ -73,8 +74,8 @@ const WILDMIX: Record<string, string[]> = {
   lanterns: ['balloon', 'bonfire', 'spring', 'swanboat'],
 };
 const GROWN: Record<string, string> = { lodge: 'hotel', alpine: 'fir' };
-// Track runs beside, over or under what is already there.
-const BESIDE: Record<string, string> = { house: 'station', pine: 'avenue', lamp: 'lightarch', pond: 'pond' };
+// Track runs beside or under what is already there.
+const BESIDE: Record<string, string> = { house: 'station', pine: 'avenue', lamp: 'lightarch' };
 const TRACKSIDE = ['station', 'avenue', 'icearch', 'lightarch'];
 export const HOMES = new Set(['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill']);
 export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora']);
@@ -186,15 +187,15 @@ export class Town {
   declare found: Map<string, number>;
   declare look: Survey;
 
-  constructor(seed: number, taps: Tap[] = [], edition = 2, called: number | null = null, own = '') {
+  constructor(seed: number, taps: Tap[] = [], edition = LATEST, called: number | null = null, own = '') {
     this.seed = seed & 0xffff;
     this.edition = edition;
     this.called = called ?? Math.floor(rng(this.seed + 101)() * NAMES); // which of the names it goes by
-    this.own = edition > 1 ? own : ''; // unless somebody has written it one
-    this.per = edition === 1 ? 1 : 2; // builds in a day
-    this.scale = edition === 1 ? 1 : edition < 4 ? 0.71 : 0.87; // more plots in the same glass ball; since the fourth edition they reach the glass
-    this.grid = edition === 1 ? makeGrid(this.seed) : makeGrid(this.seed, 3, 10);
-    this.land = edition === 1 ? flat(this.grid) : makeLand(this.seed, this.grid, edition);
+    this.own = own; // unless somebody has written it one
+    this.per = 2; // builds in a day
+    this.scale = 0.87; // so that the plots reach the glass
+    this.grid = makeGrid(this.seed);
+    this.land = makeLand(this.seed, this.grid);
     this.reset();
     for (const [cell, mat] of taps) this.place(cell, mat);
   }
@@ -224,7 +225,7 @@ export class Town {
   // What a plot would become, or null if it cannot take any more.
   after(cell: number, mat: number): Thing | null {
     const now = this.cells[cell];
-    if (now === undefined || !(mat >= 0 && mat < (this.edition === 1 ? 4 : 5))) return null;
+    if (now === undefined || !(mat >= 0 && mat <= RAIL)) return null;
     const land = this.land.kind[cell];
     if (mat === RAIL) return this.track(now, land);
     if (land !== 'flat') return this.wild(now, mat, land);
@@ -242,40 +243,26 @@ export class Town {
     return kind ? { kind, n: now.n } : null;
   }
 
-  // Why something may not be built here, or null. Links made before these rules may hold such things, so
-  // only the builder is refused: place() still takes them.
+  // Why something may not be built here, in words for the builder, or null.
   why(cell: number, mat: number) {
     const now = this.cells[cell],
       land = this.land.kind[cell];
-    if (this.edition === 1) return null;
     if (land === 'river' && now?.rail && mat !== RAIL) return 'The railway bridge needs the river to itself.';
     if (mat !== RAIL || now?.rail) return null;
     if (land === 'peak') return 'No digging. Track goes up to the mountain, not under it.';
     if (land === 'river' && now) return 'A railway bridge needs an empty stretch of river.';
     return now?.kind === 'pond' ? 'Not across the ice. Lay the track first, then the ice.' : null;
   }
-  offer(cell: number, mat: number) {
-    return this.why(cell, mat) ? null : this.after(cell, mat);
-  }
 
   track(now: Thing | null, land: Ground): Thing | null {
     if (now?.rail) return now.rail < (this.edition > 4 ? 3 : 2) ? { ...now, rail: now.rail + 1 } : null; // up on arches, and then in gold; until the fifth edition, only the gold
-    if (land === 'peak') return { kind: 'tunnel', n: 1, ...now, rail: 1 }; // under whatever stands there
-    if (land === 'river')
-      return !now
-        ? { kind: 'trestle', n: 1, rail: 1 }
-        : ['canal', 'lanterns', 'swanboat'].includes(now.kind)
-          ? { ...now, rail: 1 }
-          : null;
+    if (land === 'peak') return null;
+    if (land === 'river') return now ? null : { kind: 'trestle', n: 1, rail: 1 };
     if (!now) return { kind: 'rail', n: 1, rail: 1 };
     return BESIDE[now.kind] ? { ...now, kind: BESIDE[now.kind], rail: 1 } : null;
   }
   wild(now: Thing | null, mat: number, land: Ground): Thing | null {
-    const { start, blank } = WILD[land]!,
-      rail = now?.rail,
-      over = land === 'river' && rail;
-    if (!now || now.kind === blank) return over && mat < 2 ? null : { kind: start[mat], n: 1, rail };
-    if (over) return now.kind === 'lanterns' && mat === 3 ? { ...now, kind: 'swanboat' } : null;
+    if (!now) return { kind: WILD[land]![mat], n: 1 };
     const kind = WILDMIX[now.kind]?.[mat];
     if (!kind) return null;
     if (kind !== '+') return { ...now, kind };
@@ -320,17 +307,14 @@ export class Town {
       }
       if (cell.kind === 'chapel' && near.some((j) => WATER.has(kind(j)!))) return 'lighthouse';
       if (this.edition > 4 && cell.rail! > 1 && ALOFT[cell.kind]) return ALOFT[cell.kind];
-      return cell.kind === 'tunnel' ? 'crag' : cell.kind === 'trestle' ? 'stream' : cell.kind;
+      return cell.kind === 'trestle' ? 'stream' : cell.kind;
     });
     // Several of one thing side by side: the oldest stays what it is, the others become what goes with it.
     for (const kind in TOGETHER) {
       const set = [kind, ...TOGETHER[kind]],
         alone = [...looks];
       for (const peak of [false, true])
-        for (const group of this.groups(
-          (c, i) => alone[i] === kind && !c?.rail && land.kind[i] === (peak ? 'peak' : 'flat'),
-          2,
-        ))
+        for (const group of this.groups((_, i) => alone[i] === kind && land.kind[i] === (peak ? 'peak' : 'flat'), 2))
           group
             .sort((a, b) => this.since[a] - this.since[b])
             .forEach((i, k) => {
@@ -349,19 +333,14 @@ export class Town {
     const homes = cells.flatMap((c, i) => (HOMES.has(c?.kind!) ? [i] : []));
     let track: Track = new Map(),
       lines: Route[] = [];
-    if (this.edition === 1) {
-      if (homes.length >= 6) wonders.set('railway', homes[0]);
-    } else if (cells.some((c) => c?.rail)) {
+    if (cells.some((c) => c?.rail)) {
       track = tiles(this);
       lines = routes(this, track);
       const first = (id: string, test: (c: Cell, k: number) => unknown) => {
         const i = cells.findIndex((c, k) => c && test(c, k));
         if (i >= 0) wonders.set(id, i);
       };
-      first(
-        'tunnel',
-        (c, k) => c.rail && (land.kind[k] === 'peak' || land.kind[grid[k].near[track.get(k)!.exit]] === 'peak'),
-      );
+      first('tunnel', (c, k) => c.rail && land.kind[grid[k].near[track.get(k)!.exit]] === 'peak');
       first('trestle', (c, k) => c.rail && land.kind[k] === 'river');
       first('express', (c) => c.rail === (this.edition > 4 ? 3 : 2));
       if (this.edition > 4) {
@@ -442,7 +421,7 @@ export class Town {
     return this.name;
   }
   get name() {
-    return this.own || (this.edition > 1 || this.day ? this.syllables.join('') : 'Nowhere yet');
+    return this.own || this.syllables.join('');
   }
   get syllables() {
     // the name in two lines of about the same length, if it will go in two
@@ -456,24 +435,13 @@ export class Town {
         .reduce((a, b) => (long(b) < long(a) ? b : a));
       return [w.slice(0, i).join(' '), w.slice(i).join(' ')];
     }
-    if (this.edition > 1) return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
-    // In the first edition it was named after what you gave it: most-used first, runner-up second.
-    const count = [0, 0, 0, 0, 0];
-    this.taps.forEach(([, m]) => count[m]++);
-    const [first, second] = [0, 1, 2, 3, 4].sort((a, b) => count[b] - count[a] || a - b);
-    const r = rng(this.seed + 101),
-      a = r(),
-      b = r();
-    const pick = (list: string[], x: number) => list[Math.floor(x * list.length)];
-    return [pick(HEADS[first], a), pick(TAILS[count[second] ? second : first], b)];
+    return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
   }
 }
 
 // A town nobody planned: a railway from one side of the world to the other or into the mountain, and plausible taps
 // around it that lean towards making wonders.
-export const LATEST = 5; // the edition new towns belong to
-export const SAMPLES = [661, 261, 760, 830, 857]; // towns of the second edition worth looking at
-export function dream(seed: number, edition = 2) {
+export function dream(seed: number, edition = LATEST) {
   const town = new Town(seed, [], edition),
     r = rng(seed + 5),
     { grid, land } = town,
@@ -518,7 +486,7 @@ export function dream(seed: number, edition = 2) {
     for (let i = 0; i < grid.length; i++)
       for (let m = 0; m < 4; m++) {
         if (line.includes(i)) continue;
-        const next = town.offer(i, m);
+        const next = town.after(i, m);
         if (!next) continue;
         const near = grid[i].near,
           now = town.cells[i],

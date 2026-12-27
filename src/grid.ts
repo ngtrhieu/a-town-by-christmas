@@ -22,13 +22,14 @@ export function rng(seed: number): Rand {
   };
 }
 
-export const TOWN_RADIUS = 7.1;
+const SECTORS = 4,
+  RINGS = 3,
+  TOWN_RADIUS = 10;
 
 // Some patchworks leave a plot with a corner so flat that nothing could be built on it. Deal again.
-export function makeGrid(seed: number, rings = 2, radius = TOWN_RADIUS): Grid {
+export function makeGrid(seed: number): Grid {
   const rand = rng(seed * 7919 + 17);
-  for (let grid: Grid; ;)
-    if ((grid = patchwork(rand, 4, rings, radius)).every((g) => sharpest(g.poly) > 0.15)) return grid;
+  for (let grid: Grid; ;) if ((grid = patchwork(rand)).every((g) => sharpest(g.poly) > 0.15)) return grid;
 }
 const sharpest = (poly: V2[]) =>
   Math.min(
@@ -41,20 +42,20 @@ const sharpest = (poly: V2[]) =>
     }),
   );
 
-function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: number): Grid {
+function patchwork(rand: Rand): Grid {
   const pts: V2[] = [[0, 0]];
   const start = [0];
-  for (let k = 1; k <= rings; k++) {
+  for (let k = 1; k <= RINGS; k++) {
     start[k] = pts.length;
-    for (let i = 0; i < sectors * k; i++) {
-      const a = (i / (sectors * k)) * Math.PI * 2;
+    for (let i = 0; i < SECTORS * k; i++) {
+      const a = (i / (SECTORS * k)) * Math.PI * 2;
       pts.push([Math.cos(a) * k, Math.sin(a) * k]);
     }
   }
-  const at = (k: number, i: number) => (k === 0 ? 0 : start[k] + (i % (sectors * k)));
+  const at = (k: number, i: number) => (k === 0 ? 0 : start[k] + (i % (SECTORS * k)));
   const tris: number[][] = [];
-  for (let s = 0; s < sectors; s++)
-    for (let k = 1; k <= rings; k++) {
+  for (let s = 0; s < SECTORS; s++)
+    for (let k = 1; k <= RINGS; k++) {
       for (let i = 0; i < k; i++) tris.push([at(k, s * k + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i)]);
       for (let i = 0; i < k - 1; i++)
         tris.push([at(k - 1, s * (k - 1) + i), at(k, s * k + i + 1), at(k - 1, s * (k - 1) + i + 1)]);
@@ -131,8 +132,8 @@ function patchwork(rand: Rand, sectors: number, rings: number, TOWN_RADIUS: numb
   const side = Math.sqrt((Math.PI * TOWN_RADIUS ** 2) / quads.length),
     half = side * Math.SQRT1_2;
   for (const p of pts) {
-    p[0] *= TOWN_RADIUS / rings;
-    p[1] *= TOWN_RADIUS / rings;
+    p[0] *= TOWN_RADIUS / RINGS;
+    p[1] *= TOWN_RADIUS / RINGS;
   }
   for (let pass = 0; pass < 140; pass++) {
     const push = pts.map(() => [0, 0, 0]);

@@ -72,7 +72,7 @@ jobs:
   smoke:
     name: Browser smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30 # 13 to 17 on most machines, and a slow one needs room to try a test again
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

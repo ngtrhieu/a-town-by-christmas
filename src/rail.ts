@@ -26,7 +26,6 @@ export interface Span {
 // The line the train runs on, from its first plot to its last.
 export interface Route extends Line {
   y: (s: number) => number;
-  inside: (s: number) => boolean;
   span: Span[];
   stops: number[];
   room: number;
@@ -51,7 +50,7 @@ type Step = [cell: number, from: number, to: number];
 
 // How far out, and how far in, the train is lost to sight. Where the plots reach the glass the way out may lie within the last of them.
 export const DEEP = 1.1,
-  portalAt = (town: Town) => (town.edition < 4 ? 11.3 : 9.6);
+  PORTAL = 9.6;
 
 // How the rails lie in each plot: which sides they reach, and which sides are joined.
 export function tiles(town: Town): Track {
@@ -69,7 +68,6 @@ function join(town: Town, cut: Set<string>): Track {
     out: Track = new Map(),
     hill = (j: number) => j >= 0 && land.kind[j] === 'peak',
     { river } = land;
-  const under = cells.some((c, i) => c?.rail && hill(i)); // older links have track laid under the mountain, and keep it
   cells.forEach((cell, i) => {
     if (!cell?.rail) return;
     const near = grid[i].near,
@@ -78,9 +76,7 @@ function join(town: Town, cut: Set<string>): Track {
     if (sides.length < 2) {
       // straight on if it can, and then the edge before the mountain; but never into the waterfall
       const rim = [0, 1, 2, 3].filter((s) => near[s] < 0),
-        foot = [0, 1, 2, 3].filter(
-          (s) => !under && hill(near[s]) && !(river?.cells[0] === i && river.sides.get(i)![0] === s),
-        ),
+        foot = [0, 1, 2, 3].filter((s) => hill(near[s]) && !(river?.cells[0] === i && river.sides.get(i)![0] === s)),
         on = (s: number) => (s + 2) % 4 === sides[0];
       exit = rim.find(on) ?? foot.find(on) ?? rim[0] ?? foot[0] ?? -1;
       if (exit >= 0) sides.push(exit);
@@ -291,13 +287,13 @@ export function routes(town: Town, map = tiles(town)): Route[] {
 }
 
 function survey(town: Town, map: Track, { steps, loop }: Run): Route {
-  const { grid, cells, land } = town,
+  const { grid, cells } = town,
     pts: V2[] = [],
     span: Span[] = [];
   const beyond = (c: number, s: number): V2 => {
     const m = sideMid(grid[c].poly, s),
       n = sideIn(grid[c].poly, s),
-      k = grid[c].near[s] < 0 ? portalAt(town) - Math.hypot(...m) : DEEP;
+      k = grid[c].near[s] < 0 ? PORTAL - Math.hypot(...m) : DEEP;
     return [m[0] - n[0] * k, m[1] - n[1] * k];
   };
   if (!loop) pts.push(beyond(steps[0][0], steps[0][1]));
@@ -351,16 +347,6 @@ function survey(town: Town, map: Track, { steps, loop }: Run): Route {
       if (j > i && a.cell === b.cell) room = Math.min(room, b.from - a.to, loop ? path.L - b.to + a.from : 99);
     }),
   );
-  const dark: V2[] = []; // the stretches inside the mountain, in older links
-  for (const v of span)
-    if (land.kind[v.cell] === 'peak') {
-      if (dark.length && dark.at(-1)![1] > v.from - 0.01) dark.at(-1)![1] = v.to;
-      else dark.push([v.from, v.to]);
-    }
-  if (loop && dark.length > 1 && dark[0][0] < 0.01 && dark.at(-1)![1] > path.L - 0.01)
-    dark.at(-1)![1] += dark.shift()![1];
-  const inside = (s: number) =>
-    dark.some(([a, b]) => (s > a + 0.4 && s < b - 0.4) || (loop && s + path.L > a + 0.4 && s + path.L < b - 0.4));
   const y = (s: number) => {
     if (loop) s = ((s % path.L) + path.L) % path.L;
     const v = span.find((q) => s <= q.to) ?? span.at(-1)!,
@@ -370,7 +356,6 @@ function survey(town: Town, map: Track, { steps, loop }: Run): Route {
   return {
     ...path,
     y,
-    inside,
     span,
     stops,
     room,

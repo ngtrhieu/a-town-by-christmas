@@ -458,15 +458,11 @@ export function drawBack(cv: HTMLCanvasElement, town: Town, card: Card, stamps: 
   );
   const n = [0, 0, 0, 0, 0];
   town.taps.forEach(([, m]) => n[m]++);
-  words(
-    c,
-    TALLY[lang].made(...(n as [number, number, number, number, number]), town.edition === 1),
-    W - M,
-    1080,
-    30,
-    '#6b7a74',
-    { align: 'right', weight: 400, max: 700 },
-  );
+  words(c, TALLY[lang].made(...(n as [number, number, number, number, number])), W - M, 1080, 30, '#6b7a74', {
+    align: 'right',
+    weight: 400,
+    max: 700,
+  });
   words(c, TALLY[lang].found(town.found.size, WONDERS.length), W - M, 1122, 30, '#6b7a74', {
     align: 'right',
     weight: 400,

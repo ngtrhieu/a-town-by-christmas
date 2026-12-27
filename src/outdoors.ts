@@ -32,7 +32,7 @@ import {
   BULBS,
 } from './models.ts';
 import { line, sideMid, sideIn, WATERLINE } from './land.ts';
-import { portalAt, rise, isUp } from './rail.ts';
+import { PORTAL, rise, isUp } from './rail.ts';
 import { rng } from './grid.ts';
 import { HOMES } from './town.ts';
 import type { Rand, V2 } from './grid.ts';
@@ -1789,47 +1789,46 @@ export function tracks(b: Builder, town: Town) {
     const { poly } = grid[i],
       gold = cells[i]!.rail === (town.edition > 4 ? 3 : 2),
       by = doorstep(town, i);
-    if (!peak(i))
-      t.pairs.forEach(([p, q], k) => {
-        const pts = town.curveOf(i, p, q),
-          high = t.high?.[k],
-          h = (f: number) => rise(high, f),
-          off = high && (high[0] > 0.01 || high[2] > 0.01),
-          low = off && t.over !== undefined,
-          wet = land.kind[i] === 'river',
-          stone = off && !(wet && !isUp(town, cells[i]));
-        lay(pts, gold && (!low || high[0] > 0), wet && !stone, h);
-        const open = (s: number | null) => (s === null || !t.sides.includes(s) ? 1 : 0);
-        if (stone)
-          viaduct(pts, h, wet ? -0.7 : -0.12, {
-            ends: [open(p), open(q)],
-            by,
-            gold,
-            thin: low,
-            others: t.pairs.flatMap((o, n) =>
-              n === k || low
-                ? []
-                : [line(town.curveOf(i, ...o))].map((l) => [...Array(41)].map((_, v) => l.at((l.L * v) / 40))),
-            ),
-          });
-        if (q === null) {
-          const e = pts.at(-1)!,
-            f = pts.at(-2)!,
-            ry = Math.atan2(e[0] - f[0], e[1] - f[1]);
-          b.at(
-            e[0],
-            h(1),
-            e[1],
-            () => {
-              for (const s of [-0.18, 0.18]) b.bar([s, 0, -0.1], [s, 0.34, 0], 0.06, DARK, MAT.metal);
-              for (let k = 0; k < 6; k++)
-                b.box(-0.275 + k * 0.11, 0.24, 0.02, 0.11, 0.15, 0.06, k % 2 ? TRIM : RED, MAT.bare);
-              b.gem(0, 0.45, 0.02, 0.06, '#ff4b38', MAT.bulb);
-            },
-            { ry },
-          );
-        }
-      });
+    t.pairs.forEach(([p, q], k) => {
+      const pts = town.curveOf(i, p, q),
+        high = t.high?.[k],
+        h = (f: number) => rise(high, f),
+        off = high && (high[0] > 0.01 || high[2] > 0.01),
+        low = off && t.over !== undefined,
+        wet = land.kind[i] === 'river',
+        stone = off && !(wet && !isUp(town, cells[i]));
+      lay(pts, gold && (!low || high[0] > 0), wet && !stone, h);
+      const open = (s: number | null) => (s === null || !t.sides.includes(s) ? 1 : 0);
+      if (stone)
+        viaduct(pts, h, wet ? -0.7 : -0.12, {
+          ends: [open(p), open(q)],
+          by,
+          gold,
+          thin: low,
+          others: t.pairs.flatMap((o, n) =>
+            n === k || low
+              ? []
+              : [line(town.curveOf(i, ...o))].map((l) => [...Array(41)].map((_, v) => l.at((l.L * v) / 40))),
+          ),
+        });
+      if (q === null) {
+        const e = pts.at(-1)!,
+          f = pts.at(-2)!,
+          ry = Math.atan2(e[0] - f[0], e[1] - f[1]);
+        b.at(
+          e[0],
+          h(1),
+          e[1],
+          () => {
+            for (const s of [-0.18, 0.18]) b.bar([s, 0, -0.1], [s, 0.34, 0], 0.06, DARK, MAT.metal);
+            for (let k = 0; k < 6; k++)
+              b.box(-0.275 + k * 0.11, 0.24, 0.02, 0.11, 0.15, 0.06, k % 2 ? TRIM : RED, MAT.bare);
+            b.gem(0, 0.45, 0.02, 0.06, '#ff4b38', MAT.bulb);
+          },
+          { ry },
+        );
+      }
+    });
     t.sides.forEach((s) => {
       const m = sideMid(poly, s),
         n = sideIn(poly, s),
@@ -1839,18 +1838,15 @@ export function tracks(b: Builder, town: Town) {
         h = () => y,
         up = (pts: V2[]) => y && viaduct(pts, h, -0.12, { solid: true, gold });
       if (s === t.exit && j < 0) {
-        if (!peak(i)) {
-          const k = portalAt(town) - Math.hypot(...m),
-            e: V2 = [m[0] - n[0] * k, m[1] - n[1] * k];
-          if (k > 0.05) {
-            lay([m, e], gold, false, h);
-            up([m, e]);
-          }
-          const deep = town.edition < 4 ? 1 : 0.6;
-          if (y) plinth(e[0], e[1], n, deep, y);
-          portal(e[0], e[1], n, 0.8, deep, y);
+        const k = PORTAL - Math.hypot(...m),
+          e: V2 = [m[0] - n[0] * k, m[1] - n[1] * k];
+        if (k > 0.05) {
+          lay([m, e], gold, false, h);
+          up([m, e]);
         }
-      } else if (!peak(i) && peak(j)) {
+        if (y) plinth(e[0], e[1], n, 0.6, y);
+        portal(e[0], e[1], n, 0.8, 0.6, y);
+      } else if (peak(j)) {
         // snow and rock heaped over the back of it, up against the slope
         const r = rng(i * 7 + s),
           P: V2 = [m[0] + n[0] * 0.3, m[1] + n[1] * 0.3];

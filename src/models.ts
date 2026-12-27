@@ -2744,21 +2744,6 @@ export function deer(b: Builder, r: Rand, { glow = false } = {}) {
 }
 
 // ---------- the railway and the sleigh ----------
-export const RAIL = 8.05;
-export function rails(m: Builder) {
-  for (let i = 0; i < 110; i++) {
-    const a = (i / 110) * TAU;
-    m.box(Math.cos(a) * RAIL, 0.0, Math.sin(a) * RAIL, 0.62, 0.05, 0.14, '#6b4a36', 0, 0, -a);
-  }
-  for (const d of [-0.18, 0.18])
-    for (let i = 0; i < 120; i++) {
-      const p = (k: number): V3 => {
-        const a = (k / 120) * TAU;
-        return [Math.cos(a) * (RAIL + d), 0.08, Math.sin(a) * (RAIL + d)];
-      };
-      m.bar(p(i), p(i + 1), 0.045, '#8f959d', MAT.metal);
-    }
-}
 export function wagon(b: Builder, r: Rand, i: number) {
   const wheels = (n: number, L: number) => {
     for (let k = 0; k < n; k++)
