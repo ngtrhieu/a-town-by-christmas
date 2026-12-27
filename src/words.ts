@@ -55,11 +55,7 @@ const ZH: Record<string, string> = {
   'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.':
     '有人送了你一座小镇，但没能寄到。链接坏了，或者少了一截。',
   'Build your own town': '建一座自己的小镇',
-  'Ask for the link again': '请对方再发一次链接',
-  'The town you sent me did not come through. Could you send me the link again?':
-    '你送我的小镇没能打开，能把链接再发我一次吗？',
-  'Message copied. Send it to whoever sent you the link.': '消息已复制，发给送你链接的人吧。',
-  'That town did not come through. Ask whoever sent it for the link again.': '那座小镇没能寄到。请对方再发一次链接吧。',
+  'That town did not come through.': '那座小镇没能寄到。',
   // your own town, kept from one visit to the next
   'New town': '新小镇',
   'Start a new town? This one will be gone.': '要重新建一座吗？现在这座小镇就没有了。',
@@ -320,12 +316,7 @@ const VI: Record<string, string> = {
   'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.':
     'Có người gửi tặng bạn một thị trấn, nhưng nó không tới nơi. Liên kết bị hỏng hoặc bị thiếu mất một phần.',
   'Build your own town': 'Xây thị trấn của riêng bạn',
-  'Ask for the link again': 'Xin lại liên kết',
-  'The town you sent me did not come through. Could you send me the link again?':
-    'Thị trấn gửi qua đây không mở được rồi. Gửi lại liên kết giúp nhé!',
-  'Message copied. Send it to whoever sent you the link.': 'Đã sao chép lời nhắn. Gửi cho người đã gửi liên kết nhé!',
-  'That town did not come through. Ask whoever sent it for the link again.':
-    'Thị trấn đó không tới nơi. Hãy xin người gửi gửi lại liên kết nhé!',
+  'That town did not come through.': 'Thị trấn đó không tới nơi.',
   // your own town, kept from one visit to the next
   'New town': 'Thị trấn mới',
   'Start a new town? This one will be gone.': 'Xây thị trấn mới nhé? Thị trấn này sẽ mất luôn đó.',

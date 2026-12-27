@@ -1428,9 +1428,8 @@ function snack(how: string) {
     word = {
       copied: 'Link copied. Share it to {to}.',
       bar: 'Copy the link from the address bar.',
-      asked: 'Message copied. Send it to whoever sent you the link.',
       back: 'Welcome back! {town} is just as you left it.',
-      lost: 'That town did not come through. Ask whoever sent it for the link again.',
+      lost: 'That town did not come through.',
     }[how];
   if (!word) return;
   clearTimeout(snack.due);
@@ -1453,17 +1452,6 @@ function snack(how: string) {
 }
 declare namespace snack {
   export let due: number;
-}
-function resend() {
-  // the town that was sent did not come through: words to ask for it again, to go back the way the link came
-  const text = t('The town you sent me did not come through. Could you send me the link again?');
-  if (navigator.share && matchMedia('(pointer: coarse)').matches)
-    navigator.share({ text }).catch((e) => e.name !== 'AbortError' && snack('lost'));
-  else
-    Promise.resolve(navigator.clipboard?.writeText(text)).then(
-      () => snack(navigator.clipboard ? 'asked' : 'lost'),
-      () => snack('lost'),
-    );
 }
 function offerShare() {
   // the first time, the card comes up with its lessons, so that there is a chance to sign it; after that it simply goes
@@ -2282,7 +2270,6 @@ function restart() {
   lifted = performance.now();
 }
 $('begin').onclick = begin;
-$('resend').onclick = resend;
 $('shake').onclick = () => {
   song.wake();
   shaken(1.1);
@@ -2671,7 +2658,6 @@ if (gift) {
   put($('lede'), 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.');
   put($('begin'), 'Build your own town');
   $('begin').className = 'primary';
-  $('resend').hidden = false;
 } else if (own) town = own.town;
 else town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
 world.show(town, { pop: false });

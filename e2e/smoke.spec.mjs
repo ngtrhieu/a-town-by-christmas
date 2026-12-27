@@ -82,7 +82,7 @@ test('build a town, make the link, and the link opens the same town', async ({ b
 test('a link that cannot be read, or holds an unfinished town, says so', async ({ browser }) => {
   const whole = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' }),
     half = encode(new Town(7, dream(7, LATEST).taps.slice(0, 20), LATEST), { to: 'Mum' });
-  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const context = await browser.newContext();
   for (const [lang, hash, words, build] of [
     ['en', whole.slice(0, 40), 'did not come through', 'Build your own town'],
     ['zh', half, '没能寄到', '建一座自己的小镇'],
@@ -96,13 +96,10 @@ test('a link that cannot be read, or holds an unfinished town, says so', async (
     await ready(page);
     await expect(page.locator('#lede')).toContainText(words);
     await expect(page.locator('#begin')).toHaveText(build);
-    await expect(page.locator('#resend')).toBeVisible();
+    await expect(page.locator('.row:has(#begin) button:visible'), 'nothing else is offered').toHaveCount(1);
     await expect(page.locator('#how')).toBeHidden();
     expect((await snapshot(page)).taps, 'no other town in its place').toEqual([]);
     if (lang === 'en') {
-      await page.locator('#resend').click();
-      await expect(page.locator('#snack')).toContainText('Message copied');
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Could you send me the link again?');
       await page.locator('#begin').click();
       await expect(page.locator('body')).toHaveAttribute('data-state', 'play', { timeout: 15_000 });
       expect(page.url(), 'the broken link is gone from the address').not.toContain('#');

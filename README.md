@@ -92,7 +92,7 @@ Write in any language: Chinese and Vietnamese have handwriting too, fetched only
 
 The switch at the top right changes the game between English, Chinese (Simplified) and Vietnamese. The first visit follows the browser. A shared link opens in the language it was sent in: `?lang=en`, `?lang=zh` or `?lang=vn`. Names of towns stay as they are, and so does everything written on a card, by you or by the dice. The dice throw what is in the language of the moment, and each language has messages and addresses of its own rather than translations.
 
-The whole town is 64 bytes, so it travels in the link after the `#` along with your message and any name you gave it, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. A link that was damaged or cut short on the way, that holds an unfinished town, or that dates from the first hours of Christmas Eve 2026 (`t=`, `w=` or `v=` after the `#`), says so, and offers to ask for it again or to build a town of your own.
+The whole town is 64 bytes, so it travels in the link after the `#` along with your message and any name you gave it, and is never sent to a server. It is encoded, not encrypted: anyone who has the link can read it. A link that was damaged or cut short on the way, that holds an unfinished town, or that dates from the first hours of Christmas Eve 2026 (`t=`, `w=` or `v=` after the `#`), says so, and offers to build a town of your own.
 
 ## The town is the arrangement
 
