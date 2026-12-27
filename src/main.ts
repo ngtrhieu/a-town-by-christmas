@@ -1800,7 +1800,7 @@ interface Taught {
   look?: boolean;
   build?: boolean;
   pick?: boolean;
-  write?: boolean; // the lessons on the card have begun
+  write?: boolean; // the card has been up for as long as its lessons take to begin
   card?: boolean;
 }
 let taught: Taught = {};
@@ -1953,7 +1953,9 @@ for (const how of ['start', 'end'])
     composing = how === 'start';
   }); // choosing a character is not a pause
 function cardLessons() {
-  if (coach.on || held !== 'card' || gift || posted || taught.card) return;
+  if (held !== 'card' || gift) return;
+  learn({ write: true }); // even when there is nothing left to teach, as after a reload
+  if (coach.on || posted || taught.card) return;
   let typed = 0;
   const on = (x: number, y: number): Point => {
       const r = $('flip').getBoundingClientRect();
@@ -2034,7 +2036,6 @@ function cardLessons() {
     note: () => (face === 'back' ? on(67, 29) : scrap()),
     done: () => !!posted || $('write').classList.contains('landing'),
   });
-  learn({ write: true });
   coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
 }
 function choose(m: number) {
