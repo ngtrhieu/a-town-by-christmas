@@ -145,7 +145,6 @@ test('with no town of your own, one that was sent leads to a new one', async ({ 
 });
 
 test('a finished town comes back with its card, and what is written next is kept too', async ({ page }) => {
-  test.setTimeout(600_000); // it opens a finished town twice
   const card = { to: 'Mẹ', from: 'Hiền', msg: 'Giáng sinh an lành!', pic: 1, way: 'nhà mình' };
   await finished(page, card, 'vi');
   await page.goto('/');
