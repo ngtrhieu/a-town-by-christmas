@@ -1,7 +1,8 @@
 // Your own town is still there after a reload, until you start a new one yourself.
 import { test, expect } from '@playwright/test';
 import { encode } from '../src/link.ts';
-import { Town, dream, LATEST } from '../src/town.ts';
+import { DROPPED } from './dropped.mjs';
+import { dream, LATEST } from '../src/town.ts';
 
 const SLOW = { timeout: 60_000 },
   THEIRS = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' });
@@ -186,14 +187,14 @@ test('the card is printed at once for a finished town, and the globe is the righ
 
 test('a saved town that is damaged or too old is cleared, and the game starts as if new', async ({ page }) => {
   await open(page);
-  const old = dream(7, 3);
   for (const kept of [
     '{"link":"#y=abc"',
-    JSON.stringify({ link: encode(new Town(7, old.taps, 3), {}), builds: 48, written: true }),
+    ...DROPPED.map((link) => JSON.stringify({ link, builds: link.startsWith('#t=') ? 24 : 48, written: true })),
   ]) {
     await page.evaluate((kept) => localStorage.setItem('atbc.town', kept), kept);
     await reload(page);
     await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
+    await expect(page.locator('body')).not.toHaveClass(/\blost\b/); // nobody sent it, so there is nothing to say about it
     expect(await page.evaluate(() => localStorage.getItem('atbc.town'))).toBe(null);
   }
 });

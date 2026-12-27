@@ -10,15 +10,14 @@ export interface Kept {
   card: Card;
   written: boolean; // whether there was anything on the card yet, even if it was only what the dice wrote
 }
-const KEY = 'atbc.town',
-  OLDEST = 4; // the first edition that is still picked up again
+const KEY = 'atbc.town';
 let last = ''; // what this tab saved or read last, so that a tab nobody plays in never saves over another
 
 export function read(text: string): Kept | null {
   try {
     const { link, builds, written } = JSON.parse(text),
       g = decode(link);
-    if (!g || g.edition < OLDEST || !Number.isInteger(builds) || builds < 0 || builds > g.taps.length) return null;
+    if (!g || !Number.isInteger(builds) || builds < 0 || builds > g.taps.length) return null;
     if (g.taps.slice(builds).some(([cell, mat]) => cell || mat)) return null;
     const town = new Town(g.seed, g.taps.slice(0, builds), g.edition, g.called, g.own);
     if (town.taps.length !== builds) return null; // something in it could not be built

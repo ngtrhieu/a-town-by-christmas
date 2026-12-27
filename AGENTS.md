@@ -40,8 +40,8 @@ Run the rest yourself before you push: the types, and the three tests. If one ca
 
 ## What must not break
 
-- **Links already sent.** Every one must keep opening the same town, with the same name and card. The town lives in the link after `#` (`t=`, `w=`, `v=`, `x=`, `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`).
-  - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter.
+- **Links already sent.** Every `x=` and `y=` link must keep opening the same town, with the same name and card. The town lives in the link after `#` (`x=` or `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`). The three oldest letters, `t=`, `w=` and `v=`, all from the first hours, are no longer opened, by the owner's decision: they count as broken links.
+  - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter, never one of the old three.
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.

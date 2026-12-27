@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { save, recall, forget, keeping, read } from '../src/keep.ts';
 import { encode } from '../src/link.ts';
 import { Town, dream, LATEST } from '../src/town.ts';
+import { DROPPED } from '../e2e/dropped.mjs';
 import { DEFAULT_WAY } from '../src/words.ts';
 
 const shelf = new Map();
@@ -68,16 +69,8 @@ test('a card nobody has written yet stays blank, and one with the usual address 
 test('what cannot be read, or is from an edition that is gone, is nothing, and is cleared away', () => {
   const good = { link: encode(part(20), CARD), builds: 20, written: true };
   assert.ok(read(JSON.stringify(good)));
-  const old = [1, 2, 3].map((edition) => {
-    const town = dream(7, edition);
-    return { link: encode(town, CARD), builds: town.taps.length, written: true };
-  });
-  assert.deepEqual(
-    old.map((o) => o.link.slice(0, 3)),
-    ['#t=', '#w=', '#v='],
-  );
   const bad = [
-    ...old,
+    ...DROPPED.flatMap((link) => [0, 20, 24, 48].map((builds) => ({ link, builds, written: true }))),
     { ...good, link: good.link.slice(0, 30) },
     { ...good, link: good.link.replace('#y=', '#q=') },
     { ...good, link: undefined },

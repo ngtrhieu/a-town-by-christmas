@@ -357,14 +357,14 @@ const WHO: Record<string, string[]> = {
 };
 function portrait(id: string, w = 220, h = 280) {
   // a stamp-sized picture of one wonder, all of it, with nothing in front
-  const { sleighBorn, railBorn, sparks, k } = world,
+  const { sleighBorn, sparks, k } = world,
     plain = id === 'viaduct' ? town.look.looks.indexOf(id) : -1,
     cell = plain >= 0 ? plain : (town.look.wonders.get(id) ?? town.found.get(id))!,
     plot = world.plots[cell],
     { born, hop, poke } = plot,
     [x, z] = town.grid[cell].c.map((v) => v * k),
     hill = plot.y > 0;
-  Object.assign(world, { sleighBorn: world.time - 3, railBorn: world.time - 3 });
+  Object.assign(world, { sleighBorn: world.time - 3 });
   Object.assign(plot, { born: -9, hop: -9, poke: -9 });
   if (id !== 'fireworks') world.sparks = sparks.filter((s) => s.star); // no half-arrived trains, and no smoke in the way
   let view: Shot = HIGH[id]
@@ -450,7 +450,7 @@ function portrait(id: string, w = 220, h = 280) {
   const pic = shot({ w, h, ...view, without, glass: false, bright: 1 });
   moved?.();
   Object.assign(plot, { born, hop, poke });
-  Object.assign(world, { sleighBorn, railBorn, sparks });
+  Object.assign(world, { sleighBorn, sparks });
   return pic;
 }
 declare namespace portrait {
@@ -505,7 +505,7 @@ function tell() {
   put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
   put(
     $('place'),
-    d ? '{town}, population {n}' : town.edition === 1 ? 'Nobody lives here yet' : 'Nobody lives in {town} yet',
+    d ? '{town}, population {n}' : 'Nobody lives in {town} yet',
     { town: town.name, n: town.population },
     'serif',
   );
@@ -1730,7 +1730,7 @@ function press(e: PointerEvent) {
     state === 'play' &&
     mat >= 0 &&
     cell >= 0 &&
-    (town.offer(cell, mat) || town.why(cell, mat) || !town.cells[cell])
+    (town.after(cell, mat) || town.why(cell, mat) || !town.cells[cell])
   ) {
     build(cell, mat, [e.clientX, e.clientY]);
     return;
@@ -1792,7 +1792,7 @@ const reach = (cell: number) => {
 };
 function aim(cell: number) {
   cursor = cell;
-  world.point(cell, cell >= 0 && (mat < 0 || !!town.offer(cell, mat)));
+  world.point(cell, cell >= 0 && (mat < 0 || !!town.after(cell, mat)));
 }
 // ---------- first lessons ----------
 // Every new game starts with them, and so does every globe that comes by post. "Skip" is for those who know.
@@ -2088,7 +2088,7 @@ let hurry = 0;
 function anything() {
   if (!town.taps.length) coach.stop(true);
   const open = [0, 1, 2, 3, 4]
-    .map((m): [number, number[]] => [m, town.grid.map((_, c) => c).filter((c) => !town.why(c, m) && town.offer(c, m))])
+    .map((m): [number, number[]] => [m, town.grid.map((_, c) => c).filter((c) => town.after(c, m))])
     .filter(([, cells]) => cells.length);
   if (!open.length) return;
   const any = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)],

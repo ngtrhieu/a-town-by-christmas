@@ -2,6 +2,7 @@
 // make the link, and open that link somewhere else to find the same town.
 import { test, expect } from '@playwright/test';
 import { encode } from '../src/link.ts';
+import { DROPPED } from './dropped.mjs';
 import { Town, dream, LATEST } from '../src/town.ts';
 
 const SEED = 4242;
@@ -86,6 +87,8 @@ test('a link that cannot be read, or holds an unfinished town, says so', async (
     ['en', whole.slice(0, 40), 'did not come through', 'Build your own town'],
     ['zh', half, '没能寄到', '建一座自己的小镇'],
     ['vn', '#y=abc', 'không tới nơi', 'Xây thị trấn của riêng bạn'],
+    // the three oldest formats, which are no longer opened
+    ...DROPPED.map((hash) => ['vn', hash, 'không tới nơi', 'Xây thị trấn của riêng bạn']),
   ]) {
     const page = await context.newPage(),
       errors = watch(page);
@@ -113,7 +116,7 @@ test('a link that cannot be read, or holds an unfinished town, says so', async (
       expect((await snapshot(page)).seed).toBe(seed);
       expect(page.url()).not.toContain('#');
     }
-    expect(errors, `no errors in ${lang}`).toEqual([]);
+    expect(errors, `no errors in ${lang}, ${hash.slice(0, 3)}`).toEqual([]);
     await page.close();
   }
   await context.close();

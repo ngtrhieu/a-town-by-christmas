@@ -1,6 +1,6 @@
 // A whole town, name and all, is 64 bytes, so it travels inside the link with the message. Nothing is uploaded.
-// Links from the first edition start with t= and hold 24 taps of one byte; those with w= (the second),
-// v= (the third, where the land differs more) x= (the fourth, which reaches the glass) and y= (the fifth, where track on track goes up on arches) hold the seed, the name and 48 taps of ten bits.
+// A link starts with x= (the fourth edition) or y= (the fifth, where track on track goes up on arches), and holds the seed, the name and 48 taps of ten bits.
+// Those of the first three editions (t=, w= and v=) are no longer read, so their letters are not to be used again.
 // A name somebody wrote themselves comes after it, as n=.
 import { DEFAULT_WAY } from './words.ts';
 import { DAYS, RAIL, NAMES, Town } from './town.ts';
@@ -18,7 +18,7 @@ export interface Card {
 export interface Gift {
   edition: number;
   seed: number;
-  called: number | null;
+  called: number;
   own: string;
   taps: Tap[];
   card: Card;
@@ -50,8 +50,6 @@ export function encode(town: Town, card: Card) {
       ]),
     ),
   );
-  if (town.edition === 1)
-    return `#t=${pack([town.seed >> 8, town.seed & 255, ...town.taps.map(([c, k]) => c * 4 + k)])}&m=${m}`;
   const bytes = new Uint8Array(SIZE);
   bytes.set([town.seed >> 8, town.seed & 255, town.called >> 8, town.called & 255]);
   town.taps.forEach(([c, k], i) => {
@@ -62,31 +60,26 @@ export function encode(town: Town, card: Card) {
         bytes[4 + (at >> 3)] |= 1 << (at & 7);
       }
   });
-  return `#${({ 2: 'w', 3: 'v', 4: 'x', 5: 'y' } as Record<number, string>)[town.edition]}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
+  return `#${town.edition > 4 ? 'y' : 'x'}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
 }
 
 export function decode(hash: string): Gift | null {
-  const t = /[#&]([twvxy])=([\w-]+)/.exec(hash),
+  const t = /[#&]([xy])=([\w-]+)/.exec(hash),
     m = /[#&]m=([\w-]+)/.exec(hash),
     n = /[#&]n=([\w-]+)/.exec(hash);
   if (!t) return null;
   try {
-    const bytes = unpack(t[2]),
-      edition = ({ t: 1, w: 2, v: 3, x: 4, y: 5 } as Record<string, number>)[t[1]];
-    let taps: Tap[];
-    if (bytes.length !== (edition === 1 ? DAYS + 2 : SIZE)) return null;
-    if (edition === 1) taps = [...bytes.slice(2)].map((b): Tap => [b >> 2, b & 3]);
-    else {
-      taps = [...Array(TAPS)].map((_, i): Tap => {
-        let v = 0;
-        for (let b = 0; b < 10; b++) {
-          const at = i * 10 + b;
-          v |= ((bytes[4 + (at >> 3)] >> (at & 7)) & 1) << b;
-        }
-        return [v >> 3, v & 7];
-      });
-      if (taps.some(([, k]) => k > RAIL)) return null;
-    }
+    const bytes = unpack(t[2]);
+    if (bytes.length !== SIZE) return null;
+    const taps = [...Array(TAPS)].map((_, i): Tap => {
+      let v = 0;
+      for (let b = 0; b < 10; b++) {
+        const at = i * 10 + b;
+        v |= ((bytes[4 + (at >> 3)] >> (at & 7)) & 1) << b;
+      }
+      return [v >> 3, v & 7];
+    });
+    if (taps.some(([, k]) => k > RAIL)) return null;
     let card: Card = { to: '', from: '', msg: '', pic: 0 };
     try {
       const [to, from, msg, pic, way] = JSON.parse(new TextDecoder().decode(unpack(m![1])));
@@ -102,14 +95,14 @@ export function decode(hash: string): Gift | null {
     }
     let own = '';
     try {
-      if (n && edition > 1) own = tidyName(new TextDecoder('utf-8', { fatal: true }).decode(unpack(n[1])));
+      if (n) own = tidyName(new TextDecoder('utf-8', { fatal: true }).decode(unpack(n[1])));
     } catch {
       /* then it goes by the name it was born with */
     }
     return {
-      edition,
+      edition: t[1] === 'y' ? 5 : 4,
       seed: bytes[0] * 256 + bytes[1],
-      called: edition === 1 ? null : (bytes[2] * 256 + bytes[3]) % NAMES,
+      called: (bytes[2] * 256 + bytes[3]) % NAMES,
       own,
       taps,
       card,

@@ -1,8 +1,9 @@
 import { DEFAULT_WAY, ways } from '../src/words.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, TOGETHER, DAYS, SAMPLES, dream, LATEST } from '../src/town.ts';
+import { Town, WONDERS, TOGETHER, DAYS, dream, LATEST } from '../src/town.ts';
 import { encode, decode, openLink } from '../src/link.ts';
+import { DROPPED } from '../e2e/dropped.mjs';
 import { BARS, CUTS, cutAfter, plan } from '../src/song.ts';
 
 const [H, P, I, L, T] = [0, 1, 2, 3, 4],
@@ -14,40 +15,20 @@ const lay = (town, cells) => {
   return town.look.lines;
 };
 
-for (const [edition, least, most] of [
-  [1, DAYS, 64],
-  [2, 70, 90],
-])
-  test(`edition ${edition}: every ground plan is convex and connected both ways`, () => {
-    for (let seed = 0; seed < 200; seed++) {
-      const { grid } = new Town(seed, [], edition);
-      assert.ok(grid.length >= least && grid.length <= most, `${grid.length} plots`);
-      grid.forEach((cell, i) => {
-        assert.ok(area(cell.poly) > 1.1, `seed ${seed} plot ${i} is a sliver: ${area(cell.poly)}`);
-        const turns = cell.poly.map(([x, y], k) => {
-          const [a, b] = cell.poly[(k + 1) % 4],
-            [c, d] = cell.poly[(k + 2) % 4];
-          return Math.sign((a - x) * (d - b) - (b - y) * (c - a));
-        });
-        assert.equal(new Set(turns).size, 1, `seed ${seed} plot ${i} is not convex`);
-        cell.near.forEach((j) => j < 0 || assert.ok(grid[j].near.includes(i)));
+test('every ground plan is convex and connected both ways', () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const { grid } = new Town(seed);
+    assert.ok(grid.length >= 70 && grid.length <= 90, `${grid.length} plots`);
+    grid.forEach((cell, i) => {
+      assert.ok(area(cell.poly) > 1.1, `seed ${seed} plot ${i} is a sliver: ${area(cell.poly)}`);
+      const turns = cell.poly.map(([x, y], k) => {
+        const [a, b] = cell.poly[(k + 1) % 4],
+          [c, d] = cell.poly[(k + 2) % 4];
+        return Math.sign((a - x) * (d - b) - (b - y) * (c - a));
       });
-    }
-  });
-
-test('every globe has a mountain, and a river that reaches the edge of the world', () => {
-  for (let seed = 0; seed < 150; seed++) {
-    const { grid, land } = new Town(seed),
-      { cells } = land.river;
-    assert.equal(land.peaks.length, 10);
-    assert.ok(cells.length >= 4, `seed ${seed}: ${cells.length} plots of river`);
-    cells.forEach((c, i) => {
-      assert.equal(land.kind[c], 'river');
-      if (i) assert.ok(grid[c].near.includes(cells[i - 1]));
+      assert.equal(new Set(turns).size, 1, `seed ${seed} plot ${i} is not convex`);
+      cell.near.forEach((j) => j < 0 || assert.ok(grid[j].near.includes(i)));
     });
-    assert.ok(grid[cells[0]].near.some((j) => land.kind[j] === 'peak'));
-    assert.ok(grid[cells.at(-1)].near.includes(-1));
-    assert.ok(land.valley(land.peaks[0]), 'somewhere to ski to');
   }
 });
 
@@ -71,7 +52,9 @@ test('every wonder can be built', () => {
   put([mid, H], [mid, L], [a, I]);
   put([mid, H], [mid, I], [a, I]);
   put([a, H], [b, H], [c, H]);
-  put([up, T], [wet, T], [mid, T], [mid, T]);
+  put([wet, T]);
+  put([mid, T], [mid, T], [mid, T]);
+  put([flat.find((i) => grid[i].near.some((j) => land.kind[j] === 'peak') && !grid[i].near.includes(-1)), T]);
   put(...[mid, ...grid[mid].near].map((i) => [i, T]));
   for (let s = 0; s < 6; s++) keep(dream(s));
   for (const e of near(mid))
@@ -127,7 +110,7 @@ test('every wonder can be built', () => {
 
 test('materials combine by order, and the land has its say', () => {
   const make = (land, ...mats) => {
-    const t = new Town(3),
+    const t = new Town(1),
       at = plots(t, land)[2];
     mats.forEach((m) => t.place(at, m));
     return t.cells[at].kind;
@@ -226,9 +209,10 @@ test('the train comes out of the mountain, and nobody digs under it', () => {
           new Town(
             seed,
             before.map((m) => [p, m]),
-          ).offer(p, T),
+          ).after(p, T),
           null,
         );
+    if (!land.fall) continue;
     const [spring] = land.river.cells,
       { exit } = new Town(seed, [[spring, T]]).look.track.get(spring);
     assert.notEqual(exit, land.river.sides.get(spring)[0], 'not into the waterfall');
@@ -238,10 +222,10 @@ test('the train comes out of the mountain, and nobody digs under it', () => {
 
 test('no two things in one place', () => {
   const t = (land, ...mats) => {
-    const town = new Town(3),
+    const town = new Town(1),
       at = plots(town, land)[2];
     mats.forEach((m) => town.place(at, m));
-    return (m) => [!!town.offer(at, m), !!town.why(at, m)];
+    return (m) => [!!town.after(at, m), !!town.why(at, m)];
   };
   for (const m of ALL) {
     assert.deepEqual(t('river', T)(m), [false, true]);
@@ -264,26 +248,6 @@ test('no two things in one place', () => {
   }
 });
 
-test('towns from before these rules keep what they had', () => {
-  const { grid, land } = new Town(5),
-    p = land.peaks.find((i) => grid[i].near.filter((j) => land.kind[j] === 'flat').length),
-    f = grid[p].near.find((j) => land.kind[j] === 'flat'),
-    wet = land.river.cells[2];
-  const old = new Town(5, [
-    [p, T],
-    [f, T],
-    [wet, I],
-    [wet, T],
-    [p, H],
-  ]);
-  assert.equal(old.taps.length, 5);
-  assert.deepEqual(
-    [old.cells[p].kind, old.cells[p].rail, old.cells[wet].kind, old.cells[wet].rail],
-    ['lodge', 1, 'canal', 1],
-  );
-  assert.ok(old.found.has('tunnel'));
-});
-
 test('trains stay on the ground plan, whatever is laid', () => {
   for (let seed = 0; seed < 25; seed++) {
     const town = new Town(seed),
@@ -293,7 +257,7 @@ test('trains stay on the ground plan, whatever is laid', () => {
     for (const line of town.look.lines)
       for (let s = 0; s <= line.L; s += 0.5) {
         const p = line.at(s);
-        assert.ok(p.every(Number.isFinite) && Math.hypot(...p) < 12.6, `seed ${seed}: ${p}`);
+        assert.ok(p.every(Number.isFinite) && Math.hypot(...p) < 10, `seed ${seed}: ${p}`);
       }
     const used = town.look.lines.flatMap((l) => l.cells),
       crossings = new Set([...town.look.track].filter(([, t]) => t.sides.length === 4).map(([i]) => i));
@@ -327,28 +291,25 @@ test('a town, its name and its message survive the link', () => {
   assert.ok(hash.length < 700, `${hash.length} characters`);
 });
 
-test('links sent before the globe grew still open the same town', () => {
-  const g = decode('#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ'),
-    town = new Town(g.seed, g.taps, g.edition);
-  assert.equal(town.name, 'Gingerwood');
-  assert.equal(town.found.size, 14);
-  assert.equal(town.population, 29);
-  assert.ok(town.done);
-  assert.equal(encode(town, g.card), '#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ');
+test('links from the first three editions are broken links now', () => {
+  assert.deepEqual(
+    DROPPED.map((h) => h.slice(0, 3)),
+    ['#t=', '#w=', '#v='],
+  );
+  for (const h of DROPPED) {
+    assert.equal(decode(h), null, h.slice(0, 3));
+    assert.deepEqual(openLink(h), { gift: null, lost: true }, h.slice(0, 3));
+  }
 });
 
 test('broken links are refused, not trusted', () => {
   for (const h of [
     '',
     '#',
-    '#t=',
-    '#t=abc',
-    '#t=!!!!',
+    '#y=',
+    '#y=!!!!',
     '#m=abc',
-    '#t=' + 'A'.repeat(500),
-    '#w=abc',
-    '#w=' + '_'.repeat(86),
-    '#w=' + 'A'.repeat(500),
+    ...['x', 'y'].flatMap((l) => [`#${l}=abc`, `#${l}=${'_'.repeat(86)}`, `#${l}=${'A'.repeat(500)}`]),
   ])
     assert.equal(decode(h), null, h.slice(0, 20));
 });
@@ -356,10 +317,7 @@ test('broken links are refused, not trusted', () => {
 // Each town gets a world of its own, as it does when somebody opens the page. (Houses with no street outside once made that wait for ever.)
 test('a town that did not come through is told apart from no town at all, and every whole one still opens', () => {
   for (const none of ['', '#']) assert.deepEqual(openLink(none), { gift: null, lost: false });
-  const whole = [
-    '#t=CIN4eoWEHxxBQ0QOSHBxLkssTk0ABA8IdXY&m=WyIiLCIiLCIiXQ',
-    ...[2, 3, 4, 5].map((e) => encode(dream(7, e), { to: 'Mum', from: 'Sam', msg: 'Hello' })),
-  ];
+  const whole = [4, 5].map((e) => encode(dream(7, e), { to: 'Mum', from: 'Sam', msg: 'Hello' }));
   for (const link of whole) {
     assert.deepEqual(openLink(link), { gift: decode(link), lost: false }, link.slice(0, 3));
     assert.ok(openLink(link).gift);
@@ -368,13 +326,13 @@ test('a town that did not come through is told apart from no town at all, and ev
       assert.deepEqual(openLink(link.slice(0, n)), { gift: null, lost: true }, `${link.slice(0, 3)} cut after ${n}`);
     assert.ok(openLink(link.slice(0, end)).gift, 'only the message is missing');
   }
-  for (const e of [1, 2, 3, 4, 5]) {
-    const { seed, taps } = e === 1 ? decode(whole[0]) : dream(7, e),
+  for (const e of [4, 5]) {
+    const { seed, taps } = dream(7, e),
       half = encode({ edition: e, seed, called: 0, own: '', taps: taps.map((_, i) => taps[i % 5]) }, {});
     assert.ok(decode(half));
     assert.deepEqual(openLink(half), { gift: null, lost: true }, `edition ${e}, unfinished`);
   }
-  for (const h of ['#hello', '#m=WyIiLCIiLCIiXQ', '#t=!!!!', '#y%3Dabc']) assert.ok(openLink(h).lost, h);
+  for (const h of ['#hello', '#m=WyIiLCIiLCIiXQ', '#y=!!!!', '#y%3Dabc']) assert.ok(openLink(h).lost, h);
 });
 
 test('a page can open on any town, run it, shake it and touch everything', async () => {
@@ -393,7 +351,7 @@ test('a page can open on any town, run it, shake it and touch everything', async
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) };
   globalThis.Path2D = class {};
   const { World } = await import('../src/world.ts');
-  for (const seed of [...SAMPLES, 41528, 42377]) {
+  for (const seed of [1, 17, 23, 29, 40, 41528, 42377]) {
     const gfx = {
       mesh: (d) => {
         assert.ok(d.every(Number.isFinite), `seed ${seed}: a broken shape`);
@@ -492,16 +450,17 @@ test('a second of the same kind becomes something that goes with the first', asy
   );
 });
 
-test('the third edition: a mountain or none, a river or none, and every one of them can be built on and sent', () => {
+test('a mountain or none, a river or none, and every one of them can be built on and sent', () => {
   const forms = {};
   for (let seed = 0; seed < 400; seed++) {
-    const town = new Town(seed, [], 3),
+    const town = new Town(seed),
       { grid, land } = town,
       { peaks, river } = land,
       form = `${+!!peaks.length}${+!!river}`;
     forms[form] = (forms[form] || 0) + 1;
     assert.ok(plots(town, 'flat').length >= 48, `seed ${seed}: room for a town`);
     assert.ok(peaks.length <= 13);
+    if (peaks.length) assert.ok(land.valley(peaks[0]), 'somewhere to ski to');
     assert.equal(!!land.fall, form === '11');
     if (river) {
       assert.ok(river.cells.length >= 3, `seed ${seed}: a river worth the name`);
@@ -516,11 +475,11 @@ test('the third edition: a mountain or none, a river or none, and every one of t
     }
     for (const g of grid) assert.ok(Number.isFinite(land.at(...g.c)));
     if (seed % 10) continue;
-    const full = dream(seed, 3),
+    const full = dream(seed),
       back = decode(encode(full, { to: '', from: '', msg: '' })),
       again = new Town(back.seed, back.taps, back.edition, back.called);
     assert.ok(full.done);
-    assert.equal(back.edition, 3);
+    assert.equal(back.edition, LATEST);
     assert.equal(again.name, full.name);
     assert.deepEqual(again.cells, full.cells);
     assert.deepEqual([...again.found], [...full.found]);
@@ -529,19 +488,15 @@ test('the third edition: a mountain or none, a river or none, and every one of t
   assert.ok(Math.min(...Object.values(forms)) > 20, JSON.stringify(forms));
 });
 
-test('the fourth edition: the third, spread out as far as the glass, and older links are left as they were', () => {
+test('the fourth edition: the land reaches as far as the glass, the line is in one piece, and the link brings it all back', () => {
   for (let seed = 0; seed < 60; seed++) {
-    const old = new Town(seed, [], 3),
-      town = new Town(seed, [], 4);
-    assert.deepEqual(town.grid, old.grid);
-    assert.deepEqual(town.land.kind, old.land.kind);
-    assert.equal(old.scale, 0.71);
+    const town = new Town(seed, [], 4);
     const reach = Math.max(...town.grid.flatMap((g) => g.poly.map((p) => Math.hypot(...p)))) * town.scale;
     assert.ok(reach > 8.5 && reach < 8.95, `seed ${seed}: ${reach}`);
-    for (const t of [old, town])
-      if (t.land.river) assert.ok(Math.abs(Math.hypot(...t.land.river.at(t.land.river.L)) * t.scale - 8.804) < 0.02);
+    const { river } = town.land;
+    if (river) assert.ok(Math.abs(Math.hypot(...river.at(river.L)) * town.scale - 8.804) < 0.02);
     if (seed % 6) continue;
-    for (const e of [3, 4])
+    for (const e of [4, 5])
       for (const run of dream(seed, e).look.lines) {
         assert.ok(run.pts.flat().every(Number.isFinite));
         run.span.forEach((v, i) =>
@@ -559,7 +514,6 @@ test('the fourth edition: the third, spread out as far as the glass, and older l
     assert.deepEqual(again.cells, full.cells);
     assert.equal(again.scale, 0.87);
   }
-  assert.match(encode(dream(3, 3), { to: '', from: '', msg: '' }), /^#v=/);
 });
 
 test('the address on the card is yours to write, and the usual one costs the link nothing', () => {
@@ -691,7 +645,6 @@ test('a town can go by a name of your own, in the link and on the card', async (
   assert.equal(tidyName(null), '');
   assert.equal(decode(before + '&n=!!').own, '');
   assert.equal(decode(before + '&n=_w').own, ''); // spoiled names do not spoil the town
-  assert.equal(new Town(1, [], 1, null, 'Mine').own, '');
 });
 
 test('everybody has something short to say, in every language', async () => {
@@ -798,7 +751,7 @@ test('a loop that crosses itself goes over and then under, and no slope has a st
     const wild = new Town(seed, [], LATEST);
     for (let i = 0; i < 46; i++) {
       const cell = (seed * 7 + i * i * 13) % grid.length;
-      if (wild.offer(cell, i % 7 ? T : H)) wild.place(cell, i % 7 ? T : H);
+      if (wild.after(cell, i % 7 ? T : H)) wild.place(cell, i % 7 ? T : H);
     }
     const { track } = wild.look,
       at = (i, side) => {
@@ -821,12 +774,12 @@ test('a loop that crosses itself goes over and then under, and no slope has a st
 });
 
 test('track on track: up, then gold, and links from before are left on the ground', () => {
-  for (const edition of [2, 3, 4]) {
-    const town = new Town(5, [], edition),
+  {
+    const town = new Town(5, [], 4),
       at = plots(town, 'flat')[2];
     town.place(at, T);
     town.place(at, T);
-    assert.equal(town.offer(at, T), null);
+    assert.equal(town.after(at, T), null);
     assert.ok(town.found.has('express'));
     assert.ok(!town.found.has('viaduct'));
     assert.equal(town.look.looks[at], 'rail');
@@ -841,7 +794,7 @@ test('track on track: up, then gold, and links from before are left on the groun
   assert.equal(town.after(at, H).kind, 'arcade');
   town.place(at, T);
   assert.ok(town.found.has('express'));
-  assert.equal(town.offer(at, T), null);
+  assert.equal(town.after(at, T), null);
   let high = 0;
   for (let seed = 0; seed < 20; seed++) {
     const full = dream(seed, LATEST),

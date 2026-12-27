@@ -72,7 +72,6 @@ const ZH: Record<string, string> = {
   'December {n}': '12月{n}日',
   'December {n}, evening': '12月{n}日，傍晚',
   '{town}, population {n}': '{town}，人口 {n}',
-  'Nobody lives here yet': '这里还没有人住',
   'Nobody lives in {town} yet': '{town} 还没有人住',
   'Tap the snow to build.': '点一下雪地就能建造。',
   'Five things to build with, and nobody has tried all of it. Go on.': '只有五种材料，却能搭出数不清的东西。快试试吧！',
@@ -378,7 +377,6 @@ const VI: Record<string, string> = {
   'December {n}': 'Ngày {n} tháng 12',
   'December {n}, evening': 'Tối {n} tháng 12',
   '{town}, population {n}': '{town}, {n} cư dân',
-  'Nobody lives here yet': 'Nơi này vẫn chưa có người ở',
   'Nobody lives in {town} yet': '{town} vẫn chưa có người ở',
   'Tap the snow to build.': 'Bấm vào nền tuyết để xây.',
   'Five things to build with, and nobody has tried all of it. Go on.':
@@ -788,14 +786,14 @@ export function fetchName(name: string) {
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 interface Tally {
   front: (wonders: number, souls: number) => string;
-  made: (h: number, p: number, i: number, l: number, r: number, first?: boolean) => string;
+  made: (h: number, p: number, i: number, l: number, r: number) => string;
   found: (n: number, of: number) => string;
 }
 export const TALLY: Record<Lang, Tally> = {
   en: {
     front: (w, s) => `${plural(w, 'wonder')}, ${plural(s, 'soul')}, 24 days`,
-    made: (h, p, i, l, r, first) =>
-      `Made of ${plural(h, 'house')}, ${plural(p, 'pine')}, ${plural(i, 'piece')} of ice${first ? ' and' : ','} ${plural(l, 'light')}${r ? ` and ${plural(r, 'length')} of track` : ''}.`,
+    made: (h, p, i, l, r) =>
+      `Made of ${plural(h, 'house')}, ${plural(p, 'pine')}, ${plural(i, 'piece')} of ice, ${plural(l, 'light')}${r ? ` and ${plural(r, 'length')} of track` : ''}.`,
     found: (n, of) => `${n} of ${of} wonders found. Silent Night arranged by the town.`,
   },
   zh: {

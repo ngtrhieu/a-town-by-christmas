@@ -313,9 +313,7 @@ export function piste(town: Town, i: number, want: number): V2[] {
     l = Math.hypot(p[0] - c[0], p[1] - c[1]),
     d = [(p[0] - c[0]) / l, (p[1] - c[1]) / l];
   const busy = (x: number, z: number) =>
-    land.peaks.some(
-      (j) => j !== i && cells[j] && cells[j].kind !== 'tunnel' && Math.hypot(grid[j].c[0] - x, grid[j].c[1] - z) < 1.15,
-    );
+    land.peaks.some((j) => j !== i && cells[j] && Math.hypot(grid[j].c[0] - x, grid[j].c[1] - z) < 1.15);
   const k = 1 - 1.3 / far,
     top: V2 = [c[0] + up[0] * k, c[1] + up[1] * k],
     high = far > 1.8 && ![0, 0.35, 0.7, 1].some((f) => busy(c[0] + up[0] * k * f, c[1] + up[1] * k * f));
@@ -1604,11 +1602,11 @@ export class Life {
     });
   }
   car(t: Train, i: number) {
-    // the engine always leads; out of sight beyond the glass and under the mountain
+    // the engine always leads; out of sight beyond the glass and inside the mountain
     const { route: r } = t,
       s = t.s - i * 1.02,
       k = r.loop ? 1 : clamp((s - 0.35) * 3) * clamp((r.L - 0.35 - s) * 3);
-    if (k < 0.02 || r.inside(r.loop ? ((s % r.L) + r.L) % r.L : s)) return null;
+    if (k < 0.02) return null;
     const p = r.at(r.loop ? s : clamp(s, 0, r.L)),
       d = r.dir(r.loop ? s : clamp(s, 0.32, r.L - 0.32));
     const q = r.loop ? s : clamp(s, 0, r.L),
