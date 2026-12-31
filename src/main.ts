@@ -33,6 +33,7 @@ import {
 import { drawWord } from './letters.ts';
 import * as song from './song.ts';
 import { Coach } from './coach.ts';
+import { finished, knows, visit } from './learned.ts';
 import { Chatter } from './chatter.ts';
 import { cheer, LINGER } from './cheer.ts';
 import type { Tap } from './town.ts';
@@ -128,7 +129,7 @@ try {
     $('lede'),
     'This snow globe needs WebGL2, which this browser does not offer. Try a recent Chrome, Edge, Firefox or Safari.',
   );
-  $('begin').hidden = true;
+  $('begin').hidden = $('how').hidden = true;
   throw e;
 }
 
@@ -612,7 +613,7 @@ const HINTS: Record<number, string | ((land: Town['land']) => string)> = {
   11: 'Tap your material again to empty your hand, then touch things.',
   15: 'The binder on the table has a riddle for every stamp.',
   20: 'Want your own name for the town? Tap the plate on the stand.',
-  14: 'Put two of the same side by side. The second becomes something to go with the first.',
+  14: 'Put two lamps side by side, and the second becomes something to go with the first. Most wonders do the same.',
   26: 'Neighbours matter too. The busier the town, the more they get up to.',
   34: 'One week left.',
   44: 'Two days left.',
@@ -731,7 +732,7 @@ function resume({ town: mine, card, written }: Own) {
     const { msg, way = '' } = card,
       thrown = (Object.keys(LANGS) as Lang[]).some((l) => ways(town, l).includes(way));
     dealt = { name: town.name, msg: canned(town, msg) ? msg : '', way: thrown ? way : '' };
-    learn({ pick: true, card: true });
+    learn({ pick: !!(card.to.trim() && card.from.trim()) }); // no arrow to a card that is already written
   }
   world.show(town, { pop: false });
   lettering();
@@ -1472,6 +1473,7 @@ async function send() {
   const w = $('write').classList,
     ours = town;
   if (w.contains('landing')) return;
+  if (coach.on && $('to').value.trim() && $('from').value.trim()) finished('postcard'); // the stamp is its last lesson, and may be there before the others are ticked off
   coach.stop(true);
   ink();
   const hand = link();
@@ -1783,7 +1785,8 @@ function aim(cell: number) {
   world.point(cell, cell >= 0 && (mat < 0 || !!town.after(cell, mat)));
 }
 // ---------- first lessons ----------
-// Every new game starts with them, and so does every globe that comes by post. "Skip" is for those who know.
+// Three tutorials: the camera, building, and the postcard. A new game starts with the first two, and a globe that comes by post with the first,
+// for whoever has not finished them yet (learned.ts). "Skip", or being busy with something else, ends them for this town only.
 interface Taught {
   look?: boolean;
   build?: boolean;
@@ -1791,11 +1794,11 @@ interface Taught {
   write?: boolean; // the card has been up for as long as its lessons take to begin
   card?: boolean;
 }
-let taught: Taught = {};
+let taught: Taught = {}; // in this town
 const learn = (what: Taught) => Object.assign(taught, what),
   touch = matchMedia('(pointer: coarse)').matches;
 function lessons() {
-  const known = taught,
+  const known = { look: taught.look || knows('camera'), build: taught.build || knows('build') },
     ball = (): Point => [
       innerWidth / 2,
       Math.max(
@@ -1830,6 +1833,7 @@ function lessons() {
       move: touch ? 'unpinch' : 'unscroll',
       at: ball,
       done: () => view.want < 1.15,
+      passed: () => finished('camera'),
     },
   ];
   const tray = (): Point => {
@@ -1887,6 +1891,7 @@ function lessons() {
         at: () => (mat < 0 ? tray() : free()),
         note: () => (mat < 0 ? beside() : null),
         done: () => town.taps.length > 0,
+        passed: () => finished('build'),
       },
       {
         say: () => {
@@ -1906,7 +1911,10 @@ function lessons() {
       ...((game || (gift && state === 'title')) && !known.look ? look : []),
       ...(game && !known.build ? make : []),
     ];
-  if (!steps.length) return;
+  if (!steps.length) {
+    if (game && mat < 0) choose(0); // as the lessons leave it
+    return;
+  }
   if (game && steps.includes(make[0]) && mat >= 0) choose(-1); // with nothing in the hand yet
   steps.push({
     say: game ? 'The rest is yours to find out. Have fun!' : 'Tap anybody, or anything, and it answers!',
@@ -1922,7 +1930,7 @@ function lessons() {
 }
 // The town is finished: an arrow to the postcard on the table, and then to each line there is to fill in.
 function offerCard() {
-  if (coach.on || held || state !== 'finale' || gift || taught.pick) return;
+  if (coach.on || held || state !== 'finale' || gift || taught.pick || taught.card || knows('postcard')) return;
   coach.start([
     {
       say: 'Tap your postcard to write it!',
@@ -1943,7 +1951,7 @@ for (const how of ['start', 'end'])
 function cardLessons() {
   if (held !== 'card' || gift) return;
   learn({ write: true }); // even when there is nothing left to teach, as after a reload
-  if (coach.on || posted || taught.card) return;
+  if (coach.on || posted || taught.card || knows('postcard')) return;
   let typed = 0;
   const on = (x: number, y: number): Point => {
       const r = $('flip').getBoundingClientRect();
@@ -2284,7 +2292,9 @@ $('watch').onclick = () => {
 };
 addEventListener('visibilitychange', () => {
   song.sleep(document.hidden);
-  if (document.hidden) note(); // a phone may never come back to it
+  if (document.hidden)
+    note(); // a phone may never come back to it
+  else visit();
 });
 $('skip').onclick = skip;
 $('sound').onclick = () => {
@@ -2632,6 +2642,7 @@ function frame(now: number) {
   document.body.classList.toggle('leaning', !!gift && state === 'title' && view.want > 1.04);
   gfx.draw(world.scene({ yaw: cam!.yaw }), cam!);
 }
+visit();
 volume(store.get('volume', store.get('mute', false) ? 0 : 2));
 choose(0);
 resize();

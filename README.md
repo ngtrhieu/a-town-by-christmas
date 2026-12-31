@@ -84,7 +84,7 @@ The stamps are photographs of your own town. Whoever opens your link sees your f
 
 ## Coming back
 
-Your own town is saved in your browser with every build, and so is its card, so a reload or a closed tab loses nothing: open the game again and it stands there as you left it. It stays until you press "New town" above the tray, or "Build another town" once it is finished, and say yes. A town somebody sent you never takes its place. What is saved never leaves your device.
+Your own town is saved in your browser with every build, and so is its card, so a reload or a closed tab loses nothing: open the game again and it stands there as you left it. It stays until you press "New town" above the tray, or "Build another town" once it is finished, and say yes. A town somebody sent you never takes its place. The first lessons are remembered too, each once you have finished it, so a new town does not teach them again unless you have been away for 30 days. What is saved never leaves your device.
 
 Write in any language: Chinese and Vietnamese have handwriting too, fetched only when a card needs it.
 
@@ -111,6 +111,7 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
 | `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `src/coach.ts` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
+| `src/learned.ts` | which of those lessons are finished, so that nobody is taught them twice |
 | `src/cheer.ts` | the line that floats up after every build: how many are left, or something seasonal |
 | `src/keep.ts` | your own town, saved on the device from one visit to the next |
 | `src/life.ts`, `src/fun.ts` | who lives there and what they get up to |

@@ -15,6 +15,7 @@ export interface Step {
   name?: string;
   skip?: boolean;
   last?: number;
+  passed?: () => void; // called the moment it is done, even if whatever comes after it never is
 } // `done`, or how long it stays up: `last`
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)),
@@ -108,8 +109,7 @@ export class Coach {
     this.next();
   } // `on`: an open dialog covers everything outside it
   next() {
-    do this.i++;
-    while (this.steps![this.i]?.skip && this.steps![this.i].done!({}));
+    for (this.i++; this.steps![this.i]?.skip && this.steps![this.i].done!({}); this.i++) this.steps![this.i].passed?.();
     this.sum = {};
     this.since = performance.now();
     this.passed = 0;
@@ -151,6 +151,7 @@ export class Coach {
         return;
       }
       this.passed = now + 650;
+      s.passed?.();
       document.body.dataset.lesson = '';
       this.box.classList.add('well');
       return;
