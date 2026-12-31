@@ -47,6 +47,12 @@ Run the rest yourself before you push: the types, and the three tests. If one ca
   - The live site stays at its github.io address.
 - **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `src/town.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
 
+## Tutorials
+
+The camera, build and postcard tutorials each have a version in `src/learned.ts`. Raise it only when what a lesson asks the player to do changes: everybody is then taught that whole tutorial again. Wording and translation fixes leave it alone.
+
+A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
+
 ## What stays on the player's device
 
 - **Everything, except the link they send.** No analytics, no accounts, no server of ours. The page fetches its own files and fonts from Google Fonts, and nothing else.

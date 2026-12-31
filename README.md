@@ -84,7 +84,7 @@ The stamps are photographs of your own town. Whoever opens your link sees your f
 
 ## Coming back
 
-Your own town is saved in your browser with every build, and so is its card, so a reload or a closed tab loses nothing: open the game again and it stands there as you left it. It stays until you press "New town" above the tray, or "Build another town" once it is finished, and say yes. A town somebody sent you never takes its place. What is saved never leaves your device.
+Your own town is saved in your browser with every build, and so is its card, so a reload or a closed tab loses nothing: open the game again and it stands there as you left it. It stays until you press "New town" above the tray, or "Build another town" once it is finished, and say yes. A town somebody sent you never takes its place. The first lessons are remembered too, each once you have finished or skipped it, so a new town does not teach them again unless you have been away for 30 days. What is saved never leaves your device.
 
 Write in any language: Chinese and Vietnamese have handwriting too, fetched only when a card needs it.
 
@@ -111,6 +111,8 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
 | `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `src/coach.ts` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
+| `src/learned.ts` | which of those lessons are finished, so that nobody is taught them twice |
+| `src/preview.ts` | a tab that clears them, for testing: only on Vercel previews, never in the game itself |
 | `src/cheer.ts` | the line that floats up after every build: how many are left, or something seasonal |
 | `src/keep.ts` | your own town, saved on the device from one visit to the next |
 | `src/life.ts`, `src/fun.ts` | who lives there and what they get up to |
@@ -139,7 +141,7 @@ npm run test:e2e   # a real browser builds a town, makes the link and opens it (
 
 1. A change is made on a branch and opened as a pull request.
 2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
-3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview.
+3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview, where a "Test" tab can clear the finished tutorials.
 4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so links already sent keep working.
 
 Comment `@claude` on an issue or pull request, or add the `claude-fix` label to an issue, and Claude Code picks it up and opens a pull request.

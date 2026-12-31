@@ -15,6 +15,7 @@ export interface Step {
   name?: string;
   skip?: boolean;
   last?: number;
+  passed?: () => void; // called the moment it is done, even if whatever comes after it never is
 } // `done`, or how long it stays up: `last`
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)),
@@ -46,9 +47,7 @@ function mouse([x, y]: Point, way: number, t: number) {
 }
 // What the hands should do, drawn around a point.
 const MOVES: Record<string, (p: Point, t: number) => string> = {
-  drag: ([x, y]) =>
-    arrow([x + 10, y - 4], [x + 60, y + 16], [x + 105, y - 8]) +
-    arrow([x - 10, y - 4], [x - 60, y + 16], [x - 105, y - 8]),
+  drag: ([x, y]) => arrow([x - 105, y - 8], [x, y + 48], [x + 105, y - 8]), // one, bending like the front of the globe: two would look like two fingers, and so like zooming
   pinch: ([x, y]) =>
     arrow([x + 14, y - 8], [x + 30, y - 32], [x + 74, y - 44]) +
     arrow([x - 14, y + 8], [x - 30, y + 32], [x - 74, y + 44]),
@@ -71,6 +70,7 @@ export class Coach {
   declare calm: boolean;
   declare steps: Step[] | null;
   declare then?: (learned: boolean) => void;
+  declare skipped?: () => void;
   declare i: number;
   declare sum: Did;
   declare since: number;
@@ -88,7 +88,10 @@ export class Coach {
     this.spots = [...box.querySelectorAll<HTMLElement>('.spot')];
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.steps = null;
-    box.querySelector('button')!.onclick = () => this.stop(true);
+    box.querySelector('button')!.onclick = () => {
+      this.skipped?.();
+      this.stop(true);
+    };
   }
   get on() {
     return !!this.steps;
@@ -98,18 +101,18 @@ export class Coach {
   start(
     steps: Step[],
     then?: (learned: boolean) => void,
-    { on = document.body, name = '' }: { on?: HTMLElement; name?: string } = {},
+    { on = document.body, name = '', skipped }: { on?: HTMLElement; name?: string; skipped?: () => void } = {},
   ) {
     on.append(this.box);
     this.steps = steps;
     this.then = then;
+    this.skipped = skipped;
     this.i = -1;
     document.body.dataset.coach = name;
     this.next();
-  } // `on`: an open dialog covers everything outside it
+  } // `on`: an open dialog covers everything outside it. `skipped`: somebody pressed "Skip", before `then`
   next() {
-    do this.i++;
-    while (this.steps![this.i]?.skip && this.steps![this.i].done!({}));
+    for (this.i++; this.steps![this.i]?.skip && this.steps![this.i].done!({}); this.i++) this.steps![this.i].passed?.();
     this.sum = {};
     this.since = performance.now();
     this.passed = 0;
@@ -151,6 +154,7 @@ export class Coach {
         return;
       }
       this.passed = now + 650;
+      s.passed?.();
       document.body.dataset.lesson = '';
       this.box.classList.add('well');
       return;
