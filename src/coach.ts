@@ -45,56 +45,9 @@ function mouse([x, y]: Point, way: number, t: number) {
   }
   return d;
 }
-// One finger, or the pointer of a mouse, going along one arrow that bends like the front of the globe. Two arrows would look like two fingers, and so like zooming.
-const FINGER: Point[][] = [
-    [
-      [2, 62],
-      [-13, 22],
-    ],
-    [
-      [-21, 0],
-      [9, -11],
-      [18, 11],
-    ],
-    [[33, 51]],
-  ],
-  POINTER: Point[] = [
-    [0, 0],
-    [0, 34],
-    [8, 27],
-    [14, 40],
-    [20, 37],
-    [14, 25],
-    [25, 24],
-    [0, 0],
-  ];
-function slide([x, y]: Point, t: number, finger: boolean) {
-  const on = (u: number): Point => [x - 105 + u * 210, y + Math.sin(u * Math.PI) * 30],
-    beat = t % 2.6,
-    go = clamp((beat - 0.45) / 1.35, 0, 1),
-    u = 0.06 + 0.72 * go * go * (3 - 2 * go), // it stops short of the arrow's head
-    up = Math.max(1 - beat / 0.3, (beat - 1.95) / 0.3, 0) * 16, // down onto the glass, along it, and off again
-    [a, b] = on(u),
-    put = ([p, q]: Point) => pt(a + p + up * 0.4, b + q + up),
-    line = (from: number, to: number) => {
-      let d = '';
-      for (let i = 0; i <= 12; i++) d += `${i ? 'L' : 'M'}${pt(...on(from + ((to - from) * i) / 12))}`;
-      return d;
-    };
-  const head = arrow(on(0.9), on(0.95), on(1));
-  if (up > 16) return line(0, 0.9) + head; // away, before it comes down at the start again
-  const d = (u > 0.12 ? line(0, u - 0.09) : '') + line(u + 0.09, 0.9) + head;
-  if (!finger) return d + `M${POINTER.map(put).join('L')}`;
-  const [left, tip, right] = FINGER;
-  return (
-    d +
-    `M${left.map(put).join('L')}C${tip.map(put).join(' ')}L${right.map(put).join('L')}M${put([-3, 21])}C${put([-10, 3])} ${put([5, -3])} ${put([11, 16])}Z`
-  ); // and its nail
-}
 // What the hands should do, drawn around a point.
 const MOVES: Record<string, (p: Point, t: number) => string> = {
-  drag: (p, t) => slide(p, t, false),
-  swipe: (p, t) => slide(p, t, true),
+  drag: ([x, y]) => arrow([x - 105, y - 8], [x, y + 48], [x + 105, y - 8]), // one, bending like the front of the globe: two would look like two fingers, and so like zooming
   pinch: ([x, y]) =>
     arrow([x + 14, y - 8], [x + 30, y - 32], [x + 74, y - 44]) +
     arrow([x - 14, y + 8], [x - 30, y + 32], [x - 74, y + 44]),
@@ -220,7 +173,7 @@ export class Coach {
       if (q) e.style.translate = `${q[0].toFixed(1)}px ${q[1].toFixed(1)}px`;
     });
     this.box.classList.toggle('tap', move === 'tap' || move === 'point');
-    this.box.classList.toggle('once', /scroll|drag|swipe/.test(move!));
+    this.box.classList.toggle('once', /scroll/.test(move!));
     this.count.textContent = s.last || n < 2 ? '' : tr('{i} of {n}', { i: this.i + 1, n });
     if (!p) {
       this.key = null;
@@ -274,7 +227,7 @@ export class Coach {
           );
         })
         .join('');
-    else d = MOVES[move](p, this.calm ? 0.4 : (now - this.since) / 1000);
+    else d = MOVES[move](p, this.calm ? 0.2 : (now - this.since) / 1000);
     for (const q of this.paths) q.setAttribute('d', d);
   }
 }
