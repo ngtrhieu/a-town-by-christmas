@@ -1810,7 +1810,7 @@ function lessons() {
   const look: Step[] = [
     {
       say: touch ? 'Drag with one finger to turn the globe.' : 'Drag to turn the globe.',
-      move: 'drag',
+      move: touch ? 'swipe' : 'drag',
       at: ball,
       done: (s) => s.turn > 0.5,
     },
