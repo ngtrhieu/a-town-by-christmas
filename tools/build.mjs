@@ -1,7 +1,7 @@
 // Gathers what players get into _site/: the same folder goes to GitHub Pages and to every Vercel preview.
 // The game is written in TypeScript, in src/. Here its types are checked and taken off again, which leaves one plain
 // module in _site/js/ for each file in src/. Nothing is bundled or rewritten. A type error stops the build.
-import { rm, mkdir, cp } from 'node:fs/promises';
+import { rm, mkdir, cp, readFile, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,6 +23,14 @@ export async function build({ draft = false } = {}) {
       .on('error', fail)
       .on('close', done),
   );
+  // The panel for testing (src/preview.ts) goes only into what Vercel builds, which sets VERCEL; everywhere else it is left out altogether.
+  if (process.env.VERCEL) {
+    const page = join(out, 'index.html');
+    await writeFile(
+      page,
+      (await readFile(page, 'utf8')).replace('</body>', '<script type="module" src="js/preview.js"></script>\n</body>'),
+    );
+  } else await rm(join(out, 'js/preview.js'), { force: true });
   return code === 0;
 }
 

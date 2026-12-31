@@ -1786,7 +1786,7 @@ function aim(cell: number) {
 }
 // ---------- first lessons ----------
 // Three tutorials: the camera, building, and the postcard. A new game starts with the first two, and a globe that comes by post with the first,
-// for whoever has not finished them yet (learned.ts). "Skip", or being busy with something else, ends them for this town only.
+// for whoever has not finished them yet (learned.ts). "Skip" is for those who know: every tutorial it ends counts as finished. Being busy with something else ends them for this town only.
 interface Taught {
   look?: boolean;
   build?: boolean;
@@ -1921,27 +1921,40 @@ function lessons() {
     at: ball,
     last: 5000,
   });
-  coach.start(steps, (learned) => {
-    setTimeout(unpack, 400);
-    if (learned) learn({ build: known.build || game, look: true });
-    if (mat < 0 && !town.taps.length) choose(0);
-    if (state === 'play') hint(tip());
-  });
+  coach.start(
+    steps,
+    (learned) => {
+      setTimeout(unpack, 400);
+      if (learned) learn({ build: known.build || game, look: true });
+      if (mat < 0 && !town.taps.length) choose(0);
+      if (state === 'play') hint(tip());
+    },
+    {
+      skipped: () => {
+        if (steps.includes(look[0])) finished('camera');
+        if (steps.includes(make[0])) finished('build');
+      },
+    },
+  );
 }
 // The town is finished: an arrow to the postcard on the table, and then to each line there is to fill in.
 function offerCard() {
   if (coach.on || held || state !== 'finale' || gift || taught.pick || taught.card || knows('postcard')) return;
-  coach.start([
-    {
-      say: 'Tap your postcard to write it!',
-      move: 'tap',
-      at: () => {
-        const q = world.table.corners('card')?.map((p) => seen(cam!, p));
-        return q && !q.includes(null) ? ([0, 1].map((k) => q.reduce((t, p) => t + p![k], 0) / 4) as Point) : null;
+  coach.start(
+    [
+      {
+        say: 'Tap your postcard to write it!',
+        move: 'tap',
+        at: () => {
+          const q = world.table.corners('card')?.map((p) => seen(cam!, p));
+          return q && !q.includes(null) ? ([0, 1].map((k) => q.reduce((t, p) => t + p![k], 0) / 4) as Point) : null;
+        },
+        done: () => false,
       },
-      done: () => false,
-    },
-  ]);
+    ],
+    undefined,
+    { skipped: () => finished('postcard') },
+  );
 }
 let composing = false;
 for (const how of ['start', 'end'])
@@ -2032,7 +2045,11 @@ function cardLessons() {
     note: () => (face === 'back' ? on(67, 29) : scrap()),
     done: () => !!posted || $('write').classList.contains('landing'),
   });
-  coach.start(steps, (learned) => learned && learn({ card: true }), { on: $('card'), name: 'card' });
+  coach.start(steps, (learned) => learned && learn({ card: true }), {
+    on: $('card'),
+    name: 'card',
+    skipped: () => finished('postcard'),
+  });
 }
 function choose(m: number) {
   if (m === mat && state === 'play') {

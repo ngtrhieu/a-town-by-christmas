@@ -117,6 +117,7 @@ export class Coach {
   declare calm: boolean;
   declare steps: Step[] | null;
   declare then?: (learned: boolean) => void;
+  declare skipped?: () => void;
   declare i: number;
   declare sum: Did;
   declare since: number;
@@ -134,7 +135,10 @@ export class Coach {
     this.spots = [...box.querySelectorAll<HTMLElement>('.spot')];
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.steps = null;
-    box.querySelector('button')!.onclick = () => this.stop(true);
+    box.querySelector('button')!.onclick = () => {
+      this.skipped?.();
+      this.stop(true);
+    };
   }
   get on() {
     return !!this.steps;
@@ -144,15 +148,16 @@ export class Coach {
   start(
     steps: Step[],
     then?: (learned: boolean) => void,
-    { on = document.body, name = '' }: { on?: HTMLElement; name?: string } = {},
+    { on = document.body, name = '', skipped }: { on?: HTMLElement; name?: string; skipped?: () => void } = {},
   ) {
     on.append(this.box);
     this.steps = steps;
     this.then = then;
+    this.skipped = skipped;
     this.i = -1;
     document.body.dataset.coach = name;
     this.next();
-  } // `on`: an open dialog covers everything outside it
+  } // `on`: an open dialog covers everything outside it. `skipped`: somebody pressed "Skip", before `then`
   next() {
     for (this.i++; this.steps![this.i]?.skip && this.steps![this.i].done!({}); this.i++) this.steps![this.i].passed?.();
     this.sum = {};

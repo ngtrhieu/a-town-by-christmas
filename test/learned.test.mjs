@@ -7,7 +7,11 @@ const DAY = 24 * 60 * 60 * 1000,
   NOW = Date.UTC(2026, 11, 24),
   KEY = 'atbc.learned';
 const shelf = new Map(),
-  works = { getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => shelf.set(k, v) },
+  works = {
+    getItem: (k) => shelf.get(k) ?? null,
+    setItem: (k, v) => shelf.set(k, v),
+    removeItem: (k) => shelf.delete(k),
+  },
   use = (storage) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...storage });
 test.beforeEach(() => {
   use({ value: works });
@@ -53,6 +57,14 @@ test('a page left open in the background for 30 days forgets as well', async () 
   assert.deepEqual(known(page), ['build']);
   page.visit(NOW + 59 * DAY);
   assert.deepEqual(known(page), []);
+});
+
+test('it can all be forgotten at once', async () => {
+  const page = await load(NOW);
+  page.finished('camera', NOW);
+  page.forget();
+  assert.deepEqual(known(page), []);
+  assert.deepEqual(known(await load(NOW)), []);
 });
 
 test('two tabs do not undo what the other has learned', async () => {

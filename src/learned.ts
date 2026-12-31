@@ -43,4 +43,12 @@ export function finished(what: Tutorial, now = Date.now()) {
   mine[what] = TUTORIALS[what];
   save();
 }
+export function forget() {
+  mine = { at: 0 };
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* then there was nothing */
+  }
+}
 export const knows = (what: Tutorial) => mine[what] === TUTORIALS[what];

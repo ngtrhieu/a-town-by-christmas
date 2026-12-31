@@ -1,4 +1,6 @@
 // The camera, build and postcard tutorials: each is taught until it is finished, and then not again.
+import { readFile } from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
 import { test, expect } from '@playwright/test';
 import { encode } from '../src/link.ts';
 import { dream, LATEST } from '../src/town.ts';
@@ -114,12 +116,62 @@ test('a finished tutorial is not taught again, and one left half-way starts from
   await says(page, PICK);
 });
 
-test('"Skip" ends the lessons for this town, and the next one offers them again', async ({ page }) => {
+test('"Skip" counts every tutorial it ends as finished', async ({ page }) => {
   await open(page);
   await start(page);
   await says(page, TURN);
   await page.locator('#coach button').click();
+  expect(Object.keys(await learned(page)).sort()).toEqual(['at', 'build', 'camera']);
+  await start(page);
   await silent(page);
+
+  await finale(page);
+  await says(page, WRITE);
+  await page.evaluate(() => dbg.pick('card'));
+  await says(page, 'Who is it for? Write it here!');
+  expect(await learned(page)).not.toHaveProperty('postcard');
+  await page.locator('#coach button').click();
+  expect(await learned(page)).toHaveProperty('postcard', 1);
+});
+
+test('"Skip" on a town that was sent leaves building to be taught', async ({ page }) => {
+  await open(page, THEIRS);
+  await expect(page.locator('#card')).toBeVisible(SLOW);
+  await page.evaluate(() => dbg.down());
+  await says(page, TURN);
+  await page.locator('#coach button').click();
+  expect(Object.keys(await learned(page)).sort()).toEqual(['at', 'camera']);
+});
+
+test('the panel for testing is not in the game, and clears the tutorials where it is', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#preview')).toHaveCount(0);
+  expect((await page.request.get('/js/preview.js')).status()).toBe(404);
+
+  // As a Vercel preview has it.
+  const code = stripTypeScriptTypes(await readFile('src/preview.ts', 'utf8')).replace(/(from '.*)\.ts'/g, "$1.js'");
+  await page.route('**/js/preview.js', (r) => r.fulfill({ contentType: 'text/javascript', body: code }));
+  const panel = async () => {
+      await page.addScriptTag({ type: 'module', url: '/js/preview.js' });
+      await page.locator('#preview summary').click();
+    },
+    press = async (name) => {
+      await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name, exact: true }).click()]);
+      await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
+    };
+  await start(page);
+  await says(page, TURN);
+  await page.locator('#coach button').click();
+  await page.evaluate(() => dbg.build(dbg.town.land.kind.indexOf('flat'), 0));
+  await panel();
+  await expect(page.locator('#preview p')).toHaveText('✓ camera ✓ build ✗ postcard');
+  await press('Clear tutorials');
+  expect(Object.keys(await learned(page))).toEqual(['at']);
+  await playing(page); // the town is still there
+  await panel();
+  await press('Clear tutorials and my town');
+  await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
+  expect(await page.evaluate(() => localStorage.getItem('atbc.town'))).toBe(null);
   await start(page);
   await says(page, TURN);
 });
