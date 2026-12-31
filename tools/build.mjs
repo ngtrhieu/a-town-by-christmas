@@ -23,8 +23,8 @@ export async function build({ draft = false } = {}) {
       .on('error', fail)
       .on('close', done),
   );
-  // The panel for testing (src/preview.ts) goes only into what Vercel builds, which sets VERCEL; everywhere else it is left out altogether.
-  if (process.env.VERCEL) {
+  // The panel for testing (src/preview.ts) goes only into a Vercel preview, where Vercel sets VERCEL_ENV to that; everywhere else, a production build on Vercel too, it is left out altogether.
+  if (process.env.VERCEL_ENV === 'preview') {
     const page = join(out, 'index.html');
     await writeFile(
       page,

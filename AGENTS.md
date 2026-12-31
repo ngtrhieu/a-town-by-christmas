@@ -51,7 +51,7 @@ Run the rest yourself before you push: the types, and the three tests. If one ca
 
 The camera, build and postcard tutorials each have a version in `src/learned.ts`. Raise it only when what a lesson asks the player to do changes: everybody is then taught that whole tutorial again. Wording and translation fixes leave it alone.
 
-A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build that is not Vercel's: it must never reach players.
+A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
 
 ## What stays on the player's device
 
