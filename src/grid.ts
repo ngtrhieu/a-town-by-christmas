@@ -26,8 +26,25 @@ const SECTORS = 4,
   RINGS = 3,
   TOWN_RADIUS = 10;
 
-// Some patchworks leave a plot with a corner so flat that nothing could be built on it. Deal again.
+// Relaxing a plan is slow, so each seed's is kept the first time, and everybody gets a copy to do with as they like.
+const kept = new Map<number, Grid>();
 export function makeGrid(seed: number): Grid {
+  let plan = kept.get(seed);
+  if (!plan) kept.set(seed, (plan = deal(seed)));
+  return copy(plan);
+}
+// Neighbours share their corners, and so do their copies.
+function copy(plan: Grid): Grid {
+  const corners = new Map<V2, V2>();
+  const corner = (p: V2) => {
+    let q = corners.get(p);
+    if (!q) corners.set(p, (q = [p[0], p[1]]));
+    return q;
+  };
+  return plan.map(({ poly, near, c }) => ({ poly: poly.map(corner), near: [...near], c: [c[0], c[1]] }));
+}
+// Some patchworks leave a plot with a corner so flat that nothing could be built on it. Deal again.
+function deal(seed: number): Grid {
   const rand = rng(seed * 7919 + 17);
   for (let grid: Grid; ;) if ((grid = patchwork(rand)).every((g) => sharpest(g.poly) > 0.15)) return grid;
 }
