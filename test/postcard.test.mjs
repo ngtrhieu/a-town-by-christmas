@@ -5,7 +5,7 @@ import { open, play, fire } from '../tools/fake-page.mjs';
 import { LATEST, Town, dream } from '../src/town.ts';
 import { decode } from '../src/link.ts';
 import { pictures } from '../src/card.ts';
-import { ideas, ways } from '../src/words.ts';
+import { ideas, speak, ways } from '../src/words.ts';
 
 const { $ } = open(),
   { game, world } = await play();
@@ -184,6 +184,28 @@ test('a phone has its own way to share, and may be told not to', async () => {
   await posted('Stamped! Tap the stamp again to share it.');
   globalThis.matchMedia = matchMedia;
   assert.equal(copied, null);
+});
+
+test('what a phone shares names whoever signed the card, in every language', async () => {
+  const { matchMedia } = globalThis,
+    { name } = game.town;
+  globalThis.matchMedia = () => ({ matches: true });
+  for (const [lang, from, says] of [
+    ['zh', '小梅', `小梅 为你建了一座小镇：${name}`],
+    ['vi', 'Hiền', `Hiền đã xây tặng bạn thị trấn ${name}`],
+    ['en', '', `Somebody built you a town: ${name}`],
+    ['en', 'Mai', `Mai built you a town: ${name}`],
+  ]) {
+    speak(lang);
+    let given;
+    navigator.share = async (what) => void (given = what);
+    game.posted = '';
+    write('from', from);
+    $('postage').click();
+    for (let i = 0; i < 500 && !game.posted; i++) await beats();
+    assert.equal(given.text, says);
+  }
+  globalThis.matchMedia = matchMedia;
 });
 
 test('"Share it" sends a signed card at once', async () => {

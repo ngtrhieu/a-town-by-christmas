@@ -1,6 +1,7 @@
 // Everything the page loads must load. Without running the game (it needs a browser), this checks that:
 //   - every file index.html and style.css point at is there,
-//   - every module parses, every import finds its file, and every name imported is exported.
+//   - every module parses, every import finds its file, and every name imported is exported,
+//   - the panel for testing is not in it.
 // It looks at the built site, _site/, which is what players get: build it first, as npm run check does.
 //
 //   node --experimental-vm-modules --disable-warning=ExperimentalWarning tools/check.mjs [site folder]
@@ -81,6 +82,13 @@ for (const file of new Set([...entries, ...all])) {
     problems.push(`${relative(root, file)}: ${e.message}`);
   }
 }
+
+// The panel for testing (src/preview.ts) is for Vercel previews alone.
+if (
+  process.env.VERCEL_ENV !== 'preview' &&
+  (html.includes('preview.js') || (await exists(join(root, 'js/preview.js'))))
+)
+  problems.push('the panel for testing, js/preview.js, would reach players');
 
 if (problems.length) {
   console.error(`${problems.length} problem(s):\n- ${problems.join('\n- ')}`);

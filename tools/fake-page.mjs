@@ -24,6 +24,26 @@ const ink = new Proxy(
   },
 );
 
+// WebGL2 that compiles anything and draws nothing, for the real renderer: enough for src/main.ts to open the page.
+const NAMED = ['uModel', 'uId', 'uOwn']; // the uniforms the renderer counts on without asking whether they are there
+const gl = new Proxy(
+  {},
+  {
+    get: (_, k) =>
+      k === 'getProgramParameter'
+        ? (_, what) => (what === 'ACTIVE_UNIFORMS' ? NAMED.length : true)
+        : k === 'getInternalformatParameter'
+          ? () => [4]
+          : k === 'isContextLost'
+            ? () => false
+            : k === 'getActiveUniform'
+              ? (_, i) => ({ name: NAMED[i] })
+              : /^[A-Z]/.test(String(k))
+                ? k // a constant: its own name will do
+                : () => ({}),
+  },
+);
+
 class Target {
   heard = [];
   addEventListener(type, fn, how) {
@@ -99,7 +119,8 @@ class El extends Target {
     return false;
   }
   append(...all) {
-    for (const n of all) {
+    for (const given of all) {
+      const n = typeof given === 'string' ? new Text(given) : given;
       n.remove?.();
       n.parentNode = this;
       this.childNodes.push(n);
@@ -131,6 +152,8 @@ class El extends Target {
     }
   }
   matches(selector) {
+    const either = selector.match(/^(.*):is\(([^)]+)\)(.*)$/);
+    if (either) return either[2].split(',').some((s) => this.matches(either[1] + s.trim() + either[3]));
     return selector.split(',').some((s) => {
       const parts = s.trim().split(/\s+/),
         own = parts.pop();
@@ -184,8 +207,8 @@ class El extends Target {
   click() {
     fire(this, 'click', { detail: 0 });
   }
-  getContext() {
-    return ink;
+  getContext(kind) {
+    return kind === 'webgl2' ? gl : ink;
   }
   toDataURL(type = 'image/png') {
     return `data:${type};base64,`;
@@ -308,6 +331,12 @@ export function open({ hash = '', width = 1000, height = 700, touch = false } = 
     },
     querySelector: (s) => html.querySelector(s),
     querySelectorAll: (s) => html.querySelectorAll(s),
+    createTreeWalker() {
+      // every text there is, in order: all the game asks for
+      const texts = (e) => e.childNodes.flatMap((n) => (n.nodeType === 3 ? [n] : texts(n))),
+        all = texts(html);
+      return { nextNode: () => all.shift() ?? null };
+    },
   });
   set({
     document,
