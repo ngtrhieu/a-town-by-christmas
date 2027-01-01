@@ -24,7 +24,7 @@ npm start          # play it at http://localhost:4224; refresh the page to see a
 npm run typecheck  # the types (a second)
 npm run lint       # likely mistakes, with oxlint (a second)
 npm run format     # lays the code out, with Prettier
-npm test           # the rules, the land, the railway, the links, the song and each part of the game (1 to 3 minutes)
+npm test           # the rules, the land, the railway, the links, the song and each part of the game (half a minute)
 npm run check      # builds _site/: every file the page loads is there, and every module loads
 
 npx playwright install chromium   # once, before the browser test; not needed when CHROME_PATH names a Chrome already installed
@@ -88,7 +88,7 @@ README.md says what each file in `src/` is for. `main.ts` only opens the page; p
 Prettier decides the layout (`.prettierrc.json`), so don't argue with it by hand. It leaves `index.html` alone, because the game looks for the first and last child of some elements and a space between tags would be one.
 
 - **Never delete a variable just because nothing reads it.** If its value came from a random generator (`r()`, `q()`, `rng`), every number drawn after it changes, and so do towns already sent. Keep the call.
-- Some tests read the source as text (`test/town.test.mjs`). When you change how they look for something, make sure that they still find all of it.
+- Some tests read the source as text (`test/words.test.mjs`). When you change how they look for something, make sure that they still find all of it.
 
 ## Commit messages
 
