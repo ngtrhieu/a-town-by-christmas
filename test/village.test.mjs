@@ -2,7 +2,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, dream, WONDERS } from '../src/town.ts';
-import { VILLAGE, roads, stroll, walks, MIXES, WHY, VWONDERS, doings, hourOf, call, nameOf } from '../src/village.ts';
+import {
+  VILLAGE,
+  patches,
+  roads,
+  stroll,
+  walks,
+  MIXES,
+  WHY,
+  VWONDERS,
+  doings,
+  hourOf,
+  call,
+  nameOf,
+} from '../src/village.ts';
 import { VHINTS, VILLAGE_VOICE } from '../src/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/link.ts';
 import { VREACT, VINDOORS } from '../src/villagelife.ts';
@@ -257,39 +270,51 @@ test('the road is a dirt road: carts on it, and nothing about a train in any lan
     for (const s of ideas(town, l)) assert.doesNotMatch(s, /\btrains?\b|\btàu\b|火车|列车/i, s);
 });
 
-test('rice on the hill is cut into level steps, which run on from one plot to the next', () => {
-  const town = new Town(7, [], VILLAGE),
-    SIZE = 1.17;
-  const tops = town.land.peaks.map((i) => {
-    const g = town.grid[i],
-      base = town.land.h[i],
-      b = new Builder();
-    MODELS.vterrace(b, {
-      q: rng(i),
-      poly: g.poly.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]),
-      spring: i === town.land.source,
-      first: true,
-      place: [g.c[0] / SIZE, g.c[1] / SIZE, base / SIZE],
-      ground: (x, z) => (town.land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE,
-    });
-    // what is green or wet, and lies flat and faces up, is field: how high is each, from the foot of the hill?
-    const levels = new Set();
-    for (let k = 0; k < b.d.length; k += 11 * 3) {
-      const y = [0, 1, 2].map((v) => b.d[k + v * 11 + 1]),
-        wet = b.d[k + 9] === MAT.water,
-        flat = b.d[k + 4] > 0.999 && Math.max(...y) - Math.min(...y) < 1e-6;
-      if (flat && (wet || b.d[k + 7] > b.d[k + 6]))
-        levels.add(((y[0] + (wet ? 0.045 : 0) + base / SIZE) / 0.12).toFixed(3));
+test('rice on the hill is cut into it: level fields that never stand out from the slope, with the hill still there around them', () => {
+  const SIZE = 1.17,
+    STEP = 0.15;
+  let most = 0;
+  for (const seed of [3, 7, 11, 19]) {
+    const town = village(seed),
+      { peaks, source } = town.land;
+    for (const i of peaks) town.place(i, PADDY);
+    const patch = patches(town);
+    for (const i of peaks) {
+      const g = town.grid[i],
+        base = town.land.h[i],
+        b = new Builder(),
+        ground = (x, z) => (town.land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE;
+      MODELS.vterrace(b, {
+        r: rng(i),
+        q: rng(i),
+        poly: g.poly.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]),
+        first: i === peaks[0],
+        spring: i === source,
+        aim: { ry: 0 },
+        place: [g.c[0] / SIZE, g.c[1] / SIZE, base / SIZE],
+        ground,
+        patch: (x, z) => patch(g.c[0] + x * SIZE, g.c[1] + z * SIZE) / SIZE,
+      });
+      const levels = new Set();
+      let hill = 0,
+        rice = 0;
+      for (let k = 0; k < b.d.length; k += 11 * 3) {
+        const p = [0, 1, 2].map((v) => b.d.slice(k + v * 11, k + v * 11 + 3)),
+          area = Math.abs((p[1][0] - p[0][0]) * (p[2][2] - p[0][2]) - (p[1][2] - p[0][2]) * (p[2][0] - p[0][0])) / 2;
+        assert.ok(p.flat().every(Number.isFinite));
+        if (b.d[k + 9] === MAT.ground) hill += area;
+        if (b.d[k + 9] !== MAT.water) continue;
+        rice += area;
+        const y = p.map((v) => v[1]);
+        for (const [x, h, z] of p) assert.ok(h < ground(x, z) + 0.16, `seed ${seed}: a field stands out from the hill`);
+        if (Math.max(...y) - Math.min(...y) < 1e-6) levels.add(Math.round(((y[0] + base / SIZE) / STEP) * 1000) / 1000);
+      }
+      assert.ok(hill > rice, `seed ${seed}: there is no hill left on plot ${i}`);
+      for (const l of levels) assert.ok(Math.abs(l - Math.round(l)) < 0.01, `seed ${seed}: a field at ${l}`);
+      most = Math.max(most, levels.size);
     }
-    return levels;
-  });
-  for (const levels of tops) assert.ok(levels.size > 0);
-  assert.ok(
-    tops.some((levels) => levels.size > 4),
-    'a hillside of one or two steps is no ruộng bậc thang',
-  );
-  for (const l of tops.flatMap((levels) => [...levels]))
-    assert.ok(Math.abs(l - Math.round(l)) < 0.01, `a step at ${l}`);
+  }
+  assert.ok(most > 1, 'no flooded fields at all');
 });
 
 test('one plot of road is a road already, and it turns towards what is next door', () => {

@@ -35,6 +35,7 @@ export interface Ctx {
   aim: { ry: number };
   place: V3; // where the plot is in the world, and how high, by the same measure as the model
   ground: (x: number, z: number) => number;
+  patch: (x: number, z: number) => number; // how far inside a patch of rice on the hill
   free: (x: number, z: number, r?: number) => boolean;
   lift: (k: number, f: number) => number;
   track: V2[][];

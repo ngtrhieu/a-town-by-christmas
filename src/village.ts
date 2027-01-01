@@ -115,6 +115,39 @@ export const VHOMES = [
 ];
 export const VWATER = ['vpaddy', 'vpond', 'vlotus', 'vducks', 'vpuppets', 'vwish', 'vwell'];
 export const STEPPED = new Set(['vterrace', 'vgolden']);
+// Rice on the hill is cut into it, a patch here and a patch there. This says how far inside its patch a place is, and 0 is anywhere else: on the outside the hill is as
+// it always was. Plots of the same rice next door to each other are one patch.
+export function patches({ grid, cells, land }: Town) {
+  const kind = (i: number) =>
+      land.kind[i] === 'peak' && STEPPED.has(cells[i]?.kind as string) ? cells[i]!.kind : null,
+    plots = land.peaks.filter(kind).map((i) => ({
+      poly: grid[i].poly,
+      kind: kind(i),
+      edges: grid[i].near.flatMap((j, s) => (j >= 0 && kind(j) === kind(i) ? [] : [s])),
+    })),
+    inside = (poly: V2[], x: number, z: number) => {
+      const turn = poly.map((p, s) => {
+        const q = poly[(s + 1) % 4];
+        return (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0]);
+      });
+      return turn.every((v) => v >= 0) || turn.every((v) => v <= 0);
+    };
+  return (x: number, z: number) => {
+    const here = plots.find((p) => inside(p.poly, x, z));
+    if (!here) return 0;
+    let d = 9;
+    for (const { poly, kind, edges } of plots)
+      if (kind === here.kind)
+        for (const s of edges) {
+          const p = poly[s],
+            q = poly[(s + 1) % 4],
+            [u, v] = [q[0] - p[0], q[1] - p[1]],
+            f = Math.max(0, Math.min(1, ((x - p[0]) * u + (z - p[1]) * v) / (u * u + v * v)));
+          d = Math.min(d, Math.hypot(x - p[0] - u * f, z - p[1] - v * f));
+        }
+    return d;
+  };
+}
 export const FIELDS = new Set(['vpaddy', 'vbuffalo', 'vducks', 'vcauseway', 'vterrace', 'vgolden']);
 
 const cellAfter = (now: Thing | null | undefined, mat: number, land: Ground) =>

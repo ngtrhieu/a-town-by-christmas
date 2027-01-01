@@ -126,6 +126,10 @@ void main(){
       float d = fbm(vP.xz*.8+4.), e = noise(vP.xz*16.), st = m==7 ? smoothstep(.82,.62,normalize(vN).y+(noise(vP.xz*5.)-.5)*.16) : 0.;
       alb = mix(mix(vec3(.13,.27,.06),vec3(.34,.42,.12),smoothstep(.3,.7,d)), vec3(.19,.35,.09), e*.55);
       alb = mix(alb, mix(vec3(.30,.19,.09),vec3(.20,.24,.10),noise(vec2(vP.y*7.,vP.x*3.+vP.z*3.))), st*.8); wrap = .15;
+      if (m==7 && vA>0.) { // where the hill has been cut into: rock in layers, with moss on it
+        float l = noise(vec2(vP.y*16.+noise(vP.xz*3.)*2., (vP.x+vP.z)*2.2)), k = noise(vP.xz*6.+vP.y*5.);
+        alb = mix(alb, mix(mix(vec3(.16,.13,.10),vec3(.40,.35,.28),l), vec3(.15,.24,.07), smoothstep(.5,.75,k)*.75), vA);
+      }
     }
     vec2 g = floor(vP.xz*34.+vP.y*11.); float tw = hash(g); // glitter
     if (tw>.985 && uField<.5) emit += (uSunCol*.5+.12)*pow(max(0.,sin(tw*900.+dot(V,vec3(31.,17.,23.))*6.)),24.)*1.2;

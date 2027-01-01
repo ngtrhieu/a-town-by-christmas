@@ -8,7 +8,7 @@ import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
 import { clump, lanes, villager } from './villagemodels.ts';
 import { VINDOORS, BEASTS } from './villagelife.ts';
-import { hourOf, STEPPED } from './village.ts';
+import { hourOf, patches, STEPPED } from './village.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
@@ -510,7 +510,11 @@ export class World {
   }
 
   // ---------- scenery ----------
-  terrain({ land, scale: K, village }: Town) {
+  terrain(town: Town) {
+    const { land, scale: K, village } = town,
+      patch = village ? patches(town) : null,
+      // under rice on the hill the ground makes way, for the cut is drawn with the rice
+      at = (x: number, z: number) => land.at(x, z) - (patch ? 0.4 * Math.min(1, patch(x, z) / 0.3) : 0);
     // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh);
     this.gfx.free(this.water?.mesh);
@@ -531,7 +535,7 @@ export class World {
               [...Array(S)].map((_, i) => {
                 const d = (k / N) * 9.2,
                   a = (i / S) * TAU;
-                return y(d, a) + land.at((Math.cos(a) * d) / K, (Math.sin(a) * d) / K) * K;
+                return y(d, a) + at((Math.cos(a) * d) / K, (Math.sin(a) * d) / K) * K;
               }),
             );
           const p = (k: number, i: number): V3 => {
@@ -875,7 +879,10 @@ export class World {
     // steps of rice follow the hill as it is, and everything else up there stands on level ground
     town.land.built = town.land.peaks.filter((i) => town.cells[i] && !STEPPED.has(town.cells[i]!.kind));
     town.land.avoid = obstacles(town);
-    const levelled = town.land.built.join();
+    const cut = town.land.peaks
+        .filter((i) => STEPPED.has(town.cells[i]?.kind as string))
+        .map((i) => i + town.cells[i]!.kind),
+      levelled = town.land.built.join() + '|' + cut;
     // `tuck` keeps what flies inside the glass
     if (fresh) {
       this.k = town.scale;
@@ -937,6 +944,7 @@ export class World {
           sides,
           rails,
           high,
+          STEPPED.has(cell?.kind as string) && cut,
           clear.map((p) => p.map((v) => +v.toFixed(2))),
         ]);
       if (this.plots[i]?.sig === sig) return;
@@ -1006,6 +1014,7 @@ export class World {
       poke: -9,
       boost: 0,
     } as unknown as Standing;
+    const patch = patches(town);
     const ctx: Ctx = {
       r,
       q: rng(this.town.seed * 389 + i * 7919 + 17),
@@ -1015,6 +1024,7 @@ export class World {
       first: i === land.peaks[0],
       spring: i === land.source,
       ground: (x, z) => (land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE,
+      patch: (x, z) => patch(g.c[0] + x * SIZE, g.c[1] + z * SIZE) / SIZE,
       free: (x, z, r = 0.5) => clear.every((p) => Math.hypot(p[0] - g.c[0] - x * SIZE, p[1] - g.c[1] - z * SIZE) > r),
       back: peak
         ? (g.c[0] - town.grid[land.peaks[0]].c[0]) * g.c[0] + (g.c[1] - town.grid[land.peaks[0]].c[1]) * g.c[1] > 0

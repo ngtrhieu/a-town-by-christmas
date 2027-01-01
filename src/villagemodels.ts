@@ -1535,23 +1535,9 @@ const VILLAGE: Record<string, Model> = {
   },
   // ---------- the hill ----------
   vcrag: (m, ctx) => {
-    const { r, q } = ctx;
+    const { q } = ctx;
     if (ctx.first) {
-      for (let i = 0; i < 5; i++) {
-        const a = i * 1.3,
-          d = i ? 0.45 : 0;
-        m.cyl(
-          Math.cos(a) * d,
-          ctx.ground(Math.cos(a) * d, Math.sin(a) * d) - 0.3,
-          Math.sin(a) * d,
-          0.34 - i * 0.02,
-          0.1,
-          0.85 - i * 0.1,
-          6,
-          mix('#8d8a80', '#6f6d66', r()),
-          MAT.bare,
-        );
-      }
+      crag(m, ctx);
       ctx.top = 0.5;
       return;
     }
@@ -1589,29 +1575,8 @@ const VILLAGE: Record<string, Model> = {
     }
     ctx.top = 1;
   },
-  vterrace: (m, ctx) =>
-    terraces(
-      m,
-      ctx,
-      [
-        ['#8cc04c', '#5f9a34'],
-        ['#a6cf5c', '#76aa3e'],
-        ['#79b044', '#548c30'],
-      ],
-      0.38,
-    ),
-  vgolden: (m, ctx) =>
-    terraces(
-      m,
-      ctx,
-      [
-        ['#f0c040', '#c48f22'],
-        ['#e6ab2e', '#b47f1e'],
-        ['#f6d35c', '#cf9f30'],
-        ['#c9c64a', '#94962f'],
-      ],
-      0,
-    ),
+  vterrace: (m, ctx) => terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
+  vgolden: (m, ctx) => terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
   vsteps: uphill((m, ctx) => {
     ledge(m, ctx, 0.9, 0.9);
     stairs(m, ctx, 0.46, 16, 0.38, 1.2);
@@ -1872,119 +1837,190 @@ function communal(m: Builder, ctx: Ctx, k = 1) {
   ctx.light(0, 0.4, '#ffae5c', 2.5, 1.35);
   ctx.top = 1.6;
 }
-// Ruộng bậc thang: fields cut into the hill in steps, each with its edge along the same height all the way round. The steps are measured from the foot of
-// the hill and not from the plot, so that those of two plots side by side run on into each other. From far enough away to see a whole hill, rice is a smooth band of one
-// colour with a thin dark bank below it, and a flooded field is a mirror: `water` says how many of the steps are one.
-function terraces(m: Builder, ctx: Ctx, rice: [top: Colour, side: Colour][], water: number) {
+// Rice on a steep hill, as in Mù Cang Chải: a ragged patch of thin level fields cut into the slope, each with a tall leaning wall of the hill's own rock behind it. Nothing
+// stands out from the hill. The front edge of a field is where the slope was, and its back is dug in. Towards the edge of the patch the fields run out to nothing, and the hill
+// goes on. Heights are counted from the foot of the hill, so that the fields run on from one plot to the next.
+function terraces(m: Builder, ctx: Ctx, rice: Colour[], water: number) {
   const { q, poly } = ctx,
     [X, Z, base] = ctx.place,
-    STEP = 0.12,
-    N = 26,
-    least = ctx.spring ? base * 0.9 : -1; // nothing in front of the waterfall
-  type P = [x: number, z: number, high: number];
-  const at = (u: number, v: number): P => {
-    const x = [0, 1].map((k) => {
+    STEP = 0.15,
+    N = 28,
+    OVER = 4; // the hill is drawn a little way past the plot, over the dip in the ground
+  const ease = (a: number, b: number, v: number) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const plan = (u: number, v: number) =>
+    [0, 1].map((k) => {
       const a = poly[0][k] + (poly[1][k] - poly[0][k]) * u,
         b = poly[3][k] + (poly[2][k] - poly[3][k]) * u;
       return a + (b - a) * v;
-    });
-    // a little sway, or the steps would be as straight as the plots are
-    const sway = 0.5 + 0.5 * Math.sin((x[0] + X) * 2.6 + 1) * Math.cos((x[1] + Z) * 2.2 + (x[0] + X) * 0.9);
-    return [x[0], x[1], Math.max(0, ctx.ground(x[0], x[1]) + base) + sway * 0.2];
+    }) as V2;
+  const wave = (x: number, z: number) => Math.sin(x * 3.1 + 1 + Math.sin(z * 1.7)) * Math.cos(z * 2.7 + x * 0.9);
+  // the hill, with spurs and hollows in it where the patch is
+  const hill = (x: number, z: number) =>
+    ctx.ground(x, z) + base + 0.012 + wave(x + X, z + Z) * 0.13 * ease(0.05, 0.5, ctx.patch(x, z));
+  type P = [x: number, z: number, high: number, patch: number, wall: number, gx: number, gz: number];
+  const at = (u: number, v: number): P => {
+    const [x, z] = plan(u, v),
+      e = 0.05,
+      high = hill(x, z),
+      gx = (hill(x + e, z) - hill(x - e, z)) / (2 * e),
+      gz = (hill(x, z + e) - hill(x, z - e)) / (2 * e);
+    let patch =
+      ctx.patch(x, z) - 0.2 + 0.16 * Math.sin((x + X) * 5.3 + Math.sin((z + Z) * 4.1) * 1.4) * Math.cos((z + Z) * 4.7);
+    if (ctx.first) patch = Math.min(patch, Math.hypot(x, z) - 0.62); // the rocks at the top stay
+    if (ctx.spring) patch = Math.min(patch, (high / base - 0.92) * 4); // and nothing in front of the waterfall
+    return [x, z, high, patch, Math.max(0.14, Math.min(0.45, Math.hypot(gx, gz) * 0.4)), gx, gz];
   };
-  // the part of a triangle that is above a height, or below it
-  const cut = (pts: P[], h: number, above: boolean) =>
+  const clip = (pts: P[], value: (p: P) => number) =>
     pts.flatMap((p, i) => {
       const o = pts[(i + 1) % pts.length],
-        keep = above ? p[2] >= h : p[2] <= h,
-        out: P[] = keep ? [p] : [];
-      if (p[2] !== h && o[2] !== h && p[2] > h !== o[2] > h) {
-        const f = (h - p[2]) / (o[2] - p[2]);
-        out.push([p[0] + (o[0] - p[0]) * f, p[1] + (o[1] - p[1]) * f, h]);
-      }
+        [a, b] = [value(p), value(o)],
+        out: P[] = a >= 0 ? [p] : [];
+      if (a !== 0 && b !== 0 && a > 0 !== b > 0) out.push(p.map((v, k) => v + ((o[k] - v) * a) / (a - b)) as P);
       return out;
     });
-  const wall = (a: P, b: P, lo: number, hi: number, out: V2, col: Colour) => {
-    const turn = (b[0] - a[0]) * out[1] - (b[1] - a[1]) * out[0] > 0,
-      [p, o] = turn ? [b, a] : [a, b];
-    m.quad([p[0], lo, p[1]], [o[0], lo, o[1]], [o[0], hi, o[1]], [p[0], hi, p[1]], col, MAT.bare);
+  const luck = (k: number) => Math.abs((Math.sin(k * 12.9898 + 3) * 43758.5453) % 1);
+  const face = (part: P[], y: (p: P) => number, n: (p: P) => V3, col: Colour, mat: number, aux: (p: P) => number) => {
+    for (let i = 1; i < part.length - 1; i++) {
+      const [a, b, c] = [part[0], part[i], part[i + 1]],
+        turn = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0,
+        t = [a, turn ? b : c, turn ? c : b];
+      m.tri(...(t.map((p) => [p[0], y(p) - base, p[1]]) as [V3, V3, V3]), col, mat, t.map(aux), t.map(n));
+    }
+  };
+  const slope = (p: P, steep: number): V3 => {
+    const l = Math.hypot(p[5] * steep, 1, p[6] * steep);
+    return [(-p[5] * steep) / l, 1 / l, (-p[6] * steep) / l];
   };
   const level = (h: number) => Math.floor(h / STEP + 1e-6);
-  const field = (tri: P[]) => {
-    if (Math.min(...tri.map((p) => p[2])) < least) return;
-    for (let k = level(Math.min(...tri.map((p) => p[2]))); k * STEP < Math.max(...tri.map((p) => p[2])); k++) {
+  const cut = (p: P) => ease(-0.02, 0.1, p[3]);
+  const draw = (tri: P[]) => {
+    if (tri.every((p) => p[3] <= -0.02))
+      return face(
+        tri,
+        (p) => p[2],
+        (p) => slope(p, 1),
+        '#ffffff',
+        MAT.ground,
+        () => 0,
+      );
+    const heights = tri.map((p) => p[2]);
+    for (let k = level(Math.min(...heights)); k * STEP < Math.max(...heights); k++) {
       const lo = k * STEP,
-        y = lo + STEP - base,
-        part = cut(cut(tri, lo, true), lo + STEP, false);
-      if (part.length < 3) continue;
-      const luck = (Math.sin(k * 12.9898) * 43758.5453) % 1,
-        wet = Math.abs(luck) < water,
-        [top, side] = rice[Math.floor(Math.abs(luck * 7.3) * rice.length) % rice.length],
-        up = wet ? y - 0.045 : y; // the water lies below the edge of the field, and the rice stands up to it
-      for (let i = 1; i < part.length - 1; i++) {
-        const [a, b, c] = [part[0], part[i], part[i + 1]],
-          turn = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0;
-        m.tri(
-          ...([a, turn ? b : c, turn ? c : b].map((p) => [p[0], up, p[1]]) as [V3, V3, V3]),
-          wet ? WET : top,
-          wet ? MAT.water : MAT.bare,
+        f = (p: P) => (p[2] - lo) / STEP,
+        part = clip(
+          clip(tri, (p) => p[2] - lo),
+          (p) => lo + STEP - p[2],
         );
-      }
-      const rim = part.filter((p) => p[2] === lo);
-      if (rim.length !== 2) continue;
-      const high = part.reduce((s, p) => (p[2] > s[2] ? p : s)),
-        out: V2 = [rim[0][0] - high[0], rim[0][1] - high[1]];
-      wall(rim[0], rim[1], y - STEP - 0.05, y - 0.05, out, '#7a5a34');
-      if (wet) m.bar([rim[0][0], y - 0.035, rim[0][1]], [rim[1][0], y - 0.035, rim[1][1]], 0.035, '#8a7a3e', MAT.bare);
-      else wall(rim[0], rim[1], y - 0.05, y, out, side);
+      if (part.length < 3) continue;
+      const back = (p: P) => 1 - p[4] - f(p), // below 0 in the wall behind the field
+        ends = 0.05 + luck(k * 1.7) * 0.1, // some fields go further than others
+        y = (p: P) => {
+          const dug = lo + STEP * Math.max(0, 1 - (1 - f(p)) / p[4]);
+          return p[2] + (dug - p[2]) * cut(p);
+        },
+        rock = (p: P) => 0.85 * cut(p);
+      const floor = clip(part, back),
+        field = clip(floor, (p) => p[3] - ends),
+        wet = luck(k) < water;
+      face(
+        clip(part, (p) => -back(p)),
+        y,
+        (p) => slope(p, 1 + (1 / p[4] - 1) * cut(p)),
+        '#ffffff',
+        MAT.ground,
+        rock,
+      );
+      face(
+        clip(floor, (p) => ends - p[3]),
+        y,
+        (p) => slope(p, 1 - cut(p)),
+        '#ffffff',
+        MAT.ground,
+        () => 0,
+      );
+      // the bank along the front, and what it holds in
+      const up = (): V3 => [0, 1, 0],
+        bank = (p: P) => f(p) - 0.09;
+      face(
+        clip(field, (p) => -bank(p)),
+        (p) => y(p) + 0.012,
+        up,
+        wet ? '#8a8248' : '#7f8a3c',
+        MAT.bare,
+        () => 0,
+      );
+      face(
+        clip(field, bank),
+        (p) => y(p) + (wet ? 0 : 0.012),
+        up,
+        wet ? WET : rice[Math.floor(luck(k * 7.3) * rice.length)],
+        wet ? MAT.water : MAT.bare,
+        () => 0,
+      );
     }
   };
-  for (let i = 0; i < N; i++)
-    for (let j = 0; j < N; j++) {
-      const [a, b, c, d] = [
-        at(i / N, j / N),
-        at((i + 1) / N, j / N),
-        at((i + 1) / N, (j + 1) / N),
-        at(i / N, (j + 1) / N),
-      ];
-      field([a, b, c]);
-      field([a, c, d]);
+  const row = [...Array(N + 1 + OVER * 2)].map((_, i) => (i - OVER) / N),
+    grid = row.map((u) => row.map((v) => at(u, v)));
+  for (let i = 0; i < row.length - 1; i++)
+    for (let j = 0; j < row.length - 1; j++) {
+      const out = i < OVER || j < OVER || i >= N + OVER || j >= N + OVER;
+      if (out && ctx.patch(...plan((i + 0.5 - OVER) / N, (j + 0.5 - OVER) / N)) > 0) continue; // that plot has its own
+      const [a, b, c, d] = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
+      draw([a, b, c]);
+      draw([a, c, d]);
     }
-  // where the next plot has no steps of its own, this one ends in a bank
-  for (let s = 0; s < 4; s++)
-    for (let i = 0; i < N; i++) {
-      const on = (f: number) =>
-          at(
-            ...([
-              [f, 0],
-              [1, f],
-              [1 - f, 1],
-              [0, 1 - f],
-            ][s] as V2),
-          ),
-        [a, b] = [on(i / N), on((i + 1) / N)],
-        h = (a[2] + b[2]) / 2;
-      if (Math.min(a[2], b[2]) < least) continue;
-      wall(a, b, h - 0.16 - base, (level(h) + 1) * STEP - base, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], MUD);
-    }
-  // here and there a hut to keep an eye on the birds from
-  if (!ctx.spring && !ctx.first && q() < 0.6) {
-    const [x, z, h] = at(0.35 + q() * 0.3, 0.35 + q() * 0.3);
+
+  // What grew and lay there before is still there, all round the patch.
+  if (ctx.first) crag(m, ctx);
+  const wild = (x: number, z: number) => {
+    const y = hill(x, z) - base;
+    if (q() < 0.5) m.ball(x, y - 0.02, z, 0.09 + q() * 0.1, pick(q, ['#8d8a80', '#7b776c']), MAT.bare, 0, 7, 0.75);
+    else m.ball(x, y + 0.04, z, 0.1 + q() * 0.1, pick(q, ['#5d9a44', LEAF, '#4f8f3e']), MAT.bare, 0, 8, 0.85);
+  };
+  for (let i = 0; i < 26; i++) {
+    const [u, v] = [q(), q()],
+      p = at(0.05 + u * 0.9, 0.05 + v * 0.9);
+    if (p[3] < -0.06 && !ctx.spring && !(ctx.first && Math.hypot(p[0], p[1]) < 0.6)) wild(p[0], p[1]);
+  }
+  // and here and there a hut to keep an eye on the birds from
+  if (!ctx.spring && !ctx.first && q() < 0.35) {
+    const p = at(0.4 + q() * 0.2, 0.4 + q() * 0.2);
     m.at(
-      x,
-      (level(h) + 1) * STEP - base,
-      z,
+      p[0],
+      level(p[2]) * STEP - base,
+      p[1],
       () => {
         for (const s of [-1, 1])
-          for (const e of [-1, 1]) m.bar([s * 0.09, -0.1, e * 0.07], [s * 0.09, 0.22, e * 0.07], 0.022, WOOD, MAT.bare);
-        m.box(0, 0.09, 0, 0.24, 0.02, 0.19, CANE, MAT.bare);
-        m.box(0, 0.11, -0.07, 0.2, 0.11, 0.015, '#a9793f', MAT.bare);
-        roof(m, 0.36, 0.3, 0.21, 0.13, { col: '#b8923f', curl: 0, hip: 0.1, n: 6 });
+          for (const e of [-1, 1]) m.bar([s * 0.08, -0.1, e * 0.06], [s * 0.08, 0.24, e * 0.06], 0.02, WOOD, MAT.bare);
+        m.box(0, 0.11, 0, 0.21, 0.02, 0.17, CANE, MAT.bare);
+        m.box(0, 0.13, -0.06, 0.18, 0.1, 0.015, '#a9793f', MAT.bare);
+        roof(m, 0.32, 0.27, 0.23, 0.12, { col: '#b8923f', curl: 0, hip: 0.1, n: 6 });
       },
       { ry: ctx.aim.ry },
     );
   }
   ctx.top = 0.3;
+}
+// the rocks at the very top
+function crag(m: Builder, ctx: Ctx) {
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.3,
+      d = i ? 0.45 : 0;
+    m.cyl(
+      Math.cos(a) * d,
+      ctx.ground(Math.cos(a) * d, Math.sin(a) * d) - 0.65,
+      Math.sin(a) * d,
+      0.44 - i * 0.03,
+      0.1,
+      1.2 - i * 0.1,
+      6,
+      mix('#8d8a80', '#6f6d66', ctx.r()),
+      MAT.bare,
+    );
+  }
 }
 Object.assign(MODELS, VILLAGE);
 
