@@ -1,6 +1,7 @@
 // "Silent Night" (Franz Xaver Gruber, 1818) is twenty-four bars long. So is Advent.
 // While you build, the accompaniment plays softly and each new building takes up the tune to the end
 // of a phrase. The finished town is the arrangement: each day's bar goes to whatever was built that day.
+// The village (A Village by Midnight) does the same with "Trống Cơm", further down.
 // The lever on the stand sets how loud all of it is, the sounds of the town (sounds.ts) included.
 
 type Note = [pitch: number, at: number, beats: number];
@@ -116,34 +117,37 @@ const CAROL: Bar[] = (
     [[[C5, 0, 3]], C],
   ] as [Note[], number[]][]
 ).map(([notes, chord]) => ({ notes, chord }));
-// The village's own tune: on five notes, made for this prototype, so that nobody's rights are in it. It has twenty-four bars of three as well, and comes home
-// to C at the same places, because the band below and the finale count on both. Each note is pitch, beat, and how long.
-const VILLAGE_TUNE: Bar[] = (
+// The village's tune is "Trống Cơm" (The Rice Drum), a folk song of the north that nobody's name is on, with two beats to a bar. The notes agree
+// with three transcriptions for bamboo flute; the rhythm follows the words. It has thirty bars as it is sung. The lines "một bầy tang tình con xít",
+// "đôi con mắt" and "duyên nợ" are each sung twice, and here once, which leaves twenty-four: one for each hour. Each note is pitch, beat, and how long.
+const AM = [45, 57, 60, 64],
+  GS = [43, 55, 60, 62]; // no B in it: the song has none
+const DRUM: Bar[] = (
   [
-    ['67 0 1 69 1 .5 67 1.5 .5 64 2 1', C],
-    ['62 0 1 64 1 .5 62 1.5 .5 60 2 1', C],
-    ['67 0 1 69 1 .5 72 1.5 .5 69 2 1', F],
-    ['67 0 2 64 2 1', C],
-    ['69 0 1 72 1 1 74 2 1', F],
-    ['72 0 1 69 1 .5 67 1.5 .5 69 2 1', F],
-    ['67 0 1 64 1 .5 67 1.5 .5 62 2 1', G],
-    ['60 0 3', C],
-    ['72 0 1.5 74 1.5 .5 76 2 1', C],
-    ['74 0 1 72 1 .5 69 1.5 .5 67 2 1', G],
-    ['69 0 1 67 1 .5 69 1.5 .5 72 2 1', F],
-    ['72 0 2 67 2 1', C],
-    ['76 0 1 74 1 1 72 2 1', C],
-    ['69 0 1 72 1 .5 69 1.5 .5 67 2 1', F],
-    ['64 0 1 67 1 .5 64 1.5 .5 62 2 1', G],
-    ['60 0 2 64 2 1', C],
-    ['67 0 .5 67 .5 .5 69 1 1 72 2 1', C],
-    ['74 0 1 76 1 .5 74 1.5 .5 72 2 1', F],
-    ['69 0 1 67 1 .5 64 1.5 .5 67 2 1', F],
-    ['72 0 3', C],
-    ['76 0 1 74 1 .5 72 1.5 .5 69 2 1', F],
-    ['67 0 1 69 1 .5 67 1.5 .5 64 2 1', C],
-    ['62 0 1 64 1 .5 67 1.5 .5 62 2 1', G],
-    ['60 0 3', C],
+    ['67 0 .5 67 .5 .5 72 1 .5 72 1.5 .5', C], // tình bằng có cái
+    ['74 0 .5 72 .5 .5 67 1 1', C], // trống cơm
+    ['67 0 .5 67 .5 .5 72 1 .5 72 1.5 .5', C], // khen ai khéo vỗ
+    ['72 0 .5 72 .5 .5 67 1 .5 65 1.5 .5', F], // ố mấy bông mà
+    ['67 0 1 67 1 1', C], // nên bông
+    ['72 0 .5 72 .5 .5 67 1 .5 65 1.5 .5', F], // ố mấy bông mà
+    ['67 0 1 67 1 1', C], // nên bông
+    ['72 0 .5 72 .5 .5 74 1 .5 72 1.5 .5', C], // một bầy tang tình
+    ['74 0 1 76 1 1', C], // con xít
+    ['76 0 .5 76 .5 .5 67 1 .25 69 1.25 .25 69 1.5 .5', AM], // ố mấy lội, lội
+    ['69 0 .5 72 .5 .5 72 1 .5 72 1.5 .5', F], // lội sông, ố mấy
+    ['69 0 .5 67 .5 .25 69 .75 .25 69 1 .5 72 1.5 .5', F], // đi tìm, em nhớ
+    ['69 0 .5 67 .5 1.5', C], // thương ai
+    ['67 0 .5 67 .5 .5 72 1 1', C], // đôi con mắt
+    ['72 0 .5 72 .5 .5 67 1 .25 69 1.25 .25 72 1.5 .5', C], // ố mấy lim dim
+    ['72 0 .5 72 .5 .5 74 1 .5 72 1.5 .5', F], // một bầy tang tình
+    ['74 0 1 67 1 1', GS], // con nhện
+    ['79 0 .5 81 .5 .5 79 1 .5 79 1.5 .5', C], // ô ố ô ô
+    ['79 0 .5 76 .5 .5 74 1 .25 76 1.25 .75', C], // mấy giăng tơ
+    ['76 0 .5 76 .5 .5 79 1 .5 79 1.5 .5', C], // giăng tơ, ố mấy
+    ['76 0 .25 74 .25 .25 72 .5 .5 69 1 .5 72 1.5 .5', AM], // đi tìm, em nhớ
+    ['69 0 .5 67 .5 1.5', GS], // thương ai
+    ['67 0 .5 64 .5 .5 67 1 .5 64 1.5 .25 62 1.75 .25', C], // duyên nợ khách tang
+    ['60 0 2', C], // bồng
   ] as [string, number[]][]
 ).map(([line, chord]) => {
   const v = line.split(' ').map(Number);
@@ -154,11 +158,17 @@ let village = false;
 export function tune(id: 'christmas' | 'village') {
   if (village === (id === 'village')) return;
   village = id === 'village';
-  BARS = village ? VILLAGE_TUNE : CAROL;
+  BARS = village ? DRUM : CAROL;
+  CUTS = village ? LINES : VERSES;
+  METRE = village ? 2 : 3;
+  BEAT = village ? 0.58 : 0.44;
+  BAR = BEAT * METRE;
+  if (run) band(clock(), run.bed.gain.value); // whoever is playing has lost count: from the top
 }
 
-export const BEAT = 0.44;
-export const BAR = BEAT * 3;
+export let METRE = 3, // beats to a bar
+  BEAT = 0.44, // in seconds
+  BAR = BEAT * METRE;
 
 const LEVELS = [0, 0.3, 0.8]; // off, low, high
 let ctx!: BaseAudioContext,
@@ -374,7 +384,9 @@ const VOICES: Play[] = CAROLLERS.map((play, i) => (n, t, d, v, to) => (village ?
 const LOOP = CAROL.length;
 // Where a singer can stop and sound finished: the end of a line that has come home to C. "All is calm"
 // has not (it wants "all is bright"), so those lines are sung in pairs.
-export const CUTS = [0, 2, 4, 8, 12, 16, 20];
+const VERSES = [0, 2, 4, 8, 12, 16, 20],
+  LINES = [0, 2, 7, 9, 13, 15, 19]; // of "Trống Cơm"
+export let CUTS = VERSES;
 export function cutAfter(pos: number) {
   const lap = Math.floor(pos / LOOP) * LOOP,
     next = CUTS.find((c) => c > pos - lap + 1e-6);
@@ -440,14 +452,27 @@ export function pump(ahead = 1.6) {
     const { chord } = BARS[bar],
       soft = Math.floor(bar / 4) % 2,
       end = bar === LOOP - 1;
-    (end ? [0, 1, 2, 3, 2, 3] : soft ? [0, 2, 3, 2, 1, 2] : [0, 2, 1, 3, 2, 1]).forEach((k, s) =>
+    const broken = village
+      ? end
+        ? [0, 1, 2, 3]
+        : soft
+          ? [0, 2, 3, 2]
+          : [0, 2, 1, 2]
+      : end
+        ? [0, 1, 2, 3, 2, 3]
+        : soft
+          ? [0, 2, 3, 2, 1, 2]
+          : [0, 2, 1, 3, 2, 1];
+    broken.forEach((k, s) =>
       VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run!.bed),
     );
     for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
     if (village) {
       // the drums keep time where the carol singers would be singing
+      // "tùng, cắc cắc": the low skin of a rice drum, then the high one, a fifth apart
       skin(t, 0.5, run.bed);
-      if (soft) skin(t + BEAT * 2, 0.24, run.bed, 1.5);
+      skin(t + BEAT, 0.26, run.bed, 1.5);
+      if (soft || end) skin(t + BEAT * 1.5, 0.2, run.bed, 1.5);
     }
     for (const [n, at, d] of village ? [] : BARS[bar].notes)
       for (const [f, v] of [
@@ -458,7 +483,7 @@ export function pump(ahead = 1.6) {
         ah(n + f, t + at * BEAT, d * BEAT, v);
     if (run.cast) {
       (run.cast[bar] ?? [0]).forEach((voice, k) => sing(voice, i, i + 1, run!.loud * (k ? 0.45 : 1)));
-      VOICES[1](chord[0] - 12, t, BEAT * 3, 0.5 * run.loud, run.bus);
+      VOICES[1](chord[0] - 12, t, BAR, 0.5 * run.loud, run.bus);
     }
   }
 }
@@ -508,18 +533,18 @@ function sing(voice: number, from: number, to: number, v = 1) {
   for (let i = Math.floor(from); i < to; i++)
     for (const [n, at, d] of BARS[i % LOOP].notes) {
       const t = run!.at + i * BAR + at * BEAT;
-      if (i + at / 3 >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run!.bus);
+      if (i + at / METRE >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run!.bus);
     }
 }
 // Something was built: its instrument answers on the next half beat, then carries the tune to the end of a phrase.
 export function join(voice: number) {
   if (!run) return null;
-  const step = 1 / 6,
+  const step = 1 / (2 * METRE),
     now = Math.max(0, (ctx.currentTime + 0.03 - run.at) / BAR),
     pos = Math.ceil(now / step) * step;
   const busy = run.until[voice] > pos,
     { notes, chord } = BARS[Math.floor(pos + 1e-6) % LOOP],
-    beat = ((pos + 1e-6) % 1) * 3;
+    beat = ((pos + 1e-6) % 1) * METRE;
   const held = notes.findLast(([, at]) => at <= beat)!;
   if (busy || beat - held[1] > 0.01)
     VOICES[voice](busy ? chord[3] : held[0], run.at + pos * BAR, BEAT, busy ? 0.5 : 0.8, run.bus);
@@ -562,7 +587,7 @@ export function toll(v = 0.5) {
 // strikes, and when the last has died away enough for the carol to begin.
 export function peal(delay = 0.9) {
   if (village) {
-    // midnight: the big drum gathers speed, and then the gong, three times over
+    // midnight: the big drum gathers speed, and then the gong, twice
     const t = clock() + delay,
       strikes = [0, 0.5, 0.95, 1.35, 1.7, 2, 2.25, 2.47, 2.66, 2.82, 2.96, 3.08, 3.2, 3.32, 3.44, 3.56].map(
         (s) => t + s,

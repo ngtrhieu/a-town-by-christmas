@@ -7,6 +7,7 @@ import { VHINTS, VILLAGE_VOICE } from '../src/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/link.ts';
 import { VREACT, VINDOORS } from '../src/villagelife.ts';
 import { ways, ideas } from '../src/words.ts';
+import * as song from '../src/song.ts';
 import { MODELS } from '../src/models.ts';
 import '../src/villagemodels.ts';
 
@@ -211,4 +212,36 @@ test('what goes on, at its hour, and only where there is something for it', () =
   assert.deepEqual(at(20), ['families']);
   assert.deepEqual(at(24), ['crackers', 'incense']);
   for (let h = 1; h <= 24; h++) assert.deepEqual(at(h, [null, 'vbamboo']), []);
+});
+
+test('the village plays Trống Cơm: a bar for every hour, two beats each, and the carol is as it was afterwards', () => {
+  const carol = { bars: song.BARS, cuts: song.CUTS, bar: song.BAR };
+  song.tune('village');
+  try {
+    assert.equal(song.BARS.length, 24);
+    assert.equal(song.BAR, song.BEAT * 2);
+    for (const { notes } of song.BARS) {
+      let at = 0;
+      for (const [n, from, beats] of notes) {
+        assert.equal(from, at, 'no gap, and no note over another');
+        at += beats;
+        assert.ok([0, 2, 4, 5, 7, 9].includes(n % 12), `${n} is not in the song`);
+      }
+      assert.equal(at, 2);
+    }
+    // "Tình bằng có cái trống cơm", as the flute books have it: sol sol đô đô rê đô sol
+    assert.deepEqual(
+      song.BARS.slice(0, 2).flatMap((b) => b.notes.map(([n]) => n)),
+      [67, 67, 72, 72, 74, 72, 67],
+    );
+    const ends = [...song.CUTS, 24].map((c) => c % 24);
+    for (let pos = 0; pos < 60; pos += 0.25) {
+      const [from, to] = song.plan(pos);
+      assert.ok(from >= pos && to - from >= 1 && ends.includes(to % 24), `${pos}: ${from} to ${to}`);
+    }
+    for (const c of ends) assert.equal(song.BARS[(c + 23) % 24].chord[0], 48, `bar ${c} comes home`);
+  } finally {
+    song.tune('christmas');
+  }
+  assert.deepEqual({ bars: song.BARS, cuts: song.CUTS, bar: song.BAR }, carol);
 });
