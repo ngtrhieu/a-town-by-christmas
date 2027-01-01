@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  fullyParallel: true, // CI shares the tests among four machines, one by one and not file by file: no test may count on another
   timeout: 600_000, // a CI machine draws with SwiftShader, a few frames a second, so the finale takes minutes
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

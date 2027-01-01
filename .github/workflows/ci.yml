@@ -3,6 +3,7 @@ name: CI
 # Runs on every pull request, and from pages.yml before each deploy of main.
 # Branch protection should require all five jobs: Type check, Lint and format, Unit tests, Every file loads, Browser smoke test.
 # A type error also fails the last two, because the site doesn't build with one.
+# Browser smoke test only says whether the browser tests passed on all four machines that share them.
 
 on:
   pull_request:
@@ -69,10 +70,14 @@ jobs:
       - name: Build the site and check that it loads
         run: npm run check
 
-  smoke:
-    name: Browser smoke test
+  browser:
+    name: Browser tests (${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # 13 to 17 on most machines, and a slow one needs room to try a test again
+    timeout-minutes: 20 # 3 to 8 on most machines, and a slow one needs room to try a test again
+    strategy:
+      fail-fast: false # a failure on one machine leaves the others to finish, so one run shows every failure
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,14 +86,27 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
           retention-days: 7
+
+  # The rules on main ask for this job by its name, so the four machines above can change without them.
+  smoke:
+    name: Browser smoke test
+    needs: browser
+    if: always() # otherwise a failure above would skip this job, and a skipped check counts as passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every machine passed
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.browser.result }} # success only if all four are; also failure, cancelled or skipped
