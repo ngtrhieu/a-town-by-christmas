@@ -10,7 +10,6 @@ import {
   windowAt,
   spun,
   facing,
-  person,
   bench,
   TAU,
   TRIM,
@@ -19,11 +18,11 @@ import {
   GOLD,
   STONE,
 } from './models.ts';
-import { along, aside, siding } from './outdoors.ts';
+import { along, aside } from './outdoors.ts';
 import { rng } from './grid.ts';
 import { line, sideIn, sideMid, WATERLINE } from './land.ts';
 import { PORTAL } from './rail.ts';
-import { FIELDS, ROADS } from './village.ts';
+import { FIELDS } from './village.ts';
 import type { Rand, V2 } from './grid.ts';
 import type { Builder, Colour, V3 } from './mesh.ts';
 import type { Ctx, Model } from './models.ts';
@@ -244,35 +243,12 @@ export function pot(m: Builder, r: Rand, x: number, z: number, col: Colour, s = 
   );
 }
 // One storey: walls, a red door, shutters and a floor to sit on outside. It faces +z.
-function storey(
-  m: Builder,
-  r: Rand,
-  w: number,
-  d: number,
-  y: number,
-  h: number,
-  wall: Colour,
-  { door = true, couplets = false }: { door?: boolean; couplets?: boolean } = {},
-) {
+function storey(m: Builder, r: Rand, w: number, d: number, y: number, h: number, wall: Colour) {
   m.box(0, y, 0, w, h, d, wall, MAT.bare);
   m.box(0, y, 0, w + 0.06, 0.07, d + 0.06, '#b0703f', MAT.bare);
   for (const s of [-1, 1]) for (const z of [-1, 1]) m.box((s * w) / 2, y, (z * d) / 2, 0.065, h, 0.065, WOOD, MAT.bare);
-  if (door) {
-    m.box(0, y, d / 2, 0.44, 0.66, 0.05, WOOD, MAT.bare);
-    for (const s of [-1, 1])
-      m.box(s * 0.1, y + 0.02, d / 2 + 0.02, 0.185, 0.6, 0.045, couplets ? '#a31b16' : '#9c5a2e', MAT.bare);
-    if (couplets) {
-      for (const s of [-1, 1]) {
-        m.box(s * 0.31, y + 0.12, d / 2 + 0.01, 0.1, 0.54, 0.03, '#e0261b', MAT.bare);
-        for (let k = 0; k < 4; k++)
-          m.box(s * 0.31, y + 0.18 + k * 0.12, d / 2 + 0.03, 0.045, 0.06, 0.01, '#ffd257', MAT.bare);
-      }
-      m.box(0, y + 0.68, d / 2 + 0.01, 0.5, 0.1, 0.03, '#e0261b', MAT.bare);
-      m.at(0, y + 0.38, d / 2 + 0.05, () => m.box(0, -0.06, 0, 0.12, 0.12, 0.015, '#ffcf4a', MAT.bare), {
-        rz: Math.PI / 4,
-      });
-    }
-  }
+  m.box(0, y, d / 2, 0.44, 0.66, 0.05, WOOD, MAT.bare);
+  for (const s of [-1, 1]) m.box(s * 0.1, y + 0.02, d / 2 + 0.02, 0.185, 0.6, 0.045, '#9c5a2e', MAT.bare);
   for (const s of [-1, 1])
     m.at(s * w * 0.36, y + h * 0.52, d / 2 + 0.005, () => windowAt(m, r, 0.22, 0.27, { cross: true }));
   for (const s of [-1, 1])
@@ -284,29 +260,26 @@ function storey(
 export function house(
   m: Builder,
   ctx: Ctx,
-  { n = ctx.n, z = -0.2, w = 1.36, red = false }: { n?: number; z?: number; w?: number; red?: boolean } = {},
+  {
+    z = -0.2,
+    w = 1.36,
+    col = TILE,
+    wall = pick(ctx.q, WALLS),
+  }: { z?: number; w?: number; col?: string; wall?: string } = {},
 ) {
-  const { r, q } = ctx,
-    wall = pick(q, WALLS),
-    two = n > 1,
+  const { r } = ctx,
     d = 0.86,
-    h = 0.74,
-    col = pick(q, [TILE, '#9c4430', '#b05a38']);
+    h = 0.74;
   m.box(0, 0, z + 0.1, w + 0.22, 0.09, d + 0.42, '#b98f66', MAT.bare);
   m.at(0, 0, z, () => {
-    storey(m, r, w, d, 0.09, h, wall, { couplets: red });
-    if (two) {
-      roof(m, w + 0.34, d + 0.42, h + 0.09, 0.26, { col });
-      storey(m, r, w * 0.78, d * 0.78, h + 0.2, h * 0.82, wall, { door: false });
-      roof(m, w * 0.78 + 0.34, d * 0.78 + 0.4, h * 1.82 + 0.2, 0.42, { col });
-    } else roof(m, w + 0.34, d + 0.44, h + 0.09, 0.52, { col });
+    storey(m, r, w, d, 0.09, h, wall);
+    roof(m, w + 0.34, d + 0.44, h + 0.09, 0.52, { col });
     for (const s of [-1, 1])
       m.bar([s * w * 0.46, 0.09, d / 2 + 0.2], [s * w * 0.46, h + 0.1, d / 2 + 0.2], 0.045, WOOD, MAT.bare);
-    if (red) for (const s of [-1, 1]) lamp(m, s * 0.36, h - 0.1, d / 2 + 0.22, 0.95);
   });
-  ctx.light(0, z + 0.7, '#ffb060', red ? 2.1 : 1.6, red ? 1.15 : 0.75);
-  ctx.smoke(w * 0.3, (two ? h * 1.82 + 0.45 : h + 0.5) + 0.1, z - 0.2, 'smoke');
-  ctx.top = two ? 2.05 : 1.35;
+  ctx.light(0, z + 0.7, '#ffb060', 1.6, 0.75);
+  ctx.smoke(w * 0.3, h + 0.6, z - 0.2, 'smoke');
+  ctx.top = 1.35;
 }
 // A field under water, between low banks that stop where the next field begins.
 export function field(
@@ -315,8 +288,16 @@ export function field(
   {
     deep = false,
     rice = true,
+    cols = ['#93c255', '#6fae3e'],
+    tall = 1,
     skip = () => false,
-  }: { deep?: boolean; rice?: boolean; skip?: (x: number, z: number) => boolean } = {},
+  }: {
+    deep?: boolean;
+    rice?: boolean;
+    cols?: [string, string];
+    tall?: number;
+    skip?: (x: number, z: number) => boolean;
+  } = {},
 ) {
   const P = inset(
       ctx.poly,
@@ -343,14 +324,14 @@ export function field(
         (k + 0.6) / (N + 0.2),
       );
       if (skip(p[0], p[1])) continue;
-      const h = 0.17 + q() * 0.08;
+      const h = (0.17 + q() * 0.08) * tall;
       for (let j = 0; j < 3; j++) {
         const a = j * 2.1 + q();
         m.tri(
           [p[0] - 0.02, 0.05, p[1]],
           [p[0] + 0.02, 0.05, p[1]],
           [p[0] + Math.cos(a) * 0.065, 0.05 + h, p[1] + Math.sin(a) * 0.065],
-          j ? '#6fae3e' : '#93c255',
+          cols[+!!j],
           MAT.bare,
         );
       }
@@ -405,7 +386,7 @@ export function road(m: Builder, ctx: Ctx, bare = true) {
                   6,
                 );
             }
-          else if (['vlantern', 'vdrums', 'vgoat', 'vneu'].includes(kind)) {
+          else if (['vlantern', 'vstars', 'vgoat', 'vneu'].includes(kind)) {
             if (!left) return;
             m.bar([0, 0, 0], [0, 0.92, 0], 0.045, '#8f1f1c', MAT.bare);
             m.bar([0, 0.88, 0], [0, 0.88, 0.22], 0.03, '#8f1f1c', MAT.bare);
@@ -417,11 +398,39 @@ export function road(m: Builder, ctx: Ctx, bare = true) {
           } else if (kind === 'vbamboo' || kind === 'vpeach') {
             if (left) clump(m, q, 0, 0, 0, 0.34, 3);
           } else if (!kind && left && !stone) {
-            // a kilometre stone: white, with a red head
             stone = true;
-            m.box(0, 0, 0, 0.2, 0.2, 0.1, '#f4efe2', MAT.bare);
-            m.at(0, 0.2, 0, () => m.cyl(0, -0.05, 0, 0.1, 0.1, 0.1, 14, '#d8342a', MAT.bare), { rx: Math.PI / 2 });
-            for (const e of [-1, 1]) m.box(0, 0.08, e * 0.052, 0.1, 0.05, 0.005, DARK, MAT.bare);
+            if (ctx.v % 4 === 1) {
+              // the loudspeakers, for the news at five and the songs of spring
+              m.bar([0, 0, 0], [0, 1.25, 0], 0.045, '#a59a88', MAT.bare);
+              for (const e of [-1, 1])
+                m.at(0, 1.16, 0, () => m.cyl(0, 0.03, 0, 0.03, 0.12, 0.2, 9, '#c9d2d8', MAT.metal), {
+                  rx: 1.57,
+                  ry: e * 0.7,
+                });
+              m.box(0, 0.62, 0.03, 0.14, 0.18, 0.06, '#8f9aa2', MAT.metal);
+            } else if (ctx.v % 4 === 2) {
+              // a little house on a post for the spirits of the road
+              m.cyl(0, 0, 0, 0.07, 0.06, 0.42, 7, STONE, MAT.bare);
+              m.box(0, 0.42, 0, 0.3, 0.03, 0.26, '#b3aea4', MAT.bare);
+              m.box(0, 0.45, -0.02, 0.22, 0.18, 0.16, '#d8342a', MAT.bare);
+              m.box(0, 0.46, 0.065, 0.12, 0.13, 0.01, '#ffd68a', MAT.window, 0);
+              roof(m, 0.38, 0.32, 0.63, 0.13, { curl: 0.05, n: 6 });
+              for (let i = -1; i < 2; i++) m.bar([i * 0.03, 0.45, 0.1], [i * 0.05, 0.58, 0.11], 0.009, RED, MAT.bare);
+            } else if (ctx.v % 4 === 3) {
+              // which way, and how far: nobody has painted it for years
+              m.bar([0, 0, 0], [0, 0.82, 0], 0.045, WOOD, MAT.bare);
+              for (const [y, a, c] of [
+                [0.66, 0.4, '#3f7fb0'],
+                [0.48, 2.6, '#f4efe2'],
+              ] as [number, number, string][])
+                m.at(0, y, 0, () => m.box(0.17, 0, 0, 0.36, 0.12, 0.025, c, MAT.bare), { ry: a });
+              m.ball(0.16, 0.04, 0.06, 0.1, '#a59a88', MAT.bare, 0, 7, 0.7);
+            } else {
+              // a kilometre stone: white, with a red head
+              m.box(0, 0, 0, 0.2, 0.2, 0.1, '#f4efe2', MAT.bare);
+              m.at(0, 0.2, 0, () => m.cyl(0, -0.05, 0, 0.1, 0.1, 0.1, 14, '#d8342a', MAT.bare), { rx: Math.PI / 2 });
+              for (const e of [-1, 1]) m.box(0, 0.08, e * 0.052, 0.1, 0.05, 0.005, DARK, MAT.bare);
+            }
           } else if (q() < 0.5) {
             m.ball(0, 0.03, 0, 0.07 + q() * 0.05, '#a59a88', MAT.bare, 0, 7, 0.7);
             m.cyl(0.12, 0, 0.05, 0.05, 0, 0.14, 4, LEAF, MAT.bare);
@@ -558,7 +567,7 @@ export function lanes(b: Builder, town: Town) {
   });
 }
 // Both sides of the road, every so often.
-function verge(ctx: Ctx, off: number, at: number[], fn: (x: number, z: number, ry: number, k: number) => void) {
+export function verge(ctx: Ctx, off: number, at: number[], fn: (x: number, z: number, ry: number, k: number) => void) {
   const t = ctx.track[0];
   if (!t) return;
   at.forEach((f, k) => {
@@ -793,29 +802,6 @@ const VILLAGE: Record<string, Model> = {
       flowers(m, ctx.q, (ctx.q() - 0.5) * 0.9, (ctx.q() - 0.5) * 0.9, 5, 0.22, ['#ffe08a', '#ffffff', PINK]);
     ctx.top = 0.1;
   },
-  vedge: (m, ctx) => {
-    grass(m, ctx, 6);
-    const { q } = ctx,
-      k = q();
-    if (k < 0.3 && !ctx.sides.some((s) => ROADS.has(s.kind!))) {
-      // straw, heaped round a pole
-      m.at((q() - 0.5) * 0.7, 0, (q() - 0.5) * 0.7, () => {
-        m.lathe(
-          [
-            [0.27, 0],
-            [0.33, 0.22],
-            [0.26, 0.5],
-            [0.05, 0.78],
-          ],
-          10,
-          '#d9b04c',
-          MAT.bare,
-        );
-        m.bar([0, 0.6, 0], [0, 0.95, 0], 0.03, WOOD, MAT.bare);
-      });
-    } else if (k < 0.5) banana(m, q, (q() - 0.5) * 0.9, (q() - 0.5) * 0.9);
-    ctx.top = 0.1;
-  },
   vstreet: (m, ctx) => {
     yard(m, ctx, EARTH, 0.06);
     const { r } = ctx;
@@ -835,29 +821,6 @@ const VILLAGE: Record<string, Model> = {
     if (ctx.q() < 0.5) pot(m, r, 0.72, -0.72, '#f6a82a');
     ctx.top = 0.1;
   },
-  vhouse: turned((m, ctx) => {
-    yard(m, ctx);
-    house(m, ctx);
-    jar(m, -0.72, 0.05);
-    if (ctx.q() < 0.5) banana(m, ctx.q, 0.78, -0.7, 0.8);
-    else pot(m, ctx.r, 0.55, 0.62, '#f6a82a');
-  }),
-  vred: turned((m, ctx) => {
-    yard(m, ctx);
-    house(m, ctx, { red: true, n: ctx.n });
-    for (const s of [-1, 1]) pot(m, ctx.r, s * 0.5, 0.62, '#f6a82a', 1.15);
-  }),
-  vgarden: turned((m, ctx) => {
-    yard(m, ctx, '#8fa858');
-    house(m, ctx, { n: 1, z: -0.34, w: 1.2 });
-    const { r } = ctx;
-    for (let k = 0; k < 3; k++)
-      for (let i = 0; i < 5; i++) {
-        if (!i) m.box(-0.45, 0.02, 0.4 + k * 0.16, 0.62, 0.05, 0.1, MUD, MAT.bare);
-        m.ball(-0.7 + i * 0.125, 0.09, 0.4 + k * 0.16, 0.045, k % 2 ? '#8fc44a' : LEAF, MAT.bare, 0, 5);
-      }
-    tree(m, r, 0.55, 0.52, 0.72, { leaf: '#5d9a44', dots: '#ffd02e' });
-  }),
   vdinh: turned((m, ctx) => communal(m, ctx)),
   vbanyan: turned((m, ctx) => {
     communal(m, ctx, 0.86);
@@ -904,41 +867,6 @@ const VILLAGE: Record<string, Model> = {
     ctx.light(0, 0, '#ffa050', 2.6, 1.3);
     ctx.top = 1.15;
   }),
-  vbamboo: (m, ctx) => {
-    const { q } = ctx;
-    for (let i = 0; i < 6; i++)
-      clump(m, q, Math.cos(i * 1.05) * (i ? 0.55 : 0), Math.sin(i * 1.05) * (i ? 0.55 : 0), 0, 0.62 + q() * 0.24);
-    grass(m, ctx, 4);
-    ctx.top = 1.3;
-  },
-  vteahouse: turned((m, ctx) => {
-    yard(m, ctx, '#b9a36a');
-    const { r, q } = ctx;
-    m.at(0, 0, -0.1, () => {
-      m.box(0, 0, 0, 1.2, 0.16, 0.9, '#a9784a', MAT.bare);
-      for (const s of [-1, 0, 1])
-        for (const e of [-1, 1]) m.bar([s * 0.52, 0.1, e * 0.36], [s * 0.52, 0.86, e * 0.36], 0.05, CANE, MAT.bare);
-      m.box(0, 0.16, -0.36, 1.05, 0.7, 0.04, '#d9bd7a', MAT.bare);
-      // thatch
-      roof(m, 1.5, 1.24, 0.84, 0.5, { col: '#c9a24a', curl: 0.02, hip: 0.34 });
-      m.box(0, 0.16, 0.02, 0.44, 0.18, 0.3, '#8a5a34', MAT.bare);
-      m.ball(0, 0.39, 0.02, 0.065, '#3f6f9a', MAT.bare, 0, 7);
-      for (const s of [-1, 1]) m.cyl(s * 0.14, 0.34, 0.06, 0.02, 0.03, 0.04, 6, TRIM, MAT.bare);
-      for (const s of [-1, 1]) m.at(s * 0.36, 0.1, 0.02, () => person(m, r), { ry: -s * 1.5, s: 0.9 });
-    });
-    for (const s of [-1, 1]) clump(m, q, s * 0.78, -0.62, 0, 0.56);
-    lamp(m, 0, 0.62, 0.45, 0.9);
-    ctx.light(0, 0.4, '#ffb060', 1.8, 0.9);
-    ctx.smoke(0.1, 0.5, 0, 'steam');
-    ctx.top = 1.35;
-  }),
-  vpeach: (m, ctx) => {
-    const { q } = ctx;
-    m.poly(inset(ctx.poly, 0.34), 0.02, '#8a6a42', MAT.bare);
-    tree(m, q, 0, 0, 1.5, { leaf: PINK, dots: '#fff2f4' });
-    for (let i = 0; i < 22; i++) m.gem((q() - 0.5) * 1.3, 0.03, (q() - 0.5) * 1.3, 0.026, '#ffb9c8', MAT.bare);
-    ctx.top = 1.7;
-  },
   vflowers: (m, ctx) => {
     // next to one peach tree, rows of flowers in pots
     const { q } = ctx;
@@ -1082,23 +1010,12 @@ const VILLAGE: Record<string, Model> = {
       (b) => {
         for (const s of [-1, 1]) b.bar([s * 0.14, 0, 0], [s * 0.14, -1.55, 0], 0.014, '#d9c08a', MAT.bare);
         b.box(0, -1.57, 0, 0.36, 0.035, 0.16, WOOD, MAT.bare);
-        b.at(0, -1.54, 0, () => person(b, rng(kid), { arms: 1 }));
+        b.at(0, -1.54, 0, () => villager(b, rng(kid), { arms: 1 }));
       },
       (t) => trs(0, 1.97, 0, 0, Math.sin(t * 1.7) * 0.75),
     );
     ctx.top = 2;
   }),
-  vpaddy: (m, ctx) => {
-    field(m, ctx);
-    ctx.top = 0.3;
-  },
-  vpond: (m, ctx) => {
-    field(m, ctx, { deep: true, rice: false });
-    const { q } = ctx;
-    for (let i = 0; i < 4; i++)
-      m.cyl((q() - 0.5) * 1.1, 0.055, (q() - 0.5) * 1.1, 0.12, 0.12, 0.012, 9, LEAF, MAT.bare);
-    ctx.top = 0.15;
-  },
   vwell: turned((m, ctx) => {
     yard(m, ctx, '#b5a486', 0.1);
     m.lathe(
@@ -1136,45 +1053,6 @@ const VILLAGE: Record<string, Model> = {
     jar(m, -0.7, 0.55);
     ctx.top = 1.3;
   }),
-  vducks: turned((m, ctx) => {
-    field(m, ctx, { deep: true, rice: false });
-    // a little house on legs for them, with a ramp
-    m.at(-0.38, 0, -0.4, () => {
-      for (const s of [-1, 1])
-        for (const e of [-1, 1]) m.bar([s * 0.2, 0, e * 0.15], [s * 0.2, 0.3, e * 0.15], 0.03, CANE, MAT.bare);
-      m.box(0, 0.28, 0, 0.5, 0.28, 0.4, '#d9bd7a', MAT.bare);
-      m.box(0, 0.3, 0.2, 0.16, 0.18, 0.02, DARK, MAT.bare);
-      roof(m, 0.72, 0.6, 0.56, 0.26, { col: '#c9a24a', curl: 0.02 });
-      m.quad([-0.08, 0.3, 0.2], [0.08, 0.3, 0.2], [0.08, 0.05, 0.6], [-0.08, 0.05, 0.6], '#b98a58', MAT.bare);
-    });
-    ctx.top = 0.8;
-  }),
-  vlotus: (m, ctx) => {
-    field(m, ctx, { deep: true, rice: false });
-    const { q } = ctx;
-    for (let i = 0; i < 16; i++) {
-      const x = (q() - 0.5) * 1.4,
-        z = (q() - 0.5) * 1.4,
-        h = i % 2 ? 0.02 : 0.14 + q() * 0.16;
-      m.bar([x, 0.05, z], [x, 0.05 + h, z], 0.014, LEAF, MAT.bare);
-      m.cyl(x, 0.05 + h, z, 0.05, 0.15 + q() * 0.06, 0.025, 9, i % 3 ? '#5a9a4a' : '#79b45a', MAT.bare);
-      if (i % 3) continue;
-      const y = 0.26 + q() * 0.18;
-      m.bar([x + 0.1, 0.05, z], [x + 0.1, y, z], 0.014, LEAF, MAT.bare);
-      for (let k = 0; k < 7; k++) {
-        const a = (k / 7) * TAU;
-        m.tri(
-          [x + 0.1, y, z],
-          [x + 0.1 + Math.cos(a) * 0.12, y + 0.12, z + Math.sin(a) * 0.12],
-          [x + 0.1 + Math.cos(a + 0.7) * 0.07, y + 0.07, z + Math.sin(a + 0.7) * 0.07],
-          k % 2 ? '#ff9ab8' : '#ffc3d4',
-          MAT.bare,
-        );
-      }
-      m.ball(x + 0.1, y + 0.05, z, 0.035, '#ffd257', MAT.bare, 0, 6);
-    }
-    ctx.top = 0.5;
-  },
   vpuppets: turned((m, ctx) => {
     field(m, ctx, { deep: true, rice: false });
     // the stage stands in the water, and the puppeteers behind the blind
@@ -1244,22 +1122,6 @@ const VILLAGE: Record<string, Model> = {
       );
     ctx.light(0, 0, '#ffae5a', 2.3, 1.35);
     ctx.top = 0.2;
-  },
-  vlantern: (m, ctx) => {
-    const { n } = ctx;
-    yard(m, ctx, '#c9a66c', 0.4);
-    for (let k = 0; k < n; k++)
-      m.at(n > 1 ? (k ? 0.3 : -0.3) : 0, 0, n > 1 ? (k ? -0.22 : 0.18) : 0, () => {
-        const H = 1.25 + k * 0.35;
-        m.cyl(0, 0, 0, 0.1, 0.07, 0.1, 8, STONE, MAT.bare);
-        m.bar([0, 0, 0], [0, H, 0], 0.045, '#8f1f1c', MAT.bare);
-        for (const s of [-1, 1]) {
-          m.bar([0, H - 0.05, 0], [s * 0.34, H + 0.06, 0], 0.035, '#8f1f1c', MAT.bare);
-          lamp(m, s * 0.33, H - 0.25, 0, 1.5, s > 0 ? '#ff4a2a' : '#ffae38');
-        }
-      });
-    ctx.light(0, 0, '#ff8f48', 2.1 + n * 0.3, 1.05 + n * 0.3);
-    ctx.top = 1.3 + n * 0.3;
   },
   vdrums: turned((m, ctx) => {
     // beside one lantern, the big drum under a roof, waiting for the lions
@@ -1441,13 +1303,6 @@ const VILLAGE: Record<string, Model> = {
   },
   // ---------- the road ----------
   vroad: (m, ctx) => road(m, ctx, false),
-  vavenue: (m, ctx) => {
-    road(m, ctx);
-    verge(ctx, 0.74, [0.2, 0.55, 0.9], (x, z, _, k) =>
-      tree(m, ctx.q, x, z, 0.6, { leaf: k % 2 ? '#ffd44a' : PINK, dots: '#fff4e0' }),
-    );
-    ctx.top = 0.7;
-  },
   vcauseway: (m, ctx) => {
     field(
       m,
@@ -1458,18 +1313,6 @@ const VILLAGE: Record<string, Model> = {
     );
     m.at(0, 0.07, 0, () => road(m, ctx));
     ctx.top = 0.3;
-  },
-  vlightroad: (m, ctx) => {
-    road(m, ctx);
-    const t = ctx.track[0];
-    for (const f of t ? [0.12, 0.5, 0.88] : []) {
-      const p = along(t, f),
-        end = (s: number): V3 => [p.x + p.d[1] * 0.72 * s, 1.75, p.z - p.d[0] * 0.72 * s];
-      for (const s of [-1, 1]) m.bar([end(s)[0], 0, end(s)[2]], end(s), 0.045, '#8f1f1c', MAT.bare);
-      string(m, end(-1), end(1), 3, 0.08, 0.9);
-    }
-    ctx.light(0, 0, '#ff8f48', 2.7, 1.5);
-    ctx.top = 1.75;
   },
   vgate: (m, ctx) => {
     road(m, ctx);
@@ -1502,37 +1345,6 @@ const VILLAGE: Record<string, Model> = {
     ctx.light(p.x, p.z, '#ff9a50', 2.3, 1.2);
     ctx.top = 2.5;
   },
-  vstation: (m, ctx) => {
-    // a tea stall under thatch, where whoever is going home waits for a cart
-    const { q } = ctx,
-      a = siding(ctx, 0.86);
-    road(m, ctx);
-    m.at(
-      a.x,
-      0,
-      a.z,
-      () => {
-        m.box(0, -0.05, 0, 1.3, 0.08, 0.76, '#b08a58', MAT.bare);
-        for (const s of [-1, 1]) {
-          m.bar([s * 0.56, 0, 0.3], [s * 0.56, 0.62, 0.3], 0.05, CANE, MAT.bare);
-          m.bar([s * 0.56, 0, -0.3], [s * 0.56, 0.74, -0.3], 0.05, CANE, MAT.bare);
-        }
-        m.quad([-0.56, 0.03, -0.3], [0.56, 0.03, -0.3], [0.56, 0.5, -0.3], [-0.56, 0.5, -0.3], '#c9ad68', MAT.bare);
-        roof(m, 1.5, 1, 0.62, 0.42, { col: '#b8923f', curl: 0, hip: 0.2 });
-        m.box(-0.2, 0.03, -0.1, 0.56, 0.2, 0.2, '#8a5a34', MAT.bare);
-        m.ball(-0.34, 0.29, -0.1, 0.06, '#7a4a30', MAT.bare, 0, 8, 0.9);
-        for (let i = 0; i < 3; i++) m.cyl(-0.2 + i * 0.09, 0.23, -0.06, 0.02, 0.026, 0.04, 6, '#f0e2c4', MAT.bare);
-        for (let i = 0; i < 4; i++)
-          m.ball(0.02, 0.5 - i * 0.055, 0.28, 0.034, i % 2 ? '#e9c23a' : '#8fb04a', MAT.bare, 0, 6);
-        m.at(0.34, 0.03, -0.02, () => bench(m, 0, 0, 0));
-        lamp(m, 0.42, 0.52, 0.34, 0.8);
-        pot(m, q, -0.72, 0.1, '#f6a82a');
-      },
-      { ry: a.ry, s: a.k },
-    );
-    ctx.light(a.x, a.z, '#ffae5c', 1.9, 1.1);
-    ctx.top = 1.05 * a.k;
-  },
   // ---------- the hill ----------
   vcrag: (m, ctx) => {
     const { q } = ctx;
@@ -1552,28 +1364,6 @@ const VILLAGE: Record<string, Model> = {
       else m.ball(x, y + 0.08, z, 0.17 + q() * 0.1, q() < 0.5 ? '#5d9a44' : LEAF, MAT.bare, 0, 8, 0.8);
     }
     ctx.top = 0.2;
-  },
-  vhillhouse: uphill((m, ctx) => {
-    ledge(m, ctx, 1.5, 1.35);
-    for (const s of [-1, 1])
-      for (const e of [-1, 1]) m.bar([s * 0.5, 0, e * 0.3 - 0.1], [s * 0.5, 0.36, e * 0.3 - 0.1], 0.06, WOOD, MAT.bare);
-    m.at(0, 0.3, 0.1, () => house(m, ctx, { n: 1, z: -0.2, w: 1.1 }));
-    for (let i = 0; i < 4; i++) m.box(0, 0, 0.66 - i * 0.07, 0.3, 0.1 * (i + 1), 0.07, CANE, MAT.bare);
-    ctx.top = 1.5;
-  }),
-  vhillwood: (m, ctx) => {
-    const { q } = ctx;
-    for (let i = 0; i < 7; i++) {
-      const a = i * 0.95,
-        d = i ? (0.35 + q() * 0.4) * (ctx.spring ? 0.6 : 1) : 0,
-        x = Math.cos(a) * d,
-        z = Math.sin(a) * d;
-      tree(m, q, x, z, 0.75 + q() * 0.3, {
-        y: ctx.ground(x, z) - 0.1,
-        leaf: pick(q, ['#4f8f3e', '#3f7f45', '#6fa03e']),
-      });
-    }
-    ctx.top = 1;
   },
   vterrace: (m, ctx) => terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
   vgolden: (m, ctx) => terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
@@ -1626,27 +1416,6 @@ const VILLAGE: Record<string, Model> = {
     reeds(m, ctx, 8);
     ctx.top = 0.05;
   },
-  vstilts: across((m, ctx) => {
-    for (const x of [-0.5, 0, 0.5])
-      for (const z of [-0.34, 0.34]) m.bar([x, -0.6, z], [x, 0.3, z], 0.055, '#7a5636', MAT.bare);
-    m.box(0, 0.22, 0.08, 1.4, 0.05, 1.05, '#a9784a', MAT.bare);
-    m.at(0, 0.18, 0, () => house(m, ctx, { n: 1, z: -0.1, w: 1.14 }));
-    m.at(0.4, WATER - 0.03, 0.86, () => boat(m, 0.75, 0.26), { ry: 1.4 });
-    for (let i = 0; i < 4; i++)
-      m.bar([-0.34, 0.2 - i * 0.12, 0.62], [-0.14, 0.2 - i * 0.12, 0.62], 0.025, CANE, MAT.bare);
-    ctx.top = 1.5;
-  }),
-  vbamboobridge: across((m, ctx) => {
-    const y = deck(m, 1.0, 0.34, 0.24, CANE, 20);
-    for (const u of [-0.55, 0, 0.55])
-      for (const s of [-1, 1])
-        m.bar([u - 0.1, -0.6, s * 0.3], [u + 0.1, y(u) + 0.5, -s * 0.02 + s * 0.16], 0.04, BAMBOO, MAT.bare);
-    for (let i = 0; i < 8; i++) {
-      const [a, b] = [i / 4 - 1, (i + 1) / 4 - 1];
-      m.bar([a, y(a) + 0.32, 0.17], [b, y(b) + 0.32, 0.17], 0.03, CANE, MAT.bare);
-    }
-    ctx.top = 0.5;
-  }),
   vtiledbridge: across((m, ctx) => {
     const y = deck(m, 1.06, 0.6, 0.3, '#a5683e', 16);
     for (const u of [-0.55, 0, 0.55])
@@ -1698,7 +1467,7 @@ const VILLAGE: Record<string, Model> = {
       (t) => trs(0.08, 0.72 + Math.sin(t * 0.5) * 0.3, 0),
     );
     m.bar([-0.56, 1.3, 0], [0.08, 1.15, 0], 0.035, BAMBOO, MAT.bare);
-    m.at(-0.78, 0.04, 0.1, () => person(m, ctx.r, { arms: 1 }), { ry: 1.5 });
+    m.at(-0.78, 0.04, 0.1, () => villager(m, ctx.r, { arms: 1 }), { ry: 1.5 });
     ctx.top = 1.2;
   }),
   vriverlanterns: across((m, ctx) => {
@@ -1739,7 +1508,7 @@ const VILLAGE: Record<string, Model> = {
         }
         const r = rng(7);
         for (let k = 0; k < 4; k++)
-          b.at(0, 0.06, 0.36 - k * 0.24, () => person(b, r, { coat: k % 2 ? '#e9b44c' : '#c23a2e', arms: 0.8 }), {
+          b.at(0, 0.06, 0.36 - k * 0.24, () => villager(b, r, { arms: 0.8 }), {
             s: 0.8,
           });
         lamp(b, 0, 0.72, -0.9, 0.9);
@@ -1771,7 +1540,7 @@ const VILLAGE: Record<string, Model> = {
               0,
               6,
             );
-          b.at(0, 0.07, -0.22, () => person(b, r), { s: 0.85 });
+          b.at(0, 0.07, -0.22, () => villager(b, r), { s: 0.85 });
           b.bar([0.06, 0.1, 0.34], [0.06, 0.78, 0.34], 0.02, CANE, MAT.bare);
           b.ball(0.06, 0.74, 0.34, 0.05, ['#f6942a', '#6fae3e', PINK, '#d8402c'][i], MAT.bare, 0, 6);
           if (i % 2) lamp(b, 0, 0.5, 0.42, 0.7);

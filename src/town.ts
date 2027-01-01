@@ -16,7 +16,8 @@ export interface Thing {
 } // what stands in a plot, how many storeys of it, and how many layers of track
 export interface Cell extends Thing {
   day: number;
-} // and when it became that
+  v?: number;
+} // when it became that, and in a village how many of the same had been built before it
 export type Tap = [cell: number, mat: number];
 export type Group = number[]; // plots side by side
 export interface Survey {
@@ -193,6 +194,7 @@ export class Town {
   declare cells: (Cell | null)[];
   declare since: number[];
   declare taps: Tap[];
+  declare built: Map<string, number>;
   declare found: Map<string, number>;
   declare look: Survey;
 
@@ -214,6 +216,7 @@ export class Town {
     this.cells = this.grid.map(() => null);
     this.since = this.grid.map(() => 0); // when each plot became what it is
     this.taps = [];
+    this.built = new Map(); // in a village, how many of each thing there have been so far
     this.found = new Map(); // wonder id -> the plot it belongs to
     this.look = this.survey();
   }
@@ -289,6 +292,10 @@ export class Town {
     if (!next) return null;
     next.day = this.taps.length + 1;
     if (next.kind !== this.cells[cell]?.kind) this.since[cell] = next.day;
+    if (this.village) {
+      next.v = this.built.get(next.kind) ?? 0;
+      this.built.set(next.kind, next.v + 1);
+    }
     this.cells[cell] = next;
     this.taps.push([cell, mat]);
     this.look = this.survey();

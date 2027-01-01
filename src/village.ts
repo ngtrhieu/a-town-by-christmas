@@ -9,7 +9,7 @@ import type { Track } from './rail.ts';
 export const VILLAGE = 6; // the number of its rules, next to the fourth and fifth of Christmas
 
 // What a plot becomes: what is there, and then each material in turn. A name is what it turns into, and a number the reason why it won't.
-// 'kind+' is another of the same, up to what STACK says, and then it turns into something else.
+// Nothing turns into more of the same: a second house is a courtyard, and a second lantern is somebody who makes them.
 const YARD = 1,
   ROOTS = 2,
   WET = 3,
@@ -46,7 +46,8 @@ type Row = [
 export const MIXES: Record<Ground, Record<string, Row>> = {
   flat: {
     '': ['vhouse', 'vbamboo', 'vpaddy', 'vlantern', 'rail'],
-    vhouse: ['+', 'vgarden', 'vmarket', 'vred', 'station'],
+    vhouse: ['vcourt', 'vgarden', 'vmarket', 'vred', 'station'],
+    vcourt: ['vdinh', 'vgarden', 'vmarket', 'vred', 'station'],
     vdinh: [YARD, 'vbanyan', 'vwrestle', 'vstage', 'vchess'],
     vbanyan: [YARD, ROOTS, 'vwrestle', 'vstage', 'vchess'],
     vgarden: [YARD, 'vsilk', 'vmarket', 'vred', AROUND],
@@ -66,7 +67,8 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
     vpuppets: ['vstage', 'vlotus', WET, 'vwish', SINK],
     vwish: ['vonepillar', WET, WET, BRIGHT, SINK],
     vwell: ['vteahouse', 'vgarden', WET, 'vwish', AROUND],
-    vlantern: ['vpagoda', 'vneu', 'vbanhchung', '+', 'vlightroad'],
+    vlantern: ['vpagoda', 'vneu', 'vbanhchung', 'vstars', 'vlightroad'],
+    vstars: ['vpagoda', 'vneu', 'vbanhchung', 'vgoat', 'vlightroad'],
     vgoat: ['vlion', BRIGHT, 'vbanhchung', 'vdragon', AROUND],
     vpagoda: ['vtower', YARD, 'vonepillar', 'vbell', AROUND],
     vbanhchung: ['vkiln', BRIGHT, 'vricepaper', BRIGHT, AROUND],
@@ -128,7 +130,6 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
     trestle: [TRACK, TRACK, TRACK, TRACK, TRACK],
   },
 };
-const STACK: Record<string, [most: number, then: string]> = { vhouse: [2, 'vdinh'], vlantern: [2, 'vgoat'] };
 export const ROADS = new Set([
   'rail',
   'station',
@@ -142,6 +143,7 @@ export const ROADS = new Set([
 ]);
 export const VHOMES = [
   'vhouse',
+  'vcourt',
   'vdinh',
   'vbanyan',
   'vgarden',
@@ -202,10 +204,6 @@ export function after(town: Town, cell: number, mat: number): Thing | null {
   const now = town.cells[cell],
     next = cellAfter(now, mat, town.land.kind[cell]);
   if (typeof next !== 'string') return null;
-  if (next === '+') {
-    const [most, then] = STACK[now!.kind];
-    return now!.n < most ? { ...now!, n: now!.n + 1 } : { kind: then, n: now!.n + 1 };
-  }
   return { kind: next, n: 1, ...(ROADS.has(next) && { rail: 1 }) };
 }
 export function why(town: Town, cell: number, mat: number) {
@@ -271,8 +269,25 @@ export const VWONDERS: Wonder[] = [
   ['vmidnight', 'Midnight', 'Be there when the last hour is over.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
 const IDS = new Set(VWONDERS.map((w) => w.id));
-// What grows beside a second of the same kind: the oldest stays what it is.
-export const PAIRS: Record<string, string> = { vlantern: 'vdrums', vpeach: 'vflowers', vneu: 'vswing' };
+// What a second, third or fourth of the same kind becomes beside the first. The oldest stays what it is. Drawn in villagebeside.ts.
+export const TOGETHER: Record<string, string[]> = {
+  vlantern: ['vdrums', 'vkeoquan'],
+  vstars: ['vcarplantern'],
+  vpeach: ['vflowers', 'vmai'],
+  vneu: ['vswing', 'vpots'],
+  vpaddy: ['vscarecrow', 'vharvest'],
+  vbamboo: ['vhammock', 'vbasketry'],
+  vpond: ['vfishing', 'vhyacinth'],
+  vlotus: ['vlotusboat'],
+  vgarden: ['vgourds', 'vbees'],
+  vteahouse: ['vbirdcages'],
+  vmarket: ['vwares'],
+  vbanhchung: ['vwrapping'],
+  vhillhouse: ['vweaving'],
+  vhillwood: ['vban'],
+  vtea: ['vpickers'],
+  vstilts: ['vfishfarm'],
+};
 
 // How the road lies in each plot. It never has to lead anywhere: it joins the road next door if there is one, turns in at somebody's gate, a market or a
 // field if there is one of those, and otherwise just goes across and peters out in the grass.
@@ -414,10 +429,11 @@ export function survey(town: Town): Survey {
       ({ rail: 'vroad', station: 'vstation', trestle: 'vstream' } as Record<string, string>)[cell.kind] ?? cell.kind
     );
   });
-  for (const [kind, then] of Object.entries(PAIRS)) {
-    const alone = [...looks];
+  for (const [kind, then] of Object.entries(TOGETHER)) {
+    const set = [kind, ...then],
+      alone = [...looks];
     for (const group of town.groups((_, i) => alone[i] === kind, 2))
-      group.sort((a, b) => town.since[a] - town.since[b]).forEach((i, k) => k % 2 && (looks[i] = then));
+      group.sort((a, b) => town.since[a] - town.since[b]).forEach((i, k) => (looks[i] = set[k % set.length]));
   }
   const first = (id: string, test: (c: Cell, i: number) => unknown) => {
     const i = cells.findIndex((c, k) => c && test(c, k));
@@ -457,6 +473,8 @@ export function survey(town: Town): Survey {
 }
 const SOULS: Record<string, number> = {
   vhouse: 4,
+  vcourt: 9,
+  vstars: 1,
   vdinh: 2,
   vbanyan: 2,
   vgarden: 5,
@@ -493,8 +511,7 @@ const SOULS: Record<string, number> = {
   vbaskets: 3,
   vrace: 8,
 };
-export const population = (town: Town) =>
-  town.cells.reduce((s, c) => s + (c ? (SOULS[c.kind] ?? 0) * (c.kind === 'vhouse' ? c.n : 1) : 0), 0);
+export const population = (town: Town) => town.cells.reduce((s, c) => s + (c ? (SOULS[c.kind] ?? 0) : 0), 0);
 
 // The hour it is in the village: 1 before anything is built, and 24 once everything is.
 export const hourOf = (town: Town) => (town.done ? 24 : Math.min(23.9, 1 + town.day));
@@ -506,13 +523,18 @@ const DAY: [Doing, from: number, before: number, needs: string[]][] = [
   ['setup', 4, 7, ['vmarket', 'vflowermarket']],
   ['busy', 7, 13, ['vmarket', 'vflowermarket']],
   ['couplets', 7, 10, ['vmarket']],
-  ['sweep', 10, 13, ['vhouse', 'vgarden', 'vred']],
-  ['hang', 10, 13, ['vred', 'vlantern']],
-  ['meal', 13, 16, ['vhouse', 'vgarden', 'vred']],
+  ['sweep', 10, 13, ['vhouse', 'vcourt', 'vred']],
+  ['hang', 10, 13, ['vred', 'vlantern', 'vstars']],
+  ['meal', 13, 16, ['vhouse', 'vcourt', 'vred']],
   ['lion', 16, 19, ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess']],
   ['families', 19, 22, ['vdinh', 'vbanyan', 'vpagoda', 'vtower', 'vbell', 'vnightmarket']],
-  ['incense', 22, 25, ['vpagoda', 'vtower', 'vbell', 'vonepillar', 'vdinh', 'vbanyan', 'vhouse', 'vgarden', 'vred']],
-  ['crackers', 22, 25, ['vhouse', 'vgarden', 'vred', 'vgate']],
+  [
+    'incense',
+    22,
+    25,
+    ['vpagoda', 'vtower', 'vbell', 'vonepillar', 'vdinh', 'vbanyan', 'vhouse', 'vcourt', 'vgarden', 'vred'],
+  ],
+  ['crackers', 22, 25, ['vhouse', 'vcourt', 'vgarden', 'vred', 'vgate']],
 ];
 // Each thing that is going on, and the plots where it does.
 export function doings(hour: number, kinds: (string | null | undefined)[]): Map<Doing, number[]> {

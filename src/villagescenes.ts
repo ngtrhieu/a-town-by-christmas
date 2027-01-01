@@ -253,7 +253,7 @@ const SCENES: Record<string, Model> = {
   vprints: turned((m, ctx) => {
     yard(m, ctx);
     const { r } = ctx;
-    house(m, ctx, { n: 1, z: -0.44, w: 1.24 });
+    house(m, ctx, { z: -0.44, w: 1.24, col: '#4f6f78', wall: '#cfe0c8' });
     // sheets on two lines across the yard, with a pig, a rooster, a carp
     [0.28, 0.66].forEach((z, row) => {
       for (const s of [-1, 1]) m.bar([s * 0.78, 0, z], [s * 0.78, 0.74, z], 0.035, CANE, MAT.bare);

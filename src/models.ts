@@ -10,6 +10,11 @@ export interface Side {
   wall: number;
   water: boolean;
   road: boolean;
+  // only in a village: what is next door ('' is open ground and '~' the river), on what, whether this plot draws what they share, and which of several it is
+  beside?: string | null;
+  ground?: string;
+  mine?: boolean;
+  turn?: number;
 }
 export type Pose = (Mat4x3 & { in?: undefined }) | { in: Mat4x3; m: Mat4x3 };
 export interface PartOptions {
@@ -25,6 +30,7 @@ export interface Ctx {
   r: Rand;
   q: Rand; // chance: q is for what must not change when the plot does
   n: number;
+  v: number; // how many of the same were built before this one
   sides: Side[];
   poly: V2[];
   front: number;

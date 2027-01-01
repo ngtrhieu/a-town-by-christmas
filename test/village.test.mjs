@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Town, dream, WONDERS } from '../src/town.ts';
 import {
   VILLAGE,
+  TOGETHER,
   patches,
   roads,
   stroll,
@@ -22,6 +23,7 @@ import { VREACT, VINDOORS } from '../src/villagelife.ts';
 import { ways, ideas } from '../src/words.ts';
 import * as song from '../src/song.ts';
 import { MODELS } from '../src/models.ts';
+import { meeting } from '../src/villagebeside.ts';
 import '../src/villagemodels.ts';
 import { Builder, MAT } from '../src/mesh.ts';
 import { rng } from '../src/grid.ts';
@@ -40,8 +42,7 @@ test('every pair of things has an answer: something new, or a reason why not', (
       assert.equal(row.length, 5, `${land} ${now}`);
       for (const next of row)
         if (typeof next === 'number') assert.ok(WHY[next], `${land} ${now}: ${next}`);
-        else if (next !== '+')
-          assert.ok(next in rows, `${land}: ${now} turns into ${next}, and nothing says what comes after that`);
+        else assert.ok(next in rows, `${land}: ${now} turns into ${next}, and nothing says what comes after that`);
     }
   for (const why of Object.values(WHY)) assert.ok(VILLAGE_VOICE.lines[why], why);
 });
@@ -55,9 +56,7 @@ test('every look has a model, a voice and something to do when it is touched', (
     'vstream',
     'vroad',
     'vstation',
-    'vdrums',
-    'vflowers',
-    'vswing',
+    ...Object.values(TOGETHER).flat(),
   ]);
   for (const rows of Object.values(MIXES))
     for (const k in rows) if (k && !['rail', 'station', 'trestle'].includes(k)) looks.add(k);
@@ -215,7 +214,7 @@ test('most things can become something else, and one thing seldom comes from man
   const made = {};
   for (const rows of Object.values(MIXES))
     for (const [now, row] of Object.entries(rows)) {
-      const out = row.filter((x) => typeof x === 'string' && x !== '+');
+      const out = row.filter((x) => typeof x === 'string');
       for (const x of out) made[x] = (made[x] ?? 0) + 1;
       // whatever stands alone takes at least three of the five
       if (now && (MIXES.flat[''].includes(now) || ['vhillhouse', 'vhillwood', 'vterrace'].includes(now)))
@@ -409,4 +408,142 @@ test('roads side by side join, whatever their number, and everybody can walk the
     for (const { pts } of all) assert.ok(pts.flat().every(Number.isFinite));
     assert.deepEqual(town.look.lines, []);
   }
+});
+
+// What a model is made of: how much of each colour there is to see, out of 1.
+function paint(look, v = 0) {
+  const b = new Builder(),
+    add = () => {};
+  MODELS[look](b, {
+    r: rng(4),
+    q: rng(5),
+    n: 1,
+    v,
+    poly: [
+      [-0.85, -0.85],
+      [0.85, -0.85],
+      [0.85, 0.85],
+      [-0.85, 0.85],
+    ],
+    sides: [0, 1, 2, 3].map(() => ({ kind: null, home: false, wall: 0, water: false, road: false })),
+    front: 2,
+    aim: { ry: 0 },
+    place: [0, 0, 0],
+    ground: () => 0,
+    patch: () => 0.5,
+    free: () => true,
+    track: [
+      [
+        [-0.85, 0],
+        [0, 0],
+        [0.85, 0],
+      ],
+    ],
+    flow: [
+      [0, -0.85],
+      [0, 0],
+      [0, 0.85],
+    ],
+    light: add,
+    smoke: add,
+    part: (fn) => fn(b),
+  });
+  const out = new Map();
+  let all = 0;
+  for (let k = 0; k < b.d.length; k += 33) {
+    const [p, q, o] = [0, 11, 22].map((i) => b.d.slice(k + i, k + i + 3)),
+      [u, w] = [q, o].map((c) => c.map((x, i) => x - p[i])),
+      area = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]),
+      col = b.d.slice(k + 6, k + 9).map((x) => Math.round(x * 12));
+    assert.ok(Number.isFinite(area), `${look}: ${p}`);
+    out.set(`${col}`, (out.get(`${col}`) ?? 0) + area);
+    all += area;
+  }
+  return new Map([...out].map(([c, a]) => [c, a / all]));
+}
+const alike = (a, b) => [...a].reduce((s, [c, x]) => s + Math.min(x, b.get(c) ?? 0), 0);
+
+test('no two kinds of home look alike, and neither do two of the same kind in a row', () => {
+  const homes = ['vhouse', 'vcourt', 'vred', 'vgarden', 'vteahouse', 'vprints', 'vstation', 'vhillhouse', 'vstilts'];
+  for (const a of homes)
+    for (const b of homes)
+      if (a < b) assert.ok(alike(paint(a), paint(b)) < 0.55, `${a} and ${b}: ${alike(paint(a), paint(b))}`);
+  for (const [look, n] of Object.entries({
+    vhouse: 4,
+    vcourt: 2,
+    vgarden: 2,
+    vteahouse: 2,
+    vstation: 2,
+    vhillhouse: 2,
+    vstilts: 2,
+    vhillwood: 2,
+    vbamboo: 3,
+    vpeach: 3,
+    vpaddy: 3,
+    vlantern: 4,
+  }))
+    for (let v = 1; v < n; v++) assert.ok(alike(paint(look, v - 1), paint(look, v)) < 0.9, `${look} ${v - 1} and ${v}`);
+});
+
+test('the next house gets the next look, and keeps it whatever is built afterwards', () => {
+  const town = village(5),
+    flat = town.grid.flatMap((_, i) => (town.land.kind[i] === 'flat' ? [i] : [])).slice(0, 6);
+  for (const i of flat) town.place(i, HOUSE);
+  assert.deepEqual(
+    flat.map((i) => town.cells[i].v),
+    [0, 1, 2, 3, 4, 5],
+  );
+  town.place(flat[1], TREE);
+  town.place(flat[0], HOUSE);
+  assert.deepEqual(
+    flat.slice(2).map((i) => town.cells[i].v),
+    [2, 3, 4, 5],
+  );
+  const again = village(5, town.taps);
+  assert.deepEqual(again.cells, town.cells);
+  town.undo();
+  assert.deepEqual(town.cells[flat[0]], { kind: 'vhouse', n: 1, day: 1, v: 0 });
+});
+
+test('the second of a kind beside the first is never more of the same', () => {
+  for (const [kind, others] of Object.entries(TOGETHER)) {
+    const looks = [kind, ...others].map((l) => paint(l));
+    looks.forEach((a, i) =>
+      looks.slice(i + 1).forEach((b) => assert.ok(alike(a, b) < 0.8, `${kind}: ${others}, ${alike(a, b)}`)),
+    );
+  }
+  const town = village(5),
+    at = find(town, 'flat', (i) => town.grid[i].near.every((j) => j >= 0 && town.land.kind[j] === 'flat'));
+  for (const i of [at, ...town.grid[at].near.slice(0, 2)]) town.place(i, LANTERN);
+  assert.deepEqual(
+    [at, ...town.grid[at].near.slice(0, 2)].map((i) => town.look.looks[i]),
+    ['vlantern', 'vdrums', 'vkeoquan'],
+  );
+});
+
+test('two plots next door to each other share one thing, and it is drawn once', () => {
+  const kinds = [
+    'vhouse',
+    'vcourt',
+    'vpaddy',
+    'vbamboo',
+    'vlantern',
+    'vpond',
+    'vpeach',
+    'vmarket',
+    'vbanhchung',
+    'vdinh',
+  ];
+  let pairs = 0;
+  for (const a of kinds)
+    for (const b of kinds) {
+      const drawn = [meeting(a, b, true, 0), meeting(b, a, false, 0)].filter(Boolean).length;
+      assert.ok(drawn < 2, `${a} and ${b} both draw it`);
+      if (a <= b && (drawn || meeting(b, a, true, 0))) pairs++;
+    }
+  assert.ok(pairs > 30, `only ${pairs} pairs of things have anything to say to each other`);
+  for (const k of kinds) assert.equal(meeting(k, null, true, 0), null);
+  // open ground gets something from one of its neighbours, not from all of them
+  assert.ok(meeting('', 'vpaddy', true, 0));
+  assert.equal(meeting('', 'vpaddy', false, 0), null);
 });

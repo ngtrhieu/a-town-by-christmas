@@ -8,6 +8,7 @@ import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
 import { clump, lanes, villager } from './villagemodels.ts';
 import { VINDOORS, BEASTS } from './villagelife.ts';
+import { borders } from './villagebeside.ts';
 import { hourOf, patches, STEPPED } from './village.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
@@ -917,9 +918,13 @@ export class World {
     this.grounds = town.village
       ? { play: [], fetch: [], clear: new Set() }
       : grounds(town, fresh ? null : this.grounds, runs.flat());
+    const spare = (j: number) => {
+      const free = town.grid[j].near.filter((n) => n >= 0 && !town.cells[n] && land.kind[n] === 'flat');
+      return free[town.since[j] % free.length];
+    };
     town.grid.forEach((g, i) => {
       const cell = town.cells[i],
-        sides = g.near.map((j) => {
+        sides = g.near.map((j, s): Side => {
           const k = j < 0 ? null : (town.cells[j]?.kind ?? null);
           return {
             kind: k,
@@ -927,6 +932,13 @@ export class World {
             wall: cell?.kind === 'house' && k === 'house' ? town.cells[j]!.n : 0,
             water: WATER.has(k!) && WATER.has(cell?.kind!),
             road: j >= 0 && !k && land.kind[j] === 'flat',
+            ...(town.village && {
+              beside: j < 0 ? null : (k ?? (land.kind[j] === 'river' ? '~' : '')),
+              ground: land.kind[i],
+              // open ground stays mostly open: what a plot leaves lying about goes to one of its neighbours only
+              mine: cell || !k ? i < j : spare(j) === i,
+              turn: i + j + (s % 2),
+            }),
           };
         });
       const look = this.grounds.clear.has(i)
@@ -940,6 +952,7 @@ export class World {
         sig = JSON.stringify([
           look,
           cell?.n,
+          cell?.v,
           cell?.rail,
           sides,
           rails,
@@ -1019,6 +1032,7 @@ export class World {
       r,
       q: rng(this.town.seed * 389 + i * 7919 + 17),
       n: cell?.n ?? 0,
+      v: cell?.v ?? 0,
       sides,
       poly: near(g.poly),
       first: i === land.peaks[0],
@@ -1045,6 +1059,7 @@ export class World {
     };
     plot.facing = sideOf(ctx.poly, ctx.front).ry;
     MODELS[look](b, ctx);
+    if (town.village) borders(b, ctx, cell?.kind ?? (land.kind[i] === 'flat' ? '' : '-'), i);
     if (ctx.halt)
       plot.halt = {
         ...ctx.halt,

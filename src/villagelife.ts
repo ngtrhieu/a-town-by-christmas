@@ -18,6 +18,8 @@ import {
   traveller,
 } from './villagemodels.ts';
 import './villagescenes.ts';
+import './villagevaried.ts';
+import './villagebeside.ts';
 import type { Goer } from './villagemodels.ts';
 import type { Act, Life, Soul } from './life.ts';
 import type { Town } from './town.ts';
@@ -111,6 +113,28 @@ export const VREACT: Record<string, [how: string, sound: string, fx: string]> = 
   vbaskets: ['wave', 'creak', 'splash'],
   vcarp: ['none', 'splash', 'splash'],
   vrace: ['wave', 'drum', 'splash'],
+  vcourt: ['hop', 'door', 'smoke'],
+  vstars: ['wave', 'chime', 'stars'],
+  vscarecrow: ['wave', 'rustle', 'splash'],
+  vharvest: ['lean', 'rustle', 'stars'],
+  vhammock: ['lean', 'whee', 'snow'],
+  vbasketry: ['lean', 'rustle', 'snow'],
+  vkeoquan: ['hop', 'chime', 'stars'],
+  vcarplantern: ['wave', 'chime', 'stars'],
+  vmai: ['lean', 'rustle', 'stars'],
+  vpots: ['wave', 'laugh', 'stars'],
+  vfishing: ['wave', 'creak', 'splash'],
+  vhyacinth: ['lean', 'splash', 'splash'],
+  vlotusboat: ['lean', 'splash', 'splash'],
+  vgourds: ['lean', 'rustle', 'snow'],
+  vbees: ['lean', 'rustle', 'stars'],
+  vbirdcages: ['wave', 'laugh', 'stars'],
+  vwares: ['hop', 'chatter', 'stars'],
+  vwrapping: ['none', 'laugh', 'spark'],
+  vweaving: ['wave', 'swish', 'stars'],
+  vban: ['lean', 'rustle', 'snow'],
+  vpickers: ['lean', 'laugh', 'snow'],
+  vfishfarm: ['wave', 'creak', 'splash'],
 };
 export const VINDOORS: Record<string, string[]> = {
   home: [
@@ -125,6 +149,7 @@ export const VINDOORS: Record<string, string[]> = {
     'houseboat',
     'watermill',
     'vhouse',
+    'vcourt',
     'vred',
     'vgarden',
     'vhillhouse',
@@ -135,11 +160,22 @@ export const VINDOORS: Record<string, string[]> = {
   ],
   market: ['market', 'stalls', 'treelot', 'arcade', 'vmarket', 'vfloating', 'vflowermarket', 'vnightmarket', 'vpho'],
   fire: ['bonfire', 'tents', 'cookout', 'vbanhchung'],
-  swing: ['vswing'],
+  swing: ['vswing', 'vpots'],
   show: ['vpuppets'],
   temple: ['vpagoda', 'vhilltemple', 'vtower', 'vbell', 'vonepillar'],
   games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon'],
-  craft: ['vprints', 'vscholar', 'vsilk', 'vricepaper', 'vincense', 'vkiln'],
+  craft: [
+    'vprints',
+    'vscholar',
+    'vsilk',
+    'vricepaper',
+    'vincense',
+    'vkiln',
+    'vstars',
+    'vbasketry',
+    'vweaving',
+    'vwrapping',
+  ],
 };
 export const VANSWER: Record<string, string> = {
   buffalo: 'moo',
@@ -171,24 +207,30 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
 
   // ---------- animals ----------
   if (hour > 5 && hour < 19)
-    is('vhouse', 'vred', 'vgarden')
+    is('vhouse', 'vcourt', 'vred')
       .slice(0, 7)
       .forEach((i) =>
-        add(`hens${i}`, () => {
-          const c = at(i),
-            hens = [0, 1, 2].map((k) =>
+        add(`hens${i}:${w.plots[i].facing.toFixed(2)}`, () => {
+          // out in front, each in a patch of its own, so that none of them ever walks through the house
+          const spots = [-0.48, 0, 0.5].map((x, k) =>
+              at(i, ...turn(w.plots[i].facing, x, (kind(i) === 'vcourt' ? 1 : 0.86) + (k % 2) * 0.1)),
+            ),
+            hens = spots.map((c, k) =>
               life.soul(
                 'chicken',
                 w.stock('hen' + ((i + k) % 5), (b) => chicken(b, rng(((i + k) % 5) * 7 + 2))),
-                c[0],
-                c[1],
-                { a: k * 2 + i, rest: k, r: 0.86 },
+                ...c,
+                {
+                  a: k * 2 + i,
+                  rest: k,
+                  r: 0.17,
+                },
               ),
             );
-          return { cast: hens, tick: (dt, t) => hens.forEach((h) => wander(life, h, c, dt, t, 0.35)) };
+          return { cast: hens, tick: (dt, t) => hens.forEach((h, k) => wander(life, h, spots[k], dt, t, 0.35)) };
         }),
       );
-  if (is('vhouse', 'vred').length > 1 && open.length)
+  if (is('vhouse', 'vcourt', 'vred').length > 1 && open.length)
     add('dogs', () => {
       const i = some(open),
         d = life.soul('dog', w.stock('vdog', dog), ...at(i), { a: 0, rest: 1, r: 0.6, s: 1.05 });
@@ -331,7 +373,7 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
       });
     }
   // ---------- children ----------
-  is('vpeach', 'vkumquat', 'vbuds', 'vneu', 'vwell', 'vgoat', 'vlantern')
+  is('vpeach', 'vkumquat', 'vbuds', 'vneu', 'vwell', 'vgoat', 'vlantern', 'vstars')
     .filter((i) => near(i).some((j) => VHOMES.includes(kind(j))))
     .slice(0, 5)
     .forEach((i) => add(`kid${i}`, () => life.chase(i)));
