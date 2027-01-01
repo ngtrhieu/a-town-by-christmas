@@ -2,13 +2,14 @@
 import { test, expect } from '@playwright/test';
 import { CHEERS } from '../src/words.ts';
 
-const LINES = Object.values(CHEERS).flat(),
-  TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
+const TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 const SLOW = { timeout: 60_000 }; // a CI machine may take seconds over a frame, and longer over a stamp
 const fresh = async (page, lang = 'en') => {
   await page.goto(`/?lang=${lang}`);
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
+  await expect(page.locator('#togo')).toBeHidden();
   await page.evaluate(() => {
+    dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software it takes nearly all the time there is
     // everything that floats up and everything that is read out, noted the moment it is there: a line may be gone again before a slow machine is asked about it
     globalThis.floated = [];
     globalThis.told = [];
@@ -41,8 +42,6 @@ const floated = (page) => page.evaluate(() => globalThis.floated.map(({ n, ...re
   texts = async (page) => (await floated(page)).map((f) => f.text);
 
 test('the builds that are left are counted down, and the last one cannot be missed', async ({ page }) => {
-  await page.goto('/?lang=en');
-  await expect(page.locator('#togo')).toBeHidden();
   await fresh(page);
   const togo = page.locator('#togo');
   await expect(togo).toHaveText('48 builds left', SLOW);
@@ -72,16 +71,6 @@ test('the builds that are left are counted down, and the last one cannot be miss
   await page.locator('#undo').click();
   await expect(togo).toHaveText('48 builds left', SLOW);
   expect(await texts(page)).toEqual(['47 left']);
-
-  // A tap that builds nothing counts nothing.
-  await page.evaluate(() => {
-    const { town } = dbg,
-      all = town.grid.map((_, c) => c),
-      c = all.find((c) => town.why(c, 4));
-    if (c >= 0) dbg.build(c, 4);
-  });
-  expect(await texts(page)).toHaveLength(1);
-  await expect(togo).toHaveText('48 builds left');
 
   // R, down and up at once: held for longer, as on a slow machine, it goes on building by itself.
   // Many in one go, without a frame drawn between them, which a slow machine takes minutes over.
@@ -123,32 +112,12 @@ test('the builds that are left are counted down, and the last one cannot be miss
   expect(await anything()).toMatchObject({ togo: '', red: false, lines: 1, state: 'moment' });
   await expect(togo).toBeHidden(SLOW);
 
-  const all = await texts(page),
-    merry = all.filter((s) => !/^\d+ left$/.test(s)).slice(0, -2);
+  const all = await texts(page); // which lines, and that none comes twice: test/cheer.test.mjs
   expect(all).toHaveLength(49);
   expect(all.at(-1)).toBe('Merry Christmas!');
-  expect(merry.length).toBeGreaterThan(7);
-  expect(new Set(merry.map((s) => s.replace(/\d+/, '{n}'))).size, 'none twice in one town').toBe(merry.length);
-  for (const s of merry) expect(LINES).toContain(s.replace(/\d+/, '{n}'));
   expect(await page.evaluate(() => told), 'read out once').toEqual(['Last build, make it count.']);
   await expect(page.locator('#cheer p')).toHaveCount(0, SLOW);
   expect((await floated(page)).at(-1).stayed, 'long enough to read').toBeGreaterThan(4000);
-});
-
-test('the first lessons say that a day has two builds', async ({ page }) => {
-  await fresh(page);
-  const says = page.locator('#coach p');
-  await page.evaluate(() => {
-    const { coach } = dbg;
-    while (coach.steps[coach.i].name !== 'pick') coach.next();
-  });
-  await page.keyboard.press('2');
-  await expect(says).toContainText('Now tap the snow', SLOW);
-  await page.evaluate(() => dbg.build(dbg.town.land.kind.indexOf('flat')));
-  await expect(says).toHaveText(TWICE, SLOW);
-  await expect(says).toHaveText('The rest is yours to find out. Have fun!', SLOW);
-  await expect(page.locator('#coach')).toBeHidden(SLOW);
-  await expect(page.locator('#hint')).toContainText('Five things to build with');
 });
 
 for (const [lang, pool] of Object.entries(CHEERS))

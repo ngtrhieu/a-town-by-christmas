@@ -21,7 +21,12 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
-const ready = (page) => page.waitForFunction(() => globalThis.dbg?.town, null, SLOW),
+const ready = async (page) => {
+    await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
+    await page.evaluate(() => {
+      dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software it takes nearly all the time there is
+    });
+  },
   open = async (page, hash = '', lang = 'en') => {
     await page.goto(`/?lang=${lang}${hash}`);
     await ready(page);
@@ -136,14 +141,6 @@ test('a town that somebody sent leaves your own as it was', async ({ page }) => 
   expect((await town(page)).taps).toHaveLength(6);
 });
 
-test('with no town of your own, one that was sent leads to a new one', async ({ page }) => {
-  await open(page, THEIRS);
-  await expect(page.locator('#begin')).toHaveText('Build another town');
-  await page.evaluate(() => document.getElementById('begin').click());
-  await playing(page);
-  expect((await town(page)).taps).toEqual([]);
-});
-
 test('a finished town comes back with its card, and what is written next is kept too', async ({ page }) => {
   const card = { to: 'Mẹ', from: 'Hiền', msg: 'Giáng sinh an lành!', pic: 1, way: 'nhà mình' };
   await finished(page, card, 'vi');
@@ -175,8 +172,7 @@ test('a finished town comes back with its card, and what is written next is kept
 test('the card is printed at once for a finished town, and the globe is the right shape after it', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await finished(page, { to: 'Mum', from: 'Sam', msg: 'Hello' }, 'en'); // in English there are no letters to wait for
-  await page.goto('/');
-  await ready(page);
+  await page.goto('/'); // drawn for once: it is the drawing that gives the globe its shape
   await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
   await page.waitForTimeout(2000);
   const [w, h] = await page.evaluate(() => {
@@ -188,10 +184,8 @@ test('the card is printed at once for a finished town, and the globe is the righ
 
 test('a saved town that is damaged or too old is cleared, and the game starts as if new', async ({ page }) => {
   await open(page);
-  for (const kept of [
-    '{"link":"#y=abc"',
-    ...DROPPED.map((link) => JSON.stringify({ link, builds: link.startsWith('#t=') ? 24 : 48, written: true })),
-  ]) {
+  // One of each: test/keep.test.mjs goes through all that can be wrong with one.
+  for (const kept of ['{"link":"#y=abc"', JSON.stringify({ link: DROPPED[1], builds: 48, written: true })]) {
     await page.evaluate((kept) => localStorage.setItem('atbc.town', kept), kept);
     await reload(page);
     await expect(page.locator('body')).toHaveAttribute('data-state', 'title');

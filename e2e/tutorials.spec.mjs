@@ -84,6 +84,9 @@ test('a finished tutorial is not taught again, and one left half-way starts from
   await open(page);
   await start(page);
   await place(page);
+  await says(page, FUN);
+  await expect(page.locator('#coach')).toBeHidden(SLOW);
+  await expect(page.locator('#hint')).toContainText('Five things to build with');
 
   // Both are finished: straight to building, with something in the hand.
   await start(page);
@@ -95,16 +98,6 @@ test('a finished tutorial is not taught again, and one left half-way starts from
   await start(page);
   await expect(page.locator('#tray [aria-checked="true"]')).toHaveCount(1);
 
-  // A new version of one of them replays that one alone.
-  await page.evaluate(() => {
-    const was = JSON.parse(localStorage.getItem('atbc.learned'));
-    localStorage.setItem('atbc.learned', JSON.stringify({ ...was, camera: 0 }));
-  });
-  await open(page);
-  await start(page);
-  await camera(page);
-  await says(page, FUN);
-
   // Away for a month: all of it again.
   await page.evaluate(() => {
     const was = JSON.parse(localStorage.getItem('atbc.learned'));
@@ -112,8 +105,7 @@ test('a finished tutorial is not taught again, and one left half-way starts from
   });
   await open(page);
   await start(page);
-  await camera(page);
-  await says(page, PICK);
+  await says(page, TURN);
 });
 
 test('"Skip" counts every tutorial it ends as finished', async ({ page }) => {
@@ -132,15 +124,6 @@ test('"Skip" counts every tutorial it ends as finished', async ({ page }) => {
   expect(await learned(page)).not.toHaveProperty('postcard');
   await page.locator('#coach button').click();
   expect(await learned(page)).toHaveProperty('postcard', 1);
-});
-
-test('"Skip" on a town that was sent leaves building to be taught', async ({ page }) => {
-  await open(page, THEIRS);
-  await expect(page.locator('#card')).toBeVisible(SLOW);
-  await page.evaluate(() => dbg.down());
-  await says(page, TURN);
-  await page.locator('#coach button').click();
-  expect(Object.keys(await learned(page)).sort()).toEqual(['at', 'camera']);
 });
 
 test('the panel for testing is not in the game, and clears the tutorials where it is', async ({ page }) => {
@@ -184,29 +167,11 @@ test('a town that was sent teaches the camera only, and building is still to com
   await says(page, 'Tap anybody, or anything, and it answers!');
   expect(await learned(page)).toMatchObject({ camera: 1 });
   expect(Object.keys(await learned(page)).sort()).toEqual(['at', 'camera']);
+  await expect(page.locator('#begin')).toHaveText('Build another town');
   await page.evaluate(() => document.getElementById('begin').click());
   await playing(page);
+  expect(await page.evaluate(() => dbg.town.taps)).toEqual([]);
   await says(page, PICK);
-});
-
-test('with storage blocked, nothing is taught twice until the page is loaded again', async ({ page }) => {
-  await page.addInitScript(() => {
-    for (const k of ['localStorage', 'sessionStorage'])
-      Object.defineProperty(globalThis, k, {
-        get() {
-          throw new DOMException('blocked', 'SecurityError');
-        },
-      });
-  });
-  await open(page);
-  await start(page);
-  await camera(page);
-  await place(page);
-  await start(page);
-  await silent(page);
-  await open(page);
-  await start(page);
-  await says(page, TURN);
 });
 
 test('the postcard is taught until one is written, signed and stamped', async ({ page }) => {

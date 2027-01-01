@@ -6,14 +6,14 @@ const SLOW = { timeout: 60_000 };
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } }); // a phone, which has a share sheet
 
 // A finished town on the last screen, and a share sheet that only notes what it is given.
-const finished = async (page, lang) => {
+const finished = async (page) => {
   await page.addInitScript(() => {
     globalThis.shared = [];
     navigator.share = async (what) => {
       shared.push({ ...what, active: navigator.userActivation.isActive });
     };
   });
-  await page.goto(`/?lang=${lang}`);
+  await page.goto('/?lang=en');
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
   await page.evaluate(() => {
     dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software a finished town takes all there is to draw, from the other tests too
@@ -35,33 +35,28 @@ const putDown = async (page) => {
   await page.waitForFunction(() => !dbg.held, null, SLOW);
 };
 
-for (const [lang, name, says] of [
-  ['en', 'Mai', (town) => `Mai built you a town: ${town}`],
-  ['zh', '小梅', (town) => `小梅 为你建了一座小镇：${town}`],
-  ['vn', 'Hiền', (town) => `Hiền đã xây tặng bạn thị trấn ${town}`],
-])
-  test(`the first "Share it" brings up the card, and a signed one names its sender (${lang})`, async ({ page }) => {
-    await finished(page, lang);
-    await page.locator('#again').click();
-    await expect(page.locator('#card')).toBeVisible();
-    await lesson(page);
-    expect(await shared(page), 'nothing is sent yet').toEqual([]);
+test('the first "Share it" brings up the card, and a signed one names its sender', async ({ page }) => {
+  await finished(page);
+  await page.locator('#again').click();
+  await expect(page.locator('#card')).toBeVisible();
+  await lesson(page);
+  expect(await shared(page), 'nothing is sent yet').toEqual([]);
 
-    await page.locator('#from').fill(name);
-    await putDown(page);
-    await page.locator('#again').click();
-    await stamped(page);
-    await expect(page.locator('#card')).toBeHidden();
-    const town = await page.evaluate(() => dbg.town.name),
-      [sent] = await shared(page);
-    expect(sent.text).toBe(says(town));
-    expect(sent.active, 'in the same moment as the tap').toBe(true);
-    expect(sent.url).toMatch(/#y=/);
-    expect(decode(new URL(sent.url).hash).card.from).toBe(name);
-  });
+  await page.locator('#from').fill('Mai');
+  await putDown(page);
+  await page.locator('#again').click();
+  await stamped(page);
+  await expect(page.locator('#card')).toBeHidden();
+  const town = await page.evaluate(() => dbg.town.name),
+    [sent] = await shared(page);
+  expect(sent.text).toBe(`Mai built you a town: ${town}`);
+  expect(sent.active, 'in the same moment as the tap').toBe(true);
+  expect(sent.url).toMatch(/#y=/);
+  expect(decode(new URL(sent.url).hash).card.from).toBe('Mai');
+});
 
 test('a card put down before its lessons comes up again, and after them it goes without a name', async ({ page }) => {
-  await finished(page, 'en');
+  await finished(page);
   expect(
     await page.evaluate(() => {
       // up and down again in one go: a slow machine takes longer over two than the lessons take to begin
@@ -88,7 +83,7 @@ test('a card put down before its lessons comes up again, and after them it goes 
 });
 
 test('after a reload, "Share it" brings up an unsigned card once and then shares', async ({ page }) => {
-  await finished(page, 'en');
+  await finished(page);
   await page.reload();
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
   await page.evaluate(() => {

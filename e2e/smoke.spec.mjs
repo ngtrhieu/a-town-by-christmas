@@ -83,12 +83,11 @@ test('a link that cannot be read, or holds an unfinished town, says so', async (
   const whole = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' }),
     half = encode(new Town(7, dream(7, LATEST).taps.slice(0, 20), LATEST), { to: 'Mum' });
   const context = await browser.newContext();
+  // One of each kind, and one in each language: test/words.test.mjs goes through the rest of them.
   for (const [lang, hash, words, build] of [
     ['en', whole.slice(0, 40), 'did not come through', 'Build your own town'],
     ['zh', half, '没能寄到', '建一座自己的小镇'],
-    ['vn', '#y=abc', 'không tới nơi', 'Xây thị trấn của riêng bạn'],
-    // the three oldest formats, which are no longer opened
-    ...DROPPED.map((hash) => ['vn', hash, 'không tới nơi', 'Xây thị trấn của riêng bạn']),
+    ['vn', DROPPED[1], 'không tới nơi', 'Xây thị trấn của riêng bạn'],
   ]) {
     const page = await context.newPage(),
       errors = watch(page);
