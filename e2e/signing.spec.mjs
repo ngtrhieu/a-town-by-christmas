@@ -1,5 +1,6 @@
 // "Share it" brings up the card and its lessons the first time, and simply shares after that; and the name in what the phone shares.
 import { test, expect } from '@playwright/test';
+import { undrawn } from './undrawn.mjs';
 import { decode } from '../src/link.ts';
 
 const SLOW = { timeout: 60_000 };
@@ -7,6 +8,7 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 }
 
 // A finished town on the last screen, and a share sheet that only notes what it is given.
 const finished = async (page) => {
+  await undrawn(page);
   await page.addInitScript(() => {
     globalThis.shared = [];
     navigator.share = async (what) => {
@@ -16,7 +18,6 @@ const finished = async (page) => {
   await page.goto('/?lang=en');
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
   await page.evaluate(() => {
-    dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software a finished town takes all there is to draw, from the other tests too
     dbg.start(4242);
   });
   await expect(page.locator('body')).toHaveAttribute('data-state', 'play', SLOW);
@@ -86,9 +87,6 @@ test('after a reload, "Share it" brings up an unsigned card once and then shares
   await finished(page);
   await page.reload();
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
-  await page.evaluate(() => {
-    dbg.gfx.draw = () => {};
-  });
   await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
   await page.locator('#again').click();
   await expect(page.locator('#card')).toBeVisible();

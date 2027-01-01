@@ -2,13 +2,15 @@
 import { test, expect } from '@playwright/test';
 import { encode } from '../src/link.ts';
 import { DROPPED } from './dropped.mjs';
+import { undrawn } from './undrawn.mjs';
 import { dream, LATEST } from '../src/town.ts';
 
 // Opening a finished town photographs a stamp of every wonder, one a frame, before the page has time for anything else: on a busy CI machine that takes over a minute.
 const SLOW = { timeout: 180_000 },
   THEIRS = encode(dream(7, LATEST), { to: 'Mum', from: 'Sam', msg: 'Hello' });
 let errors;
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }, { title }) => {
+  if (title !== DRAWN) await undrawn(page);
   errors = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on(
@@ -21,12 +23,8 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors, 'no errors on the page').toEqual([]));
 
-const ready = async (page) => {
-    await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
-    await page.evaluate(() => {
-      dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software it takes nearly all the time there is
-    });
-  },
+const DRAWN = 'the card is printed at once for a finished town, and the globe is the right shape after it'; // it is the drawing that gives the globe its shape
+const ready = (page) => page.waitForFunction(() => globalThis.dbg?.town, null, SLOW),
   open = async (page, hash = '', lang = 'en') => {
     await page.goto(`/?lang=${lang}${hash}`);
     await ready(page);
@@ -169,10 +167,10 @@ test('a finished town comes back with its card, and what is written next is kept
   expect((await town(page)).taps).toEqual([]);
 });
 
-test('the card is printed at once for a finished town, and the globe is the right shape after it', async ({ page }) => {
+test(DRAWN, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await finished(page, { to: 'Mum', from: 'Sam', msg: 'Hello' }, 'en'); // in English there are no letters to wait for
-  await page.goto('/'); // drawn for once: it is the drawing that gives the globe its shape
+  await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
   await page.waitForTimeout(2000);
   const [w, h] = await page.evaluate(() => {

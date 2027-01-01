@@ -1,6 +1,7 @@
 // A stamp collection lives only in its owner's browser, so a stamp the game no longer reads is lost for good.
 // This one was saved earlier: it must open with every stamp and its date.
 import { test, expect } from '@playwright/test';
+import { undrawn } from './undrawn.mjs';
 
 const PIC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; // then # and a word, to tell one stamp from another
 
@@ -22,6 +23,7 @@ const SHOWS = {
 test.use({ locale: 'en-GB', timezoneId: 'Asia/Ho_Chi_Minh' }); // dates are written the way the reader's own browser writes them
 
 test('a saved collection opens with every stamp and its date', async ({ page }) => {
+  await undrawn(page);
   await page.addInitScript(
     ([album, dates]) => {
       localStorage.setItem('atbc.album', album);

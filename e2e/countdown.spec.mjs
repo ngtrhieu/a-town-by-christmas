@@ -1,15 +1,16 @@
 // How many builds are left: on the tray at any moment, and floating up from every build.
 import { test, expect } from '@playwright/test';
+import { undrawn } from './undrawn.mjs';
 import { CHEERS } from '../src/words.ts';
 
 const TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 const SLOW = { timeout: 60_000 }; // a CI machine may take seconds over a frame, and longer over a stamp
 const fresh = async (page, lang = 'en') => {
+  await undrawn(page);
   await page.goto(`/?lang=${lang}`);
   await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
   await expect(page.locator('#togo')).toBeHidden();
   await page.evaluate(() => {
-    dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software it takes nearly all the time there is
     // everything that floats up and everything that is read out, noted the moment it is there: a line may be gone again before a slow machine is asked about it
     globalThis.floated = [];
     globalThis.told = [];

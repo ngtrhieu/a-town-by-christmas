@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { stripTypeScriptTypes } from 'node:module';
 import { test, expect } from '@playwright/test';
+import { undrawn } from './undrawn.mjs';
 import { encode } from '../src/link.ts';
 import { dream, LATEST } from '../src/town.ts';
 
@@ -16,9 +17,6 @@ const SLOW = { timeout: 60_000 },
 const open = async (page, hash = '') => {
     await page.goto(`/?lang=en${hash}`);
     await page.waitForFunction(() => globalThis.dbg?.town, null, SLOW);
-    await page.evaluate(() => {
-      dbg.gfx.draw = () => {}; // nothing here looks at the globe, and in software it takes nearly all the time there is
-    });
   },
   playing = (page) => expect(page.locator('body')).toHaveAttribute('data-state', 'play', SLOW),
   says = (page, text) => expect(page.locator('#coach p')).toHaveText(text, SLOW),
@@ -67,6 +65,8 @@ const open = async (page, hash = '') => {
     await expect(page.locator('body')).toHaveAttribute('data-state', 'finale', SLOW);
   },
   learned = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('atbc.learned')));
+
+test.beforeEach(({ page }) => undrawn(page));
 
 test('a finished tutorial is not taught again, and one left half-way starts from its first lesson', async ({
   page,
