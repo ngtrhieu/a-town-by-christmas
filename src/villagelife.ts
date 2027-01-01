@@ -2,7 +2,7 @@
 // The hours are in village.ts. Here each of the things that go on gets its people, its moves and its sounds.
 import { MAT, trs, mul } from './mesh.ts';
 import { rng } from './grid.ts';
-import { doings, fieldsOf, hourOf, VHOMES } from './village.ts';
+import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, VHOMES } from './village.ts';
 import {
   buffalo,
   stork,
@@ -15,7 +15,9 @@ import {
   lionBack,
   table,
   envelope,
+  traveller,
 } from './villagemodels.ts';
+import type { Goer } from './villagemodels.ts';
 import type { Act, Life, Soul } from './life.ts';
 import type { Town } from './town.ts';
 import type { V2 } from './grid.ts';
@@ -62,7 +64,7 @@ export const VREACT: Record<string, [how: string, sound: string, fx: string]> = 
   vcauseway: ['none', 'splash', 'splash'],
   vlightroad: ['wave', 'chime', 'stars'],
   vgate: ['hop', 'drum', 'stars'],
-  vstation: ['hop', 'bell', 'smoke'],
+  vstation: ['hop', 'glass', 'smoke'],
   vcrag: ['none', 'rustle', 'snow'],
   vhillhouse: ['hop', 'door', 'smoke'],
   vhillwood: ['lean', 'rustle', 'snow'],
@@ -112,6 +114,9 @@ export const VANSWER: Record<string, string> = {
   stork: 'swish',
   lion: 'drum',
   goatherd: 'hello',
+  oxcart: 'moo',
+  bicycle: 'jingle',
+  goer: 'hello',
 };
 export const BEASTS = Object.keys(VANSWER);
 
@@ -314,6 +319,81 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
         ry,
         Math.PI,
       );
+    }),
+  );
+
+  // ---------- on the road ----------
+  // Who is out on a stretch of road depends on what is next door to it: rice comes home from a field, flowers and fruit go to a market, and somebody with a
+  // house there is coming home to it. They go to the end of the road and back, so one plot of it is enough.
+  for (const { cells: way, pts } of walks(town)) {
+    const { at: where, length, run } = stroll(pts),
+      beside = new Set(way.flatMap((i) => near(i).map(kind))),
+      some_ = (kinds: Iterable<string>) => [...kinds].some((k) => beside.has(k)),
+      long = run > 3.4, // enough for a buffalo and its cart to turn round
+      goers: Goer[] = [];
+    if (some_(FIELDS)) goers.push(long ? 'harvest' : 'sheaves');
+    if (some_(['vmarket', 'vfloating'])) goers.push('bicycle', 'fruit');
+    if (some_(VHOMES) || way.some((i) => kind(i) === 'station'))
+      goers.push(long && !goers.includes('harvest') ? 'family' : 'handcart');
+    if (!goers.length) goers.push('fruit');
+    if (long && goers.length < 2) goers.push('bicycle');
+    const out = goers.slice(0, Math.max(1, Math.floor(length / 2)));
+    add(`road${way}:${out}:${town.look.track.get(way[0])!.sides}:${town.look.track.get(way.at(-1)!)!.sides}`, () => {
+      let wait = 2;
+      const cast = out.map((who) => {
+        const cart = who === 'family' || who === 'harvest';
+        return life.soul(
+          cart ? 'oxcart' : who === 'bicycle' ? 'bicycle' : 'goer',
+          w.stock('goer-' + who, (b) => traveller(b, rng(who.length * 17 + 3), who)),
+          ...pts[0],
+          { s: 0.9, does: 'train' },
+        );
+      });
+      return {
+        cast,
+        tick: (dt, t) => {
+          cast.forEach((p, k) => {
+            const s = t * 0.34 + (k * length) / cast.length,
+              [x, z, ry] = where(s);
+            p.x = x;
+            p.z = z;
+            p.ry = ry;
+            p.y = 0.05 + (p.kind === 'goer' ? Math.abs(Math.sin(s * 9)) * 0.022 : 0);
+            p.rz = Math.sin(s * 9 + k) * (p.kind === 'oxcart' ? 0.012 : 0.03);
+          });
+          if ((wait -= dt) < 0) {
+            wait = 4 + R() * 6;
+            const p = some(cast);
+            life.say(p.kind === 'oxcart' ? 'creak' : p.kind === 'bicycle' ? 'jingle' : 'chatter', p.x, p.z, 0.3);
+          }
+        },
+      };
+    });
+  }
+  is('station').forEach((i) =>
+    add(`stall-tea${i}:${w.plots[i].facing}`, () => {
+      const c = at(i),
+        t = town.look.track.get(i)!,
+        // the corner furthest from the road
+        k = [0, 1, 2, 3].sort(
+          (a, b) =>
+            +t.sides.includes(a) +
+            +t.sides.includes((a + 3) % 4) -
+            +t.sides.includes(b) -
+            +t.sides.includes((b + 3) % 4),
+        )[0],
+        p = grid[i].poly[k],
+        cast = [0.3, 0.44].map((f, n) =>
+          life.kid(i + n, c[0] + (p[0] - c[0]) * f + n * 0.16, c[1] + (p[1] - c[1]) * f - n * 0.1, {
+            s: n ? 0.76 : 0.94,
+            does: 'wait',
+          }),
+        );
+      return {
+        cast,
+        tick: (_, t) =>
+          cast.forEach((a, n) => ((a.ry = n * 2.4 + Math.sin(t * 0.4 + n)), (a.rz = Math.sin(t * 1.2 + n) * 0.03))),
+      };
     }),
   );
 

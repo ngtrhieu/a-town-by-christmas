@@ -6,9 +6,9 @@ import { rise } from './rail.ts';
 import { MODELS, edge as sideOf, conifer, person, penguin, deer, sleigh } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
-import { clump, villager } from './villagemodels.ts';
+import { clump, lanes, villager } from './villagemodels.ts';
 import { VINDOORS, BEASTS } from './villagelife.ts';
-import { hourOf } from './village.ts';
+import { hourOf, STEPPED } from './village.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
@@ -872,7 +872,8 @@ export class World {
   show(town: Town, { pop = true } = {}) {
     const fresh = this.town !== town;
     this.town = town;
-    town.land.built = town.land.peaks.filter((i) => town.cells[i]);
+    // steps of rice follow the hill as it is, and everything else up there stands on level ground
+    town.land.built = town.land.peaks.filter((i) => town.cells[i] && !STEPPED.has(town.cells[i]!.kind));
     town.land.avoid = obstacles(town);
     const levelled = town.land.built.join();
     // `tuck` keeps what flies inside the glass
@@ -895,7 +896,7 @@ export class World {
     }
     const { looks, track } = town.look,
       { land } = town,
-      lanes = land.built
+      runs = land.built
         .filter((i) => RUNS[town.cells[i]!.kind] || ['toboggan', 'skijump'].includes(town.cells[i]!.kind))
         .map((i) =>
           RUNS[town.cells[i]!.kind]
@@ -908,7 +909,7 @@ export class World {
         );
     this.grounds = town.village
       ? { play: [], fetch: [], clear: new Set() }
-      : grounds(town, fresh ? null : this.grounds, lanes.flat());
+      : grounds(town, fresh ? null : this.grounds, runs.flat());
     town.grid.forEach((g, i) => {
       const cell = town.cells[i],
         sides = g.near.map((j) => {
@@ -928,7 +929,7 @@ export class World {
           : looks[i]; // the forest creeps in
       const rails = track.get(i)?.pairs,
         high = track.get(i)?.high,
-        clear = lanes.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9),
+        clear = runs.flat().filter((p) => Math.hypot(p[0] - g.c[0], p[1] - g.c[1]) < 1.9),
         sig = JSON.stringify([
           look,
           cell?.n,
@@ -946,12 +947,19 @@ export class World {
       this.plots[i].born = !pop ? -9 : same ? old.born : this.time;
     });
     const key = JSON.stringify(
-      [...track].map(([i, t]) => [i, t.pairs, town.cells[i]!.rail, t.high, doorstep(town, i)]),
+      [...track].map(([i, t]) => [
+        i,
+        t.pairs,
+        town.cells[i]!.rail,
+        t.high,
+        doorstep(town, i),
+        town.village && town.grid[i].near.map((j) => !!town.cells[j]),
+      ]),
     );
     if (key !== this.trackKey) {
       this.trackKey = key;
       this.gfx.free(this.track?.mesh);
-      this.track = track.size ? { mesh: this.make((b) => tracks(b, town)) } : null;
+      this.track = track.size ? { mesh: this.make((b) => (town.village ? lanes(b, town) : tracks(b, town))) } : null;
     }
     this.populate(town);
     this.lamps(town.village ? Math.floor(hourOf(town)) : Math.floor(town.day));
@@ -1013,6 +1021,7 @@ export class World {
         : false,
       down: Math.atan2(-g.c[0], -g.c[1]),
       aim: { ry: aim },
+      place: [g.c[0] / SIZE, g.c[1] / SIZE, base / SIZE],
       lift: (k, f) => rise(high?.[Math.max(0, k)], f) / SIZE,
       track: (rails ?? []).map(([a, b]) => near(this.town.curveOf(i, a, b))),
       flow: land.kind[i] === 'river' ? near(this.town.curveOf(i, ...land.river!.sides.get(i)!)) : null,

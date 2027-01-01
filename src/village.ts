@@ -1,9 +1,10 @@
 // The rules of the second edition, A Village by Midnight. A prototype: see the pull request it came with.
 // The same five places in your hand hold other things: a house, a tree, a paddy, a lantern and a road.
-import { tiles, routes } from './rail.ts';
 import type { Survey, Thing, Town, Cell, Wonder } from './town.ts';
 import type { Ground } from './land.ts';
-import type { Route, Track } from './rail.ts';
+import { line } from './land.ts';
+import type { V2 } from './grid.ts';
+import type { Track } from './rail.ts';
 
 export const VILLAGE = 6; // the number of its rules, next to the fourth and fifth of Christmas
 
@@ -99,7 +100,7 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
   },
 };
 const STACK: Record<string, [most: number, then: string]> = { vhouse: [2, 'vdinh'], vlantern: [2, 'vgoat'] };
-const ROADS = new Set(['rail', 'station', 'vavenue', 'vcauseway', 'vlightroad', 'vgate', 'trestle']);
+export const ROADS = new Set(['rail', 'station', 'vavenue', 'vcauseway', 'vlightroad', 'vgate', 'trestle']);
 export const VHOMES = [
   'vhouse',
   'vdinh',
@@ -113,7 +114,8 @@ export const VHOMES = [
   'vstilts',
 ];
 export const VWATER = ['vpaddy', 'vpond', 'vlotus', 'vducks', 'vpuppets', 'vwish', 'vwell'];
-const FIELDS = new Set(['vpaddy', 'vbuffalo', 'vducks', 'vcauseway', 'vterrace', 'vgolden']);
+export const STEPPED = new Set(['vterrace', 'vgolden']);
+export const FIELDS = new Set(['vpaddy', 'vbuffalo', 'vducks', 'vcauseway', 'vterrace', 'vgolden']);
 
 const cellAfter = (now: Thing | null | undefined, mat: number, land: Ground) =>
   now === undefined ? undefined : MIXES[land][now?.kind ?? '']?.[mat];
@@ -150,7 +152,7 @@ export const VWONDERS: Wonder[] = [
   ['vlotus', 'The Lotus Pond', 'Plant something green in the water.'],
   ['vpuppets', 'The Water Puppets', 'Light up a paddy, and the water becomes a stage.'],
   ['vwish', 'Wishing Lights', 'Dig the paddy deeper, then set a light on the pond.'],
-  ['vhome', 'Coming Home', 'Take the road from one end of the world to the other, with a house on the way.'],
+  ['vhome', 'Coming Home', 'Build beside the road, next door to somebody’s house. That is where they get down.'],
   ['vgate', 'The Village Gate', 'Road upon road. Everybody comes in this way.'],
   ['vgolden', 'The Golden Steps', 'A paddy on the hill, and another one above it.'],
   ['vhilltemple', 'The Temple on the Hill', 'Put a light in a house on the hill, and climb up to it.'],
@@ -161,6 +163,117 @@ export const VWONDERS: Wonder[] = [
 const IDS = new Set(VWONDERS.map((w) => w.id));
 // What grows beside a second of the same kind: the oldest stays what it is.
 export const PAIRS: Record<string, string> = { vlantern: 'vdrums', vpeach: 'vflowers', vneu: 'vswing' };
+
+// How the road lies in each plot. It never has to lead anywhere: it joins the road next door if there is one, turns in at somebody's gate, a market or a
+// field if there is one of those, and otherwise just goes across and peters out in the grass.
+const GATES = new Set([...VHOMES, 'vpagoda', 'vwell', 'vbanhchung', 'vgoat', 'vbuffalo', 'vpaddy', 'vducks']);
+export function roads(town: Town): Track {
+  const { grid, cells, land } = town,
+    out: Track = new Map(),
+    banks = (i: number) => [0, 1, 2, 3].filter((s) => !land.river?.sides.get(i)?.includes(s)),
+    open = (i: number, s: number) => land.kind[i] !== 'river' || banks(i).includes(s);
+  cells.forEach((c, i) => {
+    if (!c?.rail) return;
+    const near = grid[i].near,
+      of = (test: (j: number, s: number) => unknown) => [0, 1, 2, 3].filter((s) => near[s] >= 0 && test(near[s], s));
+    let sides = of((j, s) => cells[j]?.rail && open(i, s) && open(j, grid[j].near.indexOf(i)));
+    if (land.kind[i] === 'river') sides = banks(i).slice(0, 2);
+    else {
+      const gates = of((j) => GATES.has(cells[j]?.kind ?? '')),
+        level = of((j) => !cells[j] && land.kind[j] === 'flat'),
+        like = (s: number) =>
+          (gates.includes(s) ? 2 : 0) +
+          (level.includes(s) ? 1 : 0) +
+          (sides.length && (s - sides[0]) % 2 === 0 ? 1.5 : 0);
+      while (sides.length < 2)
+        sides.push([0, 1, 2, 3].filter((s) => !sides.includes(s)).sort((a, b) => like(b) - like(a) || a - b)[0]);
+      sides.sort((a, b) => a - b);
+    }
+    const [a, b, d, e] = sides,
+      across = sides.find((s) => sides.includes((s + 2) % 4)) ?? a;
+    out.set(i, {
+      sides,
+      exit: -1,
+      pairs:
+        sides.length === 2
+          ? [[a, b]]
+          : e === undefined
+            ? [
+                [across, (across + 2) % 4],
+                [sides.find((s) => (s - across) % 2 !== 0) ?? d, null],
+              ]
+            : [
+                [0, 2],
+                [1, 3],
+              ],
+    });
+  });
+  return out;
+}
+// The longest walk there is along each stretch of road, for whoever is out on it.
+export function walks(town: Town): { cells: number[]; pts: V2[] }[] {
+  const { grid } = town,
+    { track } = town.look,
+    next = (i: number) =>
+      track.get(i)!.sides.flatMap((s) => {
+        const j = grid[i].near[s];
+        return track.get(j)?.sides.includes(grid[j].near.indexOf(i)) ? [j] : [];
+      }),
+    far = (from: number) => {
+      const prev = new Map([[from, -1]]),
+        todo = [from];
+      for (const i of todo) for (const j of next(i)) if (!prev.has(j) && prev.set(j, i)) todo.push(j);
+      const way = [todo.at(-1)!];
+      while (prev.get(way.at(-1)!)! >= 0) way.push(prev.get(way.at(-1)!)!);
+      return { all: todo, way };
+    },
+    seen = new Set<number>();
+  return [...track.keys()].flatMap((i) => {
+    if (seen.has(i)) return [];
+    const { all, way } = far(i);
+    for (const j of all) seen.add(j);
+    const cells = far(way[0]).way,
+      pts = cells.flatMap((c, k) => {
+        const to = (j: number | undefined) => (j === undefined ? undefined : grid[c].near.indexOf(j)),
+          other = (not: number | undefined) =>
+            track.get(c)!.sides.find((s) => s !== not && (not === undefined || (s - not) % 2 === 0)) ??
+            track.get(c)!.sides.find((s) => s !== not)!;
+        let a = to(cells[k - 1]),
+          b = to(cells[k + 1]);
+        a ??= other(b);
+        b ??= other(a);
+        return town.curveOf(c, a, b);
+      });
+    return [{ cells, pts }];
+  });
+}
+// Where somebody is who has gone `s` along a stretch of road and back again on the other side of it, and which way they face.
+export function stroll(pts: V2[]) {
+  const L = line(pts),
+    W = 0.2,
+    A = 0.1,
+    run = Math.max(0.2, L.L - A * 2),
+    round = Math.PI * W,
+    at = (s: number): [x: number, z: number, ry: number] => {
+      const all = 2 * (run + round);
+      s = ((s % all) + all) % all;
+      const back = s >= run + round;
+      if (back) s -= run + round;
+      const gone = Math.min(s, run),
+        p = L.at(back ? L.L - A - gone : A + gone),
+        q = back ? L.L - A - gone : A + gone,
+        d = L.dir(Math.max(0.05, Math.min(L.L - 0.05, q)), 0.05).map((v) => (back ? -v : v)),
+        r = [-d[1], d[0]], // on the right
+        a = Math.max(0, s - run) / W,
+        [sin, cos] = [Math.sin(a), Math.cos(a)];
+      return [
+        p[0] + (d[0] * sin + r[0] * cos) * W,
+        p[1] + (d[1] * sin + r[1] * cos) * W,
+        Math.atan2(d[0] * cos - r[0] * sin, d[1] * cos - r[1] * sin),
+      ];
+    };
+  return { at, length: 2 * (run + round), run: L.L };
+}
 
 export function survey(town: Town): Survey {
   const { cells, grid, land } = town,
@@ -198,14 +311,7 @@ export function survey(town: Town): Survey {
     lamps = town.groups((c) => c?.kind === 'vlantern');
   if (fields[0]) wonders.set('vrice', fields[0][0]);
   if (hedges[0]) wonders.set('vhedge', hedges[0][0]);
-  let track: Track = new Map(),
-    lines: Route[] = [];
-  if (cells.some((c) => c?.rail)) {
-    track = tiles(town);
-    lines = routes(town, track);
-    const halt = lines.flatMap((l) => l.cells).find((i) => kind(i) === 'station');
-    if (halt !== undefined) wonders.set('vhome', halt);
-  }
+  first('vhome', (c, i) => c.kind === 'station' && grid[i].near.some((j) => homes_.has(kind(j))));
   if (town.done) wonders.set('vmidnight', 0);
   return {
     looks,
@@ -214,8 +320,8 @@ export function survey(town: Town): Survey {
     forests: hedges,
     lamps,
     homes: cells.flatMap((c, i) => (homes_.has(c?.kind ?? '') ? [i] : [])),
-    track,
-    lines,
+    track: roads(town),
+    lines: [], // nothing runs on rails here
   };
 }
 const SOULS: Record<string, number> = {

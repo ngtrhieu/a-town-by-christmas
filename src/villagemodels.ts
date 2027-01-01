@@ -19,12 +19,15 @@ import {
   GOLD,
   STONE,
 } from './models.ts';
-import { along, aside } from './outdoors.ts';
+import { along, aside, siding } from './outdoors.ts';
 import { rng } from './grid.ts';
-import { WATERLINE } from './land.ts';
+import { line, sideIn, sideMid, WATERLINE } from './land.ts';
+import { PORTAL } from './rail.ts';
+import { FIELDS, ROADS } from './village.ts';
 import type { Rand, V2 } from './grid.ts';
 import type { Builder, Colour, V3 } from './mesh.ts';
 import type { Ctx, Model } from './models.ts';
+import type { Town } from './town.ts';
 
 const TILE = '#a5492f',
   RED = '#c8281e',
@@ -353,24 +356,206 @@ function field(
       }
     }
 }
-function road(m: Builder, ctx: Ctx) {
-  for (const t of ctx.track) {
-    const n = 12;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [along(t, i / n), along(t, (i + 1) / n)],
-        side = (s: typeof a, o: number, y: number): V3 => [s.x + s.d[1] * o, y, s.z - s.d[0] * o];
-      m.quad(
-        side(a, -0.44, 0.018),
-        side(a, 0.44, 0.018),
-        side(b, 0.44, 0.018),
-        side(b, -0.44, 0.018),
-        i % 2 ? '#cba36c' : EARTH,
-        MAT.bare,
+// The road itself is laid in one piece by `lanes`. What lies beside it comes from next door.
+function road(m: Builder, ctx: Ctx, bare = true) {
+  ctx.top = 0.15;
+  if (bare) return;
+  let stone = false;
+  const { q } = ctx,
+    used = (x: number, z: number, room: number) =>
+      ctx.track.some((t) => t.some((p) => Math.hypot(p[0] - x, p[1] - z) < room));
+  ctx.sides.forEach((side, k) => {
+    const a = ctx.poly[k],
+      b = ctx.poly[(k + 1) % 4],
+      kind = side.kind ?? '',
+      ry = Math.atan2(-(a[0] + b[0]), -(a[1] + b[1]));
+    for (const f of [0.28, 0.72]) {
+      const [x, z] = mid(a, b, f).map((v) => v * 0.78),
+        left = f < 0.5;
+      if (used(x, z, 0.5)) continue;
+      m.at(
+        x,
+        0,
+        z,
+        () => {
+          if (FIELDS.has(kind)) {
+            if (left) {
+              // rice spread out to dry, and a rake
+              m.box(0, 0.005, 0, 0.46, 0.022, 0.34, '#c9ad68', MAT.bare);
+              m.box(0, 0.02, 0, 0.4, 0.022, 0.28, '#f0bd3c', MAT.bare);
+              m.bar([-0.1, 0.05, 0.1], [0.2, 0.05, -0.16], 0.02, WOOD, MAT.bare);
+            } else
+              for (let i = 0; i < 3; i++)
+                m.at(i * 0.11 - 0.11, 0, (i % 2) * 0.08, () => {
+                  m.cyl(0, 0, 0, 0.075, 0.03, 0.13, 7, '#d9a63a', MAT.bare);
+                  m.cyl(0, 0.13, 0, 0.03, 0.1, 0.13, 7, '#f3c94c', MAT.bare);
+                });
+          } else if (kind === 'vmarket' || kind === 'vfloating')
+            for (let i = 0; i < 2; i++) {
+              m.cyl(i * 0.2 - 0.1, 0, i * 0.07, 0.08, 0.11, 0.1, 9, '#c9a05a', MAT.bare);
+              for (let n = 0; n < 5; n++)
+                m.ball(
+                  i * 0.2 - 0.1 + Math.cos(n * 1.26) * 0.055,
+                  0.12,
+                  i * 0.07 + Math.sin(n * 1.26) * 0.055,
+                  0.042,
+                  i === +left ? '#f6a82a' : '#e0463a',
+                  MAT.bare,
+                  0,
+                  6,
+                );
+            }
+          else if (['vlantern', 'vdrums', 'vgoat', 'vneu'].includes(kind)) {
+            if (!left) return;
+            m.bar([0, 0, 0], [0, 0.92, 0], 0.045, '#8f1f1c', MAT.bare);
+            m.bar([0, 0.88, 0], [0, 0.88, 0.22], 0.03, '#8f1f1c', MAT.bare);
+            lamp(m, 0, 0.64, 0.2, 1);
+            ctx.light(x, z, '#ff8f48', 1.5, 0.9);
+          } else if (side.home || kind === 'vpagoda') {
+            if (left) pot(m, q, 0, 0, '#f6a82a');
+            else m.at(0, 0, 0, () => bench(m, 0, 0, 0));
+          } else if (kind === 'vbamboo' || kind === 'vpeach') {
+            if (left) clump(m, q, 0, 0, 0, 0.34, 3);
+          } else if (!kind && left && !stone) {
+            // a kilometre stone: white, with a red head
+            stone = true;
+            m.box(0, 0, 0, 0.2, 0.2, 0.1, '#f4efe2', MAT.bare);
+            m.at(0, 0.2, 0, () => m.cyl(0, -0.05, 0, 0.1, 0.1, 0.1, 14, '#d8342a', MAT.bare), { rx: Math.PI / 2 });
+            for (const e of [-1, 1]) m.box(0, 0.08, e * 0.052, 0.1, 0.05, 0.005, DARK, MAT.bare);
+          } else if (q() < 0.5) {
+            m.ball(0, 0.03, 0, 0.07 + q() * 0.05, '#a59a88', MAT.bare, 0, 7, 0.7);
+            m.cyl(0.12, 0, 0.05, 0.05, 0, 0.14, 4, LEAF, MAT.bare);
+          }
+        },
+        { ry },
       );
     }
-  }
-  if (!ctx.track.length) yard(m, ctx, EARTH, 0.3);
-  ctx.top = 0.15;
+  });
+}
+// A dirt road from plot to plot: two ruts where the wheels go, grass between them, and ragged edges. Over the river it is a bridge of planks.
+export function lanes(b: Builder, town: Town) {
+  const { grid, cells, land } = town;
+  const lay = (pts: V2[], y: number, [from, to]: [boolean, boolean] = [false, false], ends = false) => {
+    // where it peters out it gets narrower, and sinks into the grass
+    const L = line(pts),
+      r = rng(Math.round(Math.abs(pts[0][0] * 131 + pts[0][1] * 977) * 10)),
+      n = Math.max(2, Math.round(L.L / 0.13)),
+      across = [-0.56, -0.43, -0.31, -0.13, 0.13, 0.31, 0.43, 0.56],
+      cols = ['#b58d56', '#c69c63', '#b88c53', '#c4a065', '#b88c53', '#c69c63', '#b58d56'],
+      rows = [...Array(n + 1)].map((_, i) => {
+        const s = (L.L * i) / n,
+          p = L.at(s),
+          d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, s)), 0.04),
+          e = Math.min(1, from ? s / 0.5 : 1, to ? (L.L - s) / 0.5 : 1),
+          slim = Math.sqrt(Math.max(0, 1 - (1 - e) ** 2));
+        return across.map((o, k): V3 => {
+          const edge = k < 2 || k > 5,
+            w = o * (edge ? 1 + 0.11 * Math.sin(p[0] * 7.3 + p[1] * 5.1 + (o > 0 ? 2 : 0)) : 1),
+            x = p[0] + d[1] * w * slim,
+            z = p[1] - d[0] * w * slim,
+            deep = k === 0 || k === 7 ? -y - 0.02 : k === 2 || k === 5 ? -0.014 : 0;
+          return [x, y * Math.min(1, e * 2) + deep * Math.min(1, e * 2), z];
+        });
+      });
+    rows.slice(1).forEach((row, i) => {
+      for (let k = 0; k < 7; k++) b.quad(rows[i][k], row[k], row[k + 1], rows[i][k + 1], cols[k], MAT.bare);
+      // grass in patches down the middle and along the edges, and here and there a stone
+      const grow = (from: V3, to: V3, f: number, col: Colour) =>
+          b.cyl(
+            from[0] + (to[0] - from[0]) * f,
+            from[1] - 0.01,
+            from[2] + (to[2] - from[2]) * f,
+            0.045,
+            0.01,
+            0.06 + r() * 0.07,
+            4,
+            col,
+            MAT.bare,
+          ),
+        green = () => pick(r, ['#86a84c', '#6f9a3f', '#9ab85a']);
+      if (Math.sin(row[3][0] * 3.7 + row[3][2] * 4.3) > 0.1)
+        for (let k = 0; k < 2; k++) if (r() < 0.75) grow(rows[i][3], row[4], r(), green());
+      for (const k of [1, 5]) if (r() < 0.45) grow(rows[i][k], row[k + 1], r(), green());
+      if (r() < 0.1) b.ball(row[5][0], row[5][1], row[5][2], 0.03 + r() * 0.03, '#a59a88', MAT.bare, 0, 6, 0.6);
+    });
+    if (ends) b.cyl(pts.at(-1)![0], -0.02, pts.at(-1)![1], 0.47, 0.4, y + 0.02, 14, '#c89f66', MAT.bare);
+  };
+  const planks = (pts: V2[]) => {
+    const L = line(pts),
+      n = Math.max(4, Math.round(L.L / 0.15)),
+      at = (s: number, o: number, y: number): V3 => {
+        const p = L.at(s),
+          d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, s)), 0.04);
+        return [p[0] + d[1] * o, y, p[1] - d[0] * o];
+      };
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) * L.L) / n,
+        d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, s)), 0.04),
+        p = at(s, 0, 0);
+      b.box(
+        p[0],
+        0,
+        p[2],
+        0.98 + ((i * 0.37) % 0.08),
+        0.05,
+        (L.L / n) * 0.9,
+        i % 3 ? '#a9793f' : '#8f6434',
+        MAT.bare,
+        0,
+        Math.atan2(d[0], d[1]),
+      );
+    }
+    const posts = Math.max(2, Math.round(L.L / 0.5));
+    for (const o of [-0.5, 0.5])
+      for (let i = 0; i <= posts; i++) {
+        const s = (i * L.L) / posts;
+        b.bar(at(s, o, -0.65), at(s, o, 0.34), 0.055, CANE, MAT.bare);
+        if (i < posts)
+          for (const y of [0.16, 0.31]) b.bar(at(s, o, y), at(((i + 1) * L.L) / posts, o, y), 0.035, BAMBOO, MAT.bare);
+      }
+  };
+  // The road leaves between two clumps of bamboo, and whoever is on it is lost to sight there.
+  const leaves = (e: V2, n: V2, r: Rand, y: number) => {
+    for (const s of [-1, 1])
+      for (const [side, back, h] of [
+        [0.72, -0.1, 0.5],
+        [0.58, -0.5, 0.62],
+      ]) {
+        const x = e[0] + n[1] * s * side + n[0] * back,
+          z = e[1] - n[0] * s * side + n[1] * back;
+        clump(b, r, x, z, y, h, 5);
+      }
+  };
+  town.look.track.forEach((t, i) => {
+    const wet = land.kind[i] === 'river',
+      y = cells[i]!.kind === 'vcauseway' ? 0.085 : 0.045,
+      // nothing beyond that side but grass
+      ends = (s: number | null) => {
+        const j = s === null ? -1 : grid[i].near[s];
+        return j >= 0 && !cells[j];
+      };
+    t.pairs.forEach(([p, q], k) => {
+      const pts = town.curveOf(i, p, q),
+        on = (s: number | null): V2[] => {
+          // a few steps on into the grass
+          if (!ends(s)) return [];
+          const m = sideMid(grid[i].poly, s!),
+            n = sideIn(grid[i].poly, s!);
+          return [[m[0] - n[0] * 0.36, m[1] - n[1] * 0.36]];
+        };
+      if (wet) planks(pts);
+      else lay([...on(p), ...pts, ...on(q)], y + k * 0.003, [ends(p), ends(q)], q === null);
+    });
+    for (const s of t.sides) {
+      if (grid[i].near[s] >= 0) continue;
+      const m = sideMid(grid[i].poly, s),
+        n = sideIn(grid[i].poly, s),
+        k = PORTAL - Math.hypot(...m),
+        e: V2 = [m[0] - n[0] * k, m[1] - n[1] * k];
+      if (k > 0.05) lay([m, e], y);
+      leaves(e, n, rng(i * 7 + s), 0);
+    }
+  });
 }
 // Both sides of the road, every so often.
 function verge(ctx: Ctx, off: number, at: number[], fn: (x: number, z: number, ry: number, k: number) => void) {
@@ -612,7 +797,7 @@ const VILLAGE: Record<string, Model> = {
     grass(m, ctx, 6);
     const { q } = ctx,
       k = q();
-    if (k < 0.3) {
+    if (k < 0.3 && !ctx.sides.some((s) => ROADS.has(s.kind!))) {
       // straw, heaped round a pole
       m.at((q() - 0.5) * 0.7, 0, (q() - 0.5) * 0.7, () => {
         m.lathe(
@@ -1255,7 +1440,7 @@ const VILLAGE: Record<string, Model> = {
     ctx.top = 0.85;
   },
   // ---------- the road ----------
-  vroad: (m, ctx) => road(m, ctx),
+  vroad: (m, ctx) => road(m, ctx, false),
   vavenue: (m, ctx) => {
     road(m, ctx);
     verge(ctx, 0.74, [0.2, 0.55, 0.9], (x, z, _, k) =>
@@ -1318,8 +1503,35 @@ const VILLAGE: Record<string, Model> = {
     ctx.top = 2.5;
   },
   vstation: (m, ctx) => {
-    MODELS.station(m, ctx);
+    // a tea stall under thatch, where whoever is going home waits for a cart
+    const { q } = ctx,
+      a = siding(ctx, 0.86);
     road(m, ctx);
+    m.at(
+      a.x,
+      0,
+      a.z,
+      () => {
+        m.box(0, -0.05, 0, 1.3, 0.08, 0.76, '#b08a58', MAT.bare);
+        for (const s of [-1, 1]) {
+          m.bar([s * 0.56, 0, 0.3], [s * 0.56, 0.62, 0.3], 0.05, CANE, MAT.bare);
+          m.bar([s * 0.56, 0, -0.3], [s * 0.56, 0.74, -0.3], 0.05, CANE, MAT.bare);
+        }
+        m.quad([-0.56, 0.03, -0.3], [0.56, 0.03, -0.3], [0.56, 0.5, -0.3], [-0.56, 0.5, -0.3], '#c9ad68', MAT.bare);
+        roof(m, 1.5, 1, 0.62, 0.42, { col: '#b8923f', curl: 0, hip: 0.2 });
+        m.box(-0.2, 0.03, -0.1, 0.56, 0.2, 0.2, '#8a5a34', MAT.bare);
+        m.ball(-0.34, 0.29, -0.1, 0.06, '#7a4a30', MAT.bare, 0, 8, 0.9);
+        for (let i = 0; i < 3; i++) m.cyl(-0.2 + i * 0.09, 0.23, -0.06, 0.02, 0.026, 0.04, 6, '#f0e2c4', MAT.bare);
+        for (let i = 0; i < 4; i++)
+          m.ball(0.02, 0.5 - i * 0.055, 0.28, 0.034, i % 2 ? '#e9c23a' : '#8fb04a', MAT.bare, 0, 6);
+        m.at(0.34, 0.03, -0.02, () => bench(m, 0, 0, 0));
+        lamp(m, 0.42, 0.52, 0.34, 0.8);
+        pot(m, q, -0.72, 0.1, '#f6a82a');
+      },
+      { ry: a.ry, s: a.k },
+    );
+    ctx.light(a.x, a.z, '#ffae5c', 1.9, 1.1);
+    ctx.top = 1.05 * a.k;
   },
   // ---------- the hill ----------
   vcrag: (m, ctx) => {
@@ -1377,8 +1589,29 @@ const VILLAGE: Record<string, Model> = {
     }
     ctx.top = 1;
   },
-  vterrace: uphill((m, ctx) => terraces(m, ctx, ['#7fb544', '#93c255'], WET)),
-  vgolden: uphill((m, ctx) => terraces(m, ctx, ['#eeb92e', '#f6cf55'], '#d9a63a')),
+  vterrace: (m, ctx) =>
+    terraces(
+      m,
+      ctx,
+      [
+        ['#8cc04c', '#5f9a34'],
+        ['#a6cf5c', '#76aa3e'],
+        ['#79b044', '#548c30'],
+      ],
+      0.38,
+    ),
+  vgolden: (m, ctx) =>
+    terraces(
+      m,
+      ctx,
+      [
+        ['#f0c040', '#c48f22'],
+        ['#e6ab2e', '#b47f1e'],
+        ['#f6d35c', '#cf9f30'],
+        ['#c9c64a', '#94962f'],
+      ],
+      0,
+    ),
   vsteps: uphill((m, ctx) => {
     ledge(m, ctx, 0.9, 0.9);
     stairs(m, ctx, 0.46, 16, 0.38, 1.2);
@@ -1639,26 +1872,117 @@ function communal(m: Builder, ctx: Ctx, k = 1) {
   ctx.light(0, 0.4, '#ffae5c', 2.5, 1.35);
   ctx.top = 1.6;
 }
-function terraces(m: Builder, ctx: Ctx, rice: Colour[], under: Colour) {
-  // steps of field that follow the hill down
-  const a = ctx.aim.ry,
-    { q } = ctx,
-    n = 5,
-    size = ctx.spring ? 0.62 : 1, // over the waterfall: no further than the shelf, and no bank of earth in front of the water
-    deep = ctx.spring ? 0.16 : 0.92;
-  for (let k = 0; k < n; k++) {
-    const z = (-0.68 + (k * 1.5) / n) * size,
-      d = (1.5 / n) * size,
-      y = ctx.ground(Math.sin(a) * (z + d * 0.2), Math.cos(a) * (z + d * 0.2)) + 0.05,
-      w = (1.5 - Math.abs(k - 2) * 0.14) * size;
-    m.box(0, y + 0.02 - deep, z + d / 2, w, deep, d + 0.02, MUD, MAT.bare);
-    m.box(0, y, z + d / 2, w - 0.1, 0.035, d - 0.06, under, MAT.bare);
-    m.box(0, y, z + d - 0.01, w, 0.07, 0.05, '#7f9a44', MAT.bare);
-    for (let i = 0; i < 13; i++)
-      for (const o of [0.3, 0.64]) {
-        const x = (i / 12 - 0.5) * (w - 0.2);
-        m.cyl(x + (q() - 0.5) * 0.03, y + 0.03, z + d * o, 0.04, 0, 0.15 + q() * 0.06, 4, rice[i % 2], MAT.bare);
+// Ruộng bậc thang: fields cut into the hill in steps, each with its edge along the same height all the way round. The steps are measured from the foot of
+// the hill and not from the plot, so that those of two plots side by side run on into each other. From far enough away to see a whole hill, rice is a smooth band of one
+// colour with a thin dark bank below it, and a flooded field is a mirror: `water` says how many of the steps are one.
+function terraces(m: Builder, ctx: Ctx, rice: [top: Colour, side: Colour][], water: number) {
+  const { q, poly } = ctx,
+    [X, Z, base] = ctx.place,
+    STEP = 0.12,
+    N = 26,
+    least = ctx.spring ? base * 0.9 : -1; // nothing in front of the waterfall
+  type P = [x: number, z: number, high: number];
+  const at = (u: number, v: number): P => {
+    const x = [0, 1].map((k) => {
+      const a = poly[0][k] + (poly[1][k] - poly[0][k]) * u,
+        b = poly[3][k] + (poly[2][k] - poly[3][k]) * u;
+      return a + (b - a) * v;
+    });
+    // a little sway, or the steps would be as straight as the plots are
+    const sway = 0.5 + 0.5 * Math.sin((x[0] + X) * 2.6 + 1) * Math.cos((x[1] + Z) * 2.2 + (x[0] + X) * 0.9);
+    return [x[0], x[1], Math.max(0, ctx.ground(x[0], x[1]) + base) + sway * 0.2];
+  };
+  // the part of a triangle that is above a height, or below it
+  const cut = (pts: P[], h: number, above: boolean) =>
+    pts.flatMap((p, i) => {
+      const o = pts[(i + 1) % pts.length],
+        keep = above ? p[2] >= h : p[2] <= h,
+        out: P[] = keep ? [p] : [];
+      if (p[2] !== h && o[2] !== h && p[2] > h !== o[2] > h) {
+        const f = (h - p[2]) / (o[2] - p[2]);
+        out.push([p[0] + (o[0] - p[0]) * f, p[1] + (o[1] - p[1]) * f, h]);
       }
+      return out;
+    });
+  const wall = (a: P, b: P, lo: number, hi: number, out: V2, col: Colour) => {
+    const turn = (b[0] - a[0]) * out[1] - (b[1] - a[1]) * out[0] > 0,
+      [p, o] = turn ? [b, a] : [a, b];
+    m.quad([p[0], lo, p[1]], [o[0], lo, o[1]], [o[0], hi, o[1]], [p[0], hi, p[1]], col, MAT.bare);
+  };
+  const level = (h: number) => Math.floor(h / STEP + 1e-6);
+  const field = (tri: P[]) => {
+    if (Math.min(...tri.map((p) => p[2])) < least) return;
+    for (let k = level(Math.min(...tri.map((p) => p[2]))); k * STEP < Math.max(...tri.map((p) => p[2])); k++) {
+      const lo = k * STEP,
+        y = lo + STEP - base,
+        part = cut(cut(tri, lo, true), lo + STEP, false);
+      if (part.length < 3) continue;
+      const luck = (Math.sin(k * 12.9898) * 43758.5453) % 1,
+        wet = Math.abs(luck) < water,
+        [top, side] = rice[Math.floor(Math.abs(luck * 7.3) * rice.length) % rice.length],
+        up = wet ? y - 0.045 : y; // the water lies below the edge of the field, and the rice stands up to it
+      for (let i = 1; i < part.length - 1; i++) {
+        const [a, b, c] = [part[0], part[i], part[i + 1]],
+          turn = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0;
+        m.tri(
+          ...([a, turn ? b : c, turn ? c : b].map((p) => [p[0], up, p[1]]) as [V3, V3, V3]),
+          wet ? WET : top,
+          wet ? MAT.water : MAT.bare,
+        );
+      }
+      const rim = part.filter((p) => p[2] === lo);
+      if (rim.length !== 2) continue;
+      const high = part.reduce((s, p) => (p[2] > s[2] ? p : s)),
+        out: V2 = [rim[0][0] - high[0], rim[0][1] - high[1]];
+      wall(rim[0], rim[1], y - STEP - 0.05, y - 0.05, out, '#7a5a34');
+      if (wet) m.bar([rim[0][0], y - 0.035, rim[0][1]], [rim[1][0], y - 0.035, rim[1][1]], 0.035, '#8a7a3e', MAT.bare);
+      else wall(rim[0], rim[1], y - 0.05, y, out, side);
+    }
+  };
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N; j++) {
+      const [a, b, c, d] = [
+        at(i / N, j / N),
+        at((i + 1) / N, j / N),
+        at((i + 1) / N, (j + 1) / N),
+        at(i / N, (j + 1) / N),
+      ];
+      field([a, b, c]);
+      field([a, c, d]);
+    }
+  // where the next plot has no steps of its own, this one ends in a bank
+  for (let s = 0; s < 4; s++)
+    for (let i = 0; i < N; i++) {
+      const on = (f: number) =>
+          at(
+            ...([
+              [f, 0],
+              [1, f],
+              [1 - f, 1],
+              [0, 1 - f],
+            ][s] as V2),
+          ),
+        [a, b] = [on(i / N), on((i + 1) / N)],
+        h = (a[2] + b[2]) / 2;
+      if (Math.min(a[2], b[2]) < least) continue;
+      wall(a, b, h - 0.16 - base, (level(h) + 1) * STEP - base, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], MUD);
+    }
+  // here and there a hut to keep an eye on the birds from
+  if (!ctx.spring && !ctx.first && q() < 0.6) {
+    const [x, z, h] = at(0.35 + q() * 0.3, 0.35 + q() * 0.3);
+    m.at(
+      x,
+      (level(h) + 1) * STEP - base,
+      z,
+      () => {
+        for (const s of [-1, 1])
+          for (const e of [-1, 1]) m.bar([s * 0.09, -0.1, e * 0.07], [s * 0.09, 0.22, e * 0.07], 0.022, WOOD, MAT.bare);
+        m.box(0, 0.09, 0, 0.24, 0.02, 0.19, CANE, MAT.bare);
+        m.box(0, 0.11, -0.07, 0.2, 0.11, 0.015, '#a9793f', MAT.bare);
+        roof(m, 0.36, 0.3, 0.21, 0.13, { col: '#b8923f', curl: 0, hip: 0.1, n: 6 });
+      },
+      { ry: ctx.aim.ry },
+    );
   }
   ctx.top = 0.3;
 }
@@ -1715,6 +2039,154 @@ export function buffalo(m: Builder) {
       p = n;
     }
     m.gem(s * 0.085, 0.43, 0.51, 0.016, '#1c1818', MAT.bare);
+  }
+}
+// Who goes along the road: a buffalo cart with a family in it, or with rice; a handcart; a bicycle; and a shoulder pole, with fruit or with rice.
+// Each stands on y = 0 and goes towards +z.
+export const GOERS = ['family', 'harvest', 'handcart', 'bicycle', 'fruit', 'sheaves'] as const;
+export type Goer = (typeof GOERS)[number];
+export function traveller(m: Builder, r: Rand, who: Goer) {
+  const k = GOERS.indexOf(who);
+  const wheel = (x: number, y: number, z: number, R: number, spokes: number, col: Colour, w = 0.03) => {
+    for (let i = 0; i < 14; i++) {
+      const [a, b] = [(i / 14) * TAU, ((i + 1) / 14) * TAU];
+      m.bar(
+        [x, y + Math.sin(a) * R, z + Math.cos(a) * R],
+        [x, y + Math.sin(b) * R, z + Math.cos(b) * R],
+        w,
+        col,
+        MAT.bare,
+      );
+    }
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * TAU;
+      m.bar([x, y, z], [x, y + Math.sin(a) * R, z + Math.cos(a) * R], w * 0.6, col, MAT.bare);
+    }
+  };
+  if (k < 2) {
+    m.at(0, 0, 0.72, () => {
+      buffalo(m);
+      m.bar([-0.3, 0.57, 0.17], [0.3, 0.57, 0.17], 0.05, WOOD, MAT.bare); // the yoke
+    });
+    m.at(0, 0, -0.42, () => {
+      for (const s of [-1, 1]) {
+        wheel(s * 0.35, 0.23, -0.05, 0.22, 8, '#6b432c', 0.042);
+        m.bar([s * 0.26, 0.3, -0.45], [s * 0.27, 0.54, 1.28], 0.04, '#8a5a34', MAT.bare); // the shafts, as far as the yoke
+        for (const z of [-0.42, -0.05, 0.32]) m.bar([s * 0.29, 0.3, z], [s * 0.33, 0.52, z], 0.03, CANE, MAT.bare);
+        m.bar([s * 0.33, 0.52, -0.44], [s * 0.33, 0.52, 0.34], 0.032, CANE, MAT.bare);
+      }
+      m.bar([-0.35, 0.23, -0.05], [0.35, 0.23, -0.05], 0.045, '#5a3a26', MAT.bare);
+      m.box(0, 0.28, -0.05, 0.6, 0.05, 0.84, '#a9793f', MAT.bare);
+      m.at(-0.1, 0.33, 0.24, () => villager(m, r, { hat: true }), { s: 0.86 });
+      if (k) {
+        for (let i = 0; i < 14; i++)
+          m.at((i % 3) * 0.17 - 0.17, 0.33 + Math.floor(i / 9) * 0.13, -0.38 + (Math.floor(i / 3) % 3) * 0.17, () =>
+            m.cyl(0, 0, 0, 0.09, 0.07, 0.16, 7, i % 2 ? '#f3c94c' : '#dba12a', MAT.bare),
+          );
+        return;
+      }
+      m.at(0.13, 0.33, 0.0, () => villager(m, r, { hat: false }), { s: 0.66, ry: 0.5 });
+      tree(m, r, 0.08, -0.32, 0.5, { y: 0.3, leaf: PINK, dots: '#fff4e0' });
+      for (let i = 0; i < 3; i++)
+        m.ball(-0.18 + (i % 2) * 0.13, 0.39, -0.3 + i * 0.11, 0.085, '#d9c08a', MAT.bare, 0, 7, 0.9);
+    });
+    return;
+  }
+  if (k === 2) {
+    // pulled by hand
+    for (const s of [-1, 1]) {
+      wheel(s * 0.27, 0.17, -0.16, 0.16, 6, '#4a4340', 0.032);
+      m.bar([s * 0.19, 0.24, -0.45], [s * 0.14, 0.27, 0.42], 0.03, CANE, MAT.bare);
+    }
+    m.bar([-0.14, 0.27, 0.42], [0.14, 0.27, 0.42], 0.03, CANE, MAT.bare);
+    m.box(0, 0.22, -0.18, 0.44, 0.04, 0.56, '#a9793f', MAT.bare);
+    for (const s of [-1, 1]) m.box(s * 0.21, 0.26, -0.18, 0.02, 0.12, 0.56, '#8f6434', MAT.bare);
+    for (let i = 0; i < 9; i++)
+      m.box(
+        (i % 3) * 0.12 - 0.12,
+        0.26 + (i > 5 ? 0.09 : 0),
+        -0.36 + (Math.floor(i / 3) % 2) * 0.16,
+        0.1,
+        0.085,
+        0.13,
+        i % 2 ? '#4f8d4a' : '#5d9a44',
+        MAT.bare,
+      ); // bánh chưng
+    pot(m, r, 0, -0.02, '#f6a82a');
+    m.at(0, 0, 0.34, () => villager(m, r, { hat: true }), { rx: 0.16 });
+    return;
+  }
+  if (k === 3) {
+    // a bicycle with the whole flower market behind the saddle
+    for (const z of [-0.27, 0.27]) wheel(0, 0.15, z, 0.14, 6, '#3a3538', 0.02);
+    for (const [a, b] of [
+      [
+        [0, 0.15, -0.27],
+        [0, 0.34, -0.08],
+      ],
+      [
+        [0, 0.15, -0.27],
+        [0, 0.17, 0],
+      ],
+      [
+        [0, 0.17, 0],
+        [0, 0.34, -0.08],
+      ],
+      [
+        [0, 0.17, 0],
+        [0, 0.34, 0.2],
+      ],
+      [
+        [0, 0.15, 0.27],
+        [0, 0.42, 0.19],
+      ],
+      [
+        [-0.11, 0.42, 0.17],
+        [0.11, 0.42, 0.17],
+      ],
+    ] as [V3, V3][])
+      m.bar(a, b, 0.022, '#2f6f8f', MAT.bare);
+    m.at(0, 0.25, -0.05, () => villager(m, r, { hat: true, arms: 0.4 }), { rx: 0.1 });
+    for (const s of [-1, 1]) {
+      m.cyl(s * 0.15, 0.14, -0.29, 0.09, 0.12, 0.16, 8, '#c9a05a', MAT.bare);
+      for (let i = 0; i < 9; i++)
+        m.ball(
+          s * 0.15 + (r() - 0.5) * 0.2,
+          0.34 + r() * 0.12,
+          -0.29 + (r() - 0.5) * 0.2,
+          0.045,
+          pick(r, ['#ffd44a', PINK, '#ff7a3a', '#ffffff']),
+          MAT.bare,
+          0,
+          6,
+        );
+    }
+    return;
+  }
+  // a shoulder pole, and a basket at either end of it
+  villager(m, r, { hat: true });
+  m.bar([0.05, 0.34, -0.42], [0.05, 0.37, 0], 0.024, CANE, MAT.bare);
+  m.bar([0.05, 0.37, 0], [0.05, 0.34, 0.42], 0.024, CANE, MAT.bare);
+  for (const z of [-0.4, 0.4]) {
+    for (const s of [-1, 1]) m.bar([0.05, 0.34, z], [0.05 + s * 0.1, 0.13, z], 0.008, DARK, MAT.bare);
+    m.cyl(0.05, 0.06, z, 0.08, 0.13, 0.08, 9, '#c9a05a', MAT.bare);
+    if (k === 5) {
+      m.cyl(0.05, 0.13, z, 0.06, 0.13, 0.17, 8, '#f3c94c', MAT.bare);
+      continue;
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      m.ball(
+        0.05 + Math.cos(a) * 0.06,
+        0.16,
+        z + Math.sin(a) * 0.06,
+        0.042,
+        z > 0 ? '#f6a82a' : '#7fae45',
+        MAT.bare,
+        0,
+        6,
+      );
+    }
   }
 }
 export function stork(m: Builder) {

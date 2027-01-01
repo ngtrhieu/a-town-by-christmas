@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Town, dream, WONDERS } from '../src/town.ts';
-import { VILLAGE, MIXES, WHY, VWONDERS, doings, hourOf, call, nameOf } from '../src/village.ts';
+import { VILLAGE, roads, stroll, walks, MIXES, WHY, VWONDERS, doings, hourOf, call, nameOf } from '../src/village.ts';
 import { VHINTS, VILLAGE_VOICE } from '../src/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/link.ts';
 import { VREACT, VINDOORS } from '../src/villagelife.ts';
@@ -10,6 +10,8 @@ import { ways, ideas } from '../src/words.ts';
 import * as song from '../src/song.ts';
 import { MODELS } from '../src/models.ts';
 import '../src/villagemodels.ts';
+import { Builder, MAT } from '../src/mesh.ts';
+import { rng } from '../src/grid.ts';
 
 const [HOUSE, TREE, PADDY, LANTERN, ROAD] = [0, 1, 2, 3, 4],
   village = (seed, taps = []) => new Town(seed, taps, VILLAGE, 0),
@@ -245,4 +247,84 @@ test('the village plays Xuân Đã Về: a bar for every hour, two beats each, a
     song.tune('christmas');
   }
   assert.deepEqual({ bars: song.BARS, cuts: song.CUTS, bar: song.BAR }, carol);
+});
+
+test('the road is a dirt road: carts on it, and nothing about a train in any language', () => {
+  const said = JSON.stringify([VILLAGE_VOICE.lines, VILLAGE_VOICE.quips]).replaceAll('"train":', '');
+  assert.doesNotMatch(said, /\btrains?\b|railway|\btàu\b|火车|列车|choo choo/i);
+  const town = dream(3, VILLAGE);
+  for (const l of ['en', 'zh', 'vi'])
+    for (const s of ideas(town, l)) assert.doesNotMatch(s, /\btrains?\b|\btàu\b|火车|列车/i, s);
+});
+
+test('rice on the hill is cut into level steps, which run on from one plot to the next', () => {
+  const town = new Town(7, [], VILLAGE),
+    SIZE = 1.17;
+  const tops = town.land.peaks.map((i) => {
+    const g = town.grid[i],
+      base = town.land.h[i],
+      b = new Builder();
+    MODELS.vterrace(b, {
+      q: rng(i),
+      poly: g.poly.map((p) => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]),
+      spring: i === town.land.source,
+      first: true,
+      place: [g.c[0] / SIZE, g.c[1] / SIZE, base / SIZE],
+      ground: (x, z) => (town.land.at(g.c[0] + x * SIZE, g.c[1] + z * SIZE) - base) / SIZE,
+    });
+    // what is green or wet, and lies flat and faces up, is field: how high is each, from the foot of the hill?
+    const levels = new Set();
+    for (let k = 0; k < b.d.length; k += 11 * 3) {
+      const y = [0, 1, 2].map((v) => b.d[k + v * 11 + 1]),
+        wet = b.d[k + 9] === MAT.water,
+        flat = b.d[k + 4] > 0.999 && Math.max(...y) - Math.min(...y) < 1e-6;
+      if (flat && (wet || b.d[k + 7] > b.d[k + 6]))
+        levels.add(((y[0] + (wet ? 0.045 : 0) + base / SIZE) / 0.12).toFixed(3));
+    }
+    return levels;
+  });
+  for (const levels of tops) assert.ok(levels.size > 0);
+  assert.ok(
+    tops.some((levels) => levels.size > 4),
+    'a hillside of one or two steps is no ruộng bậc thang',
+  );
+  for (const l of tops.flatMap((levels) => [...levels]))
+    assert.ok(Math.abs(l - Math.round(l)) < 0.01, `a step at ${l}`);
+});
+
+test('one plot of road is a road already, and it turns towards what is next door', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const town = village(seed),
+      i = find(town, 'flat', (k) => town.grid[k].near.every((j) => j >= 0 && town.land.kind[j] === 'flat'));
+    town.place(i, ROAD);
+    assert.equal(roads(town).get(i).sides.length, 2);
+    for (const s of [0, 1, 2, 3]) {
+      const next = village(seed, town.taps);
+      next.place(next.grid[i].near[s], HOUSE);
+      assert.ok(roads(next).get(i).sides.includes(s), `seed ${seed}: the road goes past the house at ${s}`);
+    }
+    const [walk] = walks(town),
+      { at, length } = stroll(walk.pts);
+    let [x, z] = at(0);
+    for (let s = 0; s <= length; s += 0.05) {
+      const [u, v] = at(s);
+      assert.ok(Math.hypot(u - x, v - z) < 0.12, `seed ${seed}: a jump at ${s}`);
+      [x, z] = [u, v];
+    }
+  }
+});
+
+test('roads side by side join, whatever their number, and everybody can walk them', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const town = dream(seed, VILLAGE),
+      track = town.look.track;
+    for (const [i, t] of track) {
+      assert.ok(t.sides.length >= 2 && new Set(t.sides).size === t.sides.length, `seed ${seed}, plot ${i}: ${t.sides}`);
+      for (const s of t.sides) assert.ok(t.pairs.some((p) => p.includes(s)));
+    }
+    const all = walks(town);
+    assert.ok(all.length > 0);
+    for (const { pts } of all) assert.ok(pts.flat().every(Number.isFinite));
+    assert.deepEqual(town.look.lines, []);
+  }
 });

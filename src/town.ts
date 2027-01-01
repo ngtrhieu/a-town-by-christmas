@@ -500,10 +500,15 @@ export function dream(seed: number, edition = LATEST) {
       a = spare.find((i) => grid[i].near.filter((j) => spare.includes(j)).length > 1) ?? spare[0],
       b = beside(a) ?? spare[1],
       c = beside(a, [b]) ?? spare[2],
-      gate = line.find((i) => i !== halt && land.kind[i] === 'flat');
+      gate = line.find((i) => i !== halt && land.kind[i] === 'flat'),
+      home = beside(halt, [a, b, c]); // somebody to come home to, next door to where the cart stops
     line.push(a, b, c);
     todo.unshift([a, 0], [a, 0], [a, 0], [a, 1], [b, 2], [c, 3], [c, 2]);
     if (gate !== undefined) todo.push([gate, RAIL]);
+    if (home !== undefined) {
+      line.push(home);
+      todo.push([home, 0]);
+    }
   } else if (edition > 4) {
     const low = line.filter((i) => land.kind[i] === 'river' || i !== halt),
       k = Math.floor(r() * Math.max(1, low.length - 3)),

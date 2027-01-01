@@ -98,15 +98,10 @@ const LINES: Record<string, Three> = {
     '到处都是平地，正好种稻子。',
     'Chỗ nào cũng là đồng bằng, tha hồ cấy lúa.',
   ],
-  'A road from edge to edge brings a train, and the train brings people home.': [
-    'A road from edge to edge brings a train, and the train brings people home.',
-    '把路从一边铺到另一边，就会有火车送人回家过年。',
-    'Nối đường từ rìa này sang rìa kia là có tàu chở người về quê ăn Tết.',
-  ],
-  'A road from the edge to the foot of the hill brings a train, and the train brings people home.': [
-    'A road from the edge to the foot of the hill brings a train, and the train brings people home.',
-    '把路从边上铺到山脚，就会有火车送人回家过年。',
-    'Nối đường từ rìa vào tới chân đồi là có tàu chở người về quê ăn Tết.',
+  'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.': [
+    'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
+    '路铺在哪儿都行，一块也好，十块也好。谁会从路上来，要看旁边有什么。',
+    'Đường làm ở đâu cũng được, một ô hay mười ô đều có người đi. Ai đi qua là tuỳ bên đường có gì.',
   ],
   'Put two lanterns side by side, and the second becomes something to go with the first. Peach trees and Tết poles do the same.':
     [
@@ -338,10 +333,10 @@ const LINES: Record<string, Three> = {
     'Đào ruộng sâu thành ao, rồi thả đèn xuống.',
   ],
   'Coming Home': ['Coming Home', '回家过年', 'Về quê ăn Tết'],
-  'Take the road from one end of the world to the other, with a house on the way.': [
-    'Take the road from one end of the world to the other, with a house on the way.',
-    '把路从世界的这头铺到那头，中途要经过一座房子。',
-    'Nối đường từ đầu này tới đầu kia thế giới, giữa đường có một ngôi nhà.',
+  'Build beside the road, next door to somebody’s house. That is where they get down.': [
+    'Build beside the road, next door to somebody’s house. That is where they get down.',
+    '在路边建一座，旁边得有人家。回家的人就在那儿下车。',
+    'Dựng quán bên đường, sát vách nhà ai đó. Người đi xa về sẽ xuống xe ở đó.',
   ],
   'The Village Gate': ['The Village Gate', '村口牌坊', 'Cổng làng'],
   'Road upon road. Everybody comes in this way.': [
@@ -408,7 +403,7 @@ const WAYS: Record<Lang, (name: string) => string[]> = {
     'the seat nearest the sticky rice\nby buffalo',
     'the kitchen, where the noise is\nby bicycle, mind the peach',
     `three fields over from ${name}\nby kite`,
-    'the last seat on the night train\nhold on to this',
+    'the last seat on the cart home\nhold on to this',
     'whoever is still awake\nby lantern',
     'the door with the new red paper\nknock loudly',
     'under the kumquat tree\nmind the envelopes',
@@ -420,7 +415,7 @@ const WAYS: Record<Lang, (name: string) => string[]> = {
     '离饺子最近的座位\n骑水牛送到',
     '最热闹的那间厨房\n闻着香味就到了',
     `${name}往东三块田\n放风筝捎去`,
-    '回家的最后一班火车\n靠窗的座位',
+    '回家的最后一辆牛车\n给你留了个座',
     '还在守岁的那个人\n提着灯笼送',
     '贴着新春联的那扇门\n请大声敲',
     '金桔树下\n小心红包',
@@ -432,7 +427,7 @@ const WAYS: Record<Lang, (name: string) => string[]> = {
     'chỗ ngồi gần nồi bánh chưng nhất\ngửi theo lưng trâu',
     'gian bếp ồn ào nhất nhà\ncứ theo mùi thịt kho mà tới',
     `cách ${name} ba thửa ruộng\ngửi theo cánh diều`,
-    'chuyến tàu cuối về quê\nghế cạnh cửa sổ',
+    'chuyến xe trâu cuối về làng\ncòn đúng một chỗ',
     'người còn thức canh nồi bánh\ncầm đèn lồng đi giao',
     'cánh cửa mới dán câu đối đỏ\ngõ thật to vào',
     'dưới gốc quất\ncoi chừng rụng lì xì',
@@ -456,7 +451,7 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     ],
     {
       crowd: `All ${souls} of us in ${name} wish you a happy New Year. We did practise saying it together.`,
-      train: `The last train into ${name} is running late. It is waiting for you.`,
+      train: `The last cart to ${name} has not left yet. It is waiting for you.`,
       fire: 'The bánh chưng has been on since last night. The first one out of the pot is yours.',
       market: 'I went to the market for one peach branch and came home with a village.',
       peach: 'The peach came out this morning, exactly on time. It must have known you would look.',
@@ -479,7 +474,7 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     ],
     {
       crowd: `${name}全村 ${souls} 口人一起给你拜年，吵是吵了点，心意是真的。`,
-      train: `开往${name}的最后一班车晚点了，它在等你。`,
+      train: `去${name}的最后一辆牛车还没走，它在等你。`,
       fire: '年粽从昨晚煮到现在，第一个出锅的给你留着。',
       market: '本来只想去集市买一枝桃花，结果带回来一座村子。',
       peach: '桃花今天早上开了，不早不晚，像是知道你会来看。',
@@ -502,7 +497,7 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     ],
     {
       crowd: `Cả ${souls} người ở ${name} cùng chúc Tết bạn. Hơi ồn nhưng mà thật lòng!`,
-      train: `Chuyến tàu cuối về ${name} đang trễ giờ. Tàu chờ bạn đó.`,
+      train: `Chuyến xe trâu cuối về ${name} còn chưa đi. Xe chờ bạn đó.`,
       fire: 'Nồi bánh chưng sôi từ đêm qua tới giờ. Cái vớt ra đầu tiên để phần bạn.',
       market: 'Đi chợ Tết định mua mỗi cành đào, ai ngờ mang về cả ngôi làng.',
       peach: 'Đào vừa nở sáng nay, đúng hẹn ghê. Chắc nó biết bạn sẽ ghé xem.',
@@ -606,8 +601,8 @@ const QUIPS: Record<Lang, Record<string, string[]>> = {
     incense: ['For the ancestors.', 'Peace this year.', 'Shh.', 'One stick each.'],
     bang: ['Cover your ears!', 'Bang!', 'Again!', 'Stand back!'],
     show: ['Look, a dragon!', 'How do they do it?', 'I got splashed!', 'Shh, it is starting!'],
-    wait: ['Is that the train?', 'They said eight!', 'I can see it!', 'Home at last!'],
-    train: ['Choo choo!', 'Everybody home!', 'Mind the peach tree!'],
+    wait: ['Is that the cart?', 'They said by noon!', 'I can see it!', 'Home at last!'],
+    train: ['Mind the peach tree!', 'Everybody home!', 'Hold on tight!'],
     swing: ['Higher!', 'My turn!', 'I can see the river!', 'Whee!'],
     shake: ['Whoa!', 'Hold the pot!', 'My hat!', 'Mind the lanterns!'],
     home: ['Come in, come in!', 'Shoes off, please!', 'Have some tea!', 'Who is it?'],
@@ -632,8 +627,8 @@ const QUIPS: Record<Lang, Record<string, string[]>> = {
     incense: ['敬祖先。', '保佑平安。', '嘘。', '一人一支。'],
     bang: ['捂好耳朵！', '啪！', '再来一个！', '站远点！'],
     show: ['看，是龙！', '怎么做到的？', '溅我一身水！', '嘘，开始了！'],
-    wait: ['是那趟车吗？', '不是说八点吗！', '我看见啦！', '终于到家了！'],
-    train: ['呜呜！', '都回家啦！', '小心桃花！'],
+    wait: ['是那辆牛车吗？', '不是说中午到吗！', '我看见啦！', '终于到家了！'],
+    train: ['小心桃花！', '都回家啦！', '坐稳喽！'],
     swing: ['再高点！', '轮到我了！', '看见河了！', '哇！'],
     shake: ['哇啊！', '扶住锅！', '我的斗笠！', '小心灯笼！'],
     home: ['快进来！', '请换鞋！', '喝杯茶！', '谁呀？'],
@@ -671,8 +666,8 @@ const QUIPS: Record<Lang, Record<string, string[]>> = {
     incense: ['Kính ông bà.', 'Cầu bình an.', 'Suỵt.', 'Mỗi người một nén.'],
     bang: ['Bịt tai lại!', 'Đùng!', 'Nữa đi!', 'Lùi ra nào!'],
     show: ['Rồng kìa!', 'Sao hay vậy ta?', 'Ướt hết rồi!', 'Suỵt, bắt đầu rồi!'],
-    wait: ['Tàu tới chưa?', 'Hẹn tám giờ mà!', 'Thấy rồi kìa!', 'Về tới nhà rồi!'],
-    train: ['Tu tu!', 'Về nhà thôi!', 'Coi chừng cành đào!'],
+    wait: ['Xe tới chưa?', 'Hẹn trưa tới mà!', 'Thấy rồi kìa!', 'Về tới nhà rồi!'],
+    train: ['Coi chừng cành đào!', 'Về nhà thôi!', 'Ngồi cho chắc nha!'],
     swing: ['Cao nữa!', 'Tới lượt mình!', 'Thấy sông kìa!', 'Ú hu!'],
     shake: ['Ối!', 'Giữ nồi bánh!', 'Cái nón của tôi!', 'Coi chừng đèn!'],
     home: ['Vào đi, vào đi!', 'Bỏ dép ngoài nha!', 'Uống miếng trà!', 'Ai đó?'],
@@ -692,10 +687,7 @@ export const VHINTS: Record<number, string | ((land: Town['land']) => string)> =
       : river
         ? 'The river turns everything into something else.'
         : 'Level fields from side to side. Plenty of room for rice.',
-  5: ({ peaks }) =>
-    peaks.length
-      ? 'A road from the edge to the foot of the hill brings a train, and the train brings people home.'
-      : 'A road from edge to edge brings a train, and the train brings people home.',
+  5: 'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
   8: 'Pinch or scroll to lean in. You can hear them.',
   11: 'Tap your material again to empty your hand, then touch things.',
   14: 'Put two lanterns side by side, and the second becomes something to go with the first. Peach trees and Tết poles do the same.',

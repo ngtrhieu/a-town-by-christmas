@@ -33,6 +33,7 @@ export interface Ctx {
   back: boolean;
   down: number;
   aim: { ry: number };
+  place: V3; // where the plot is in the world, and how high, by the same measure as the model
   ground: (x: number, z: number) => number;
   free: (x: number, z: number, r?: number) => boolean;
   lift: (k: number, f: number) => number;
