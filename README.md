@@ -139,9 +139,9 @@ npm start          # http://localhost:4224
 npm run typecheck  # the types
 npm run lint       # likely mistakes (oxlint)
 npm run format     # lays the code out (Prettier)
-npm test           # the rules, the land, the railway, the links and the song
+npm test           # the rules, the land, the railway, the links, the song and every feature of the game
 npm run check      # builds the site into _site/: every file the page loads is there, and every module loads
-npm run test:e2e   # a real browser builds a town, makes the link and opens it (npx playwright install chromium first)
+npm run test:e2e   # a real browser builds a town, sends it and opens it (npx playwright install chromium first)
 ```
 
 ## How a change reaches players

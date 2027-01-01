@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { save, recall, forget, keeping, read } from '../src/keep.ts';
 import { encode } from '../src/link.ts';
 import { Town, dream, LATEST } from '../src/town.ts';
-import { DROPPED } from '../e2e/dropped.mjs';
+import { DROPPED } from '../tools/dropped.mjs';
 import { DEFAULT_WAY } from '../src/words.ts';
 
 const shelf = new Map();

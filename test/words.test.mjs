@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Town, WONDERS, dream } from '../src/town.ts';
 import { encode, decode, openLink } from '../src/link.ts';
 import { DEFAULT_WAY, ways } from '../src/words.ts';
-import { DROPPED } from '../e2e/dropped.mjs';
+import { DROPPED } from '../tools/dropped.mjs';
 
 test('a town, its name and its message survive the link', () => {
   const town = dream(4242),
