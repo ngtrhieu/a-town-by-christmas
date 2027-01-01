@@ -47,60 +47,99 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
   flat: {
     '': ['vhouse', 'vbamboo', 'vpaddy', 'vlantern', 'rail'],
     vhouse: ['+', 'vgarden', 'vmarket', 'vred', 'station'],
-    vdinh: [YARD, 'vbanyan', YARD, YARD, AROUND],
-    vbanyan: [YARD, ROOTS, YARD, YARD, AROUND],
-    vgarden: [YARD, ROOTS, YARD, 'vred', AROUND],
-    vmarket: [YARD, YARD, YARD, YARD, AROUND],
-    vred: [YARD, 'vgarden', 'vmarket', BRIGHT, AROUND],
+    vdinh: [YARD, 'vbanyan', 'vwrestle', 'vstage', 'vchess'],
+    vbanyan: [YARD, ROOTS, 'vwrestle', 'vstage', 'vchess'],
+    vgarden: [YARD, 'vsilk', 'vmarket', 'vred', AROUND],
+    vmarket: ['vprints', 'vflowermarket', 'vricepaper', 'vnightmarket', AROUND],
+    vred: ['vprints', 'vscholar', 'vmarket', BRIGHT, AROUND],
     vbamboo: ['vteahouse', 'vpeach', 'vbuffalo', 'vneu', 'vavenue'],
-    vteahouse: [YARD, YARD, YARD, YARD, AROUND],
-    vpeach: ['vgarden', 'vkumquat', ROOTS, 'vbuds', 'vavenue'],
-    vkumquat: ['vgarden', ROOTS, ROOTS, 'vbuds', AROUND],
-    vbuds: [ROOTS, ROOTS, ROOTS, BRIGHT, AROUND],
-    vbuffalo: [ROOTS, ROOTS, ROOTS, ROOTS, AROUND],
-    vneu: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
+    vteahouse: [YARD, 'vgarden', 'vricepaper', 'vbaichoi', 'station'],
+    vpeach: ['vgarden', 'vkumquat', 'vflowermarket', 'vbuds', 'vavenue'],
+    vkumquat: ['vgarden', ROOTS, 'vflowermarket', 'vbuds', AROUND],
+    vbuds: ['vscholar', ROOTS, ROOTS, BRIGHT, AROUND],
+    vbuffalo: [ROOTS, ROOTS, 'vplough', ROOTS, 'vavenue'],
+    vneu: ['vlion', 'vincense', 'vbanhchung', BRIGHT, AROUND],
     vpaddy: ['vducks', 'vlotus', 'vpond', 'vpuppets', 'vcauseway'],
-    vpond: ['vpuppets', 'vlotus', 'vwell', 'vwish', SINK],
-    vducks: [WET, WET, WET, WET, SINK],
-    vlotus: [WET, WET, WET, 'vwish', SINK],
-    vpuppets: [WET, WET, WET, WET, SINK],
-    vwish: [WET, WET, WET, BRIGHT, SINK],
-    vwell: [WET, WET, WET, WET, AROUND],
+    vpond: ['vkiln', 'vlotus', 'vwell', 'vwish', SINK],
+    vducks: ['vkiln', 'vstorks', 'vwell', 'vpuppets', SINK],
+    vlotus: ['vonepillar', 'vstorks', WET, 'vwish', SINK],
+    vpuppets: ['vstage', 'vlotus', WET, 'vwish', SINK],
+    vwish: ['vonepillar', WET, WET, BRIGHT, SINK],
+    vwell: ['vteahouse', 'vgarden', WET, 'vwish', AROUND],
     vlantern: ['vpagoda', 'vneu', 'vbanhchung', '+', 'vlightroad'],
-    vgoat: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
-    vpagoda: [YARD, YARD, YARD, YARD, AROUND],
-    vbanhchung: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
+    vgoat: ['vlion', BRIGHT, 'vbanhchung', 'vdragon', AROUND],
+    vpagoda: ['vtower', YARD, 'vonepillar', 'vbell', AROUND],
+    vbanhchung: ['vkiln', BRIGHT, 'vricepaper', BRIGHT, AROUND],
     rail: ['station', 'vavenue', 'vcauseway', 'vlightroad', 'vgate'],
-    station: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
-    vavenue: [ROADSIDE, ROADSIDE, ROADSIDE, 'vlightroad', ROADSIDE],
-    vcauseway: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
-    vlightroad: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
+    station: [ROADSIDE, ROADSIDE, 'vpho', 'vlightroad', 'vbus'],
+    vavenue: ['station', ROADSIDE, 'vcauseway', 'vlightroad', 'vgate'],
+    vcauseway: ['station', ROADSIDE, ROADSIDE, 'vlightroad', SINK],
+    vlightroad: [ROADSIDE, ROADSIDE, ROADSIDE, BRIGHT, 'vgate'],
     vgate: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
+    vpho: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
+    vbus: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
+    vwrestle: [YARD, YARD, YARD, YARD, AROUND],
+    vstage: [YARD, YARD, YARD, YARD, AROUND],
+    vchess: [YARD, YARD, YARD, YARD, AROUND],
+    vprints: [YARD, YARD, YARD, YARD, AROUND],
+    vflowermarket: [YARD, YARD, YARD, YARD, AROUND],
+    vricepaper: [YARD, YARD, YARD, YARD, AROUND],
+    vnightmarket: [YARD, YARD, YARD, YARD, AROUND],
+    vscholar: [YARD, YARD, YARD, YARD, AROUND],
+    vsilk: [YARD, YARD, YARD, YARD, AROUND],
+    vbaichoi: [YARD, YARD, YARD, YARD, AROUND],
+    vincense: [YARD, YARD, YARD, YARD, AROUND],
+    vkiln: [YARD, YARD, YARD, YARD, AROUND],
+    vtower: [YARD, YARD, YARD, YARD, AROUND],
+    vbell: [YARD, YARD, YARD, YARD, AROUND],
+    vplough: [ROOTS, ROOTS, ROOTS, ROOTS, AROUND],
+    vlion: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
+    vdragon: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
+    vonepillar: [WET, WET, WET, WET, SINK],
+    vstorks: [WET, WET, WET, WET, SINK],
   },
   peak: {
     '': ['vhillhouse', 'vhillwood', 'vterrace', 'vsteps', CLIMB],
-    vhillhouse: [HILL, 'vtea', 'vtea', 'vhilltemple', CLIMB],
-    vhillwood: ['vtea', HILL, 'vterrace', 'vsteps', CLIMB],
-    vterrace: ['vtea', 'vtea', 'vgolden', HILL, CLIMB],
-    vsteps: ['vhilltemple', HILL, HILL, 'vhilltemple', CLIMB],
-    vgolden: [HILL, HILL, HILL, HILL, CLIMB],
-    vtea: [HILL, HILL, HILL, HILL, CLIMB],
+    vhillhouse: ['vcloud', 'vtea', 'vtea', 'vhilltemple', CLIMB],
+    vhillwood: ['vrong', HILL, 'vterrace', 'vsteps', CLIMB],
+    vterrace: ['vtea', 'vtea', 'vgolden', 'vnemcon', CLIMB],
+    vsteps: ['vhilltemple', HILL, 'vterrace', 'vhilltemple', CLIMB],
+    vgolden: ['vcloud', 'vtea', HILL, 'vnemcon', CLIMB],
+    vtea: ['vcloud', HILL, HILL, HILL, CLIMB],
     vhilltemple: [HILL, HILL, HILL, HILL, CLIMB],
+    vcloud: [HILL, HILL, HILL, HILL, CLIMB],
+    vrong: [HILL, HILL, HILL, HILL, CLIMB],
+    vnemcon: [HILL, HILL, HILL, HILL, CLIMB],
   },
   river: {
     '': ['vstilts', 'vbamboobridge', 'vnets', 'vriverlanterns', 'trestle'],
-    vstilts: ['vfloating', RIVER, 'vfloating', 'vdragonboat', SPAN],
-    vbamboobridge: ['vtiledbridge', 'vtiledbridge', RIVER, 'vtiledbridge', SPAN],
-    vnets: ['vfloating', RIVER, 'vfloating', 'vriverlanterns', SPAN],
-    vriverlanterns: ['vdragonboat', RIVER, RIVER, 'vdragonboat', SPAN],
-    vfloating: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vstilts: ['vfloating', 'vbaskets', 'vfloating', 'vdragonboat', SPAN],
+    vbamboobridge: ['vtiledbridge', 'vmonkeybridge', 'vwaterwheel', 'vtiledbridge', SPAN],
+    vnets: ['vfloating', 'vbaskets', 'vfloating', 'vriverlanterns', SPAN],
+    vriverlanterns: ['vdragonboat', RIVER, 'vcarp', 'vdragonboat', SPAN],
+    vfloating: [RIVER, 'vbaskets', RIVER, RIVER, SPAN],
     vtiledbridge: [RIVER, RIVER, RIVER, RIVER, SPAN],
-    vdragonboat: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vdragonboat: [RIVER, RIVER, RIVER, 'vrace', SPAN],
+    vmonkeybridge: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vwaterwheel: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vbaskets: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vcarp: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vrace: [RIVER, RIVER, RIVER, RIVER, SPAN],
     trestle: [TRACK, TRACK, TRACK, TRACK, TRACK],
   },
 };
 const STACK: Record<string, [most: number, then: string]> = { vhouse: [2, 'vdinh'], vlantern: [2, 'vgoat'] };
-export const ROADS = new Set(['rail', 'station', 'vavenue', 'vcauseway', 'vlightroad', 'vgate', 'trestle']);
+export const ROADS = new Set([
+  'rail',
+  'station',
+  'vpho',
+  'vbus',
+  'vavenue',
+  'vcauseway',
+  'vlightroad',
+  'vgate',
+  'trestle',
+]);
 export const VHOMES = [
   'vhouse',
   'vdinh',
@@ -112,8 +151,15 @@ export const VHOMES = [
   'vpagoda',
   'vhillhouse',
   'vstilts',
+  'vprints',
+  'vscholar',
+  'vsilk',
+  'vcloud',
+  'vrong',
 ];
-export const VWATER = ['vpaddy', 'vpond', 'vlotus', 'vducks', 'vpuppets', 'vwish', 'vwell'];
+// Where somebody gets down who has come home by road.
+export const STOPS = new Set(['station', 'vpho', 'vbus']);
+export const VWATER = ['vpaddy', 'vpond', 'vlotus', 'vducks', 'vpuppets', 'vwish', 'vwell', 'vonepillar', 'vstorks'];
 export const STEPPED = new Set(['vterrace', 'vgolden']);
 // Rice on the hill is cut into it, a patch here and a patch there. This says how far inside its patch a place is, and 0 is anywhere else: on the outside the hill is as
 // it always was. Plots of the same rice next door to each other are one patch.
@@ -148,7 +194,7 @@ export function patches({ grid, cells, land }: Town) {
     return d;
   };
 }
-export const FIELDS = new Set(['vpaddy', 'vbuffalo', 'vducks', 'vcauseway', 'vterrace', 'vgolden']);
+export const FIELDS = new Set(['vpaddy', 'vbuffalo', 'vducks', 'vcauseway', 'vterrace', 'vgolden', 'vplough']);
 
 const cellAfter = (now: Thing | null | undefined, mat: number, land: Ground) =>
   now === undefined ? undefined : MIXES[land][now?.kind ?? '']?.[mat];
@@ -191,6 +237,37 @@ export const VWONDERS: Wonder[] = [
   ['vhilltemple', 'The Temple on the Hill', 'Put a light in a house on the hill, and climb up to it.'],
   ['vtiledbridge', 'The Tiled Bridge', 'Bamboo across the river, and then a roof over it.'],
   ['vfloating', 'The Floating Market', 'A house on the river, with something to sell from the field.'],
+  ['vstage', 'The Chèo Stage', 'The communal house has a yard. Light it, and somebody starts to sing.'],
+  ['vwrestle', 'The Wrestling Ring', 'Once the rice is in, the strong ones meet at the communal house.'],
+  ['vchess', 'Human Chess', 'Lay a road through the yard of the communal house, and the people become the pieces.'],
+  ['vscholar', 'The Calligrapher', 'Red doors, and a tree to sit under. He writes whatever you wish for.'],
+  ['vprints', 'The Print Workshop', 'Another house behind the red doors, full of pigs and roosters on paper.'],
+  ['vsilk', 'The Silk Yard', 'Give the garden one more tree. The silkworms will do the rest.'],
+  ['vflowermarket', 'The Flower Market', 'Carry a tree to the market. Everybody else had the same idea.'],
+  ['vnightmarket', 'The Night Market', 'The market does not want to go home. Hang up a light.'],
+  ['vricepaper', 'The Rice Paper Racks', 'More rice than the market can sell? Roll it thin and dry it in the sun.'],
+  ['vbaichoi', 'The Bài Chòi Huts', 'A teahouse in the bamboo, and a lantern for a late game of cards.'],
+  ['vincense', 'The Incense Yard', 'Put up a Tết pole, then split more bamboo, dip it in red and dry it.'],
+  ['vplough', 'The First Furrow', 'The buffalo is under the bamboo already. Give it another paddy to plough.'],
+  ['vkiln', 'The Pottery Kiln', 'Dig a pond for the clay, then build a house for the fire.'],
+  ['vonepillar', 'The One Pillar Pagoda', 'Build a house among the lotus. It will stand on one leg.'],
+  ['vstorks', 'Stork Island', 'Plant a tree among the lotus, and wait for the white birds.'],
+  ['vtower', 'The Seven-Storey Tower', 'The pagoda wants to see further. Build on it.'],
+  ['vbell', 'The Bell Tower', 'Hang one more light at the pagoda, and wake everybody gently.'],
+  ['vlion', 'The Lion on the Poles', 'Build on the goat lantern, and somebody brings out a lion that can jump.'],
+  ['vdragon', 'The Dragon Dance', 'Three lanterns make a goat. A fourth needs twelve people to carry it.'],
+  ['vpho', 'The Phở Stall', 'A house by the road sells tea. Bring it some rice, and it sells breakfast.'],
+  ['vbus', 'The Last Bus Home', 'A house by the road, and then more road. Mind the peach tree on the roof.'],
+  ['vcross', 'The Crossroads', 'Four roads meet, and nobody is in a hurry.'],
+  ['vbanks', 'Two Banks', 'A bridge for the road, with somebody’s house at both ends of it.'],
+  ['vcloud', 'The Village in the Clouds', 'A house on the hill, and another house. In the morning they float.'],
+  ['vrong', 'The Rông House', 'Build a house among the trees on the hill. Its roof wants to be taller than they are.'],
+  ['vnemcon', 'The Ném Còn Pole', 'Light up the rice on the hill, and everybody throws a ball through the hoop.'],
+  ['vwaterwheel', 'The Bamboo Waterwheel', 'Bamboo across the river, then a paddy that is thirsty.'],
+  ['vmonkeybridge', 'The Monkey Bridge', 'One bamboo across the river, one more to hold on to. Good luck.'],
+  ['vbaskets', 'The Basket Boats', 'Nets in the river, and bamboo to weave. The boats come out round.'],
+  ['vcarp', 'The Kitchen Gods’ Carp', 'Lights on the river, then something from the paddy to let go.'],
+  ['vrace', 'The Boat Race', 'Light upon light upon light on the river, until the boats start to race.'],
   ['vmidnight', 'Midnight', 'Be there when the last hour is over.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
 const IDS = new Set(VWONDERS.map((w) => w.id));
@@ -199,7 +276,21 @@ export const PAIRS: Record<string, string> = { vlantern: 'vdrums', vpeach: 'vflo
 
 // How the road lies in each plot. It never has to lead anywhere: it joins the road next door if there is one, turns in at somebody's gate, a market or a
 // field if there is one of those, and otherwise just goes across and peters out in the grass.
-const GATES = new Set([...VHOMES, 'vpagoda', 'vwell', 'vbanhchung', 'vgoat', 'vbuffalo', 'vpaddy', 'vducks']);
+const GATES = new Set([
+  ...VHOMES,
+  'vpagoda',
+  'vwell',
+  'vbanhchung',
+  'vgoat',
+  'vbuffalo',
+  'vpaddy',
+  'vducks',
+  'vflowermarket',
+  'vnightmarket',
+  'vplough',
+  'vbell',
+  'vtower',
+]);
 export function roads(town: Town): Track {
   const { grid, cells, land } = town,
     out: Track = new Map(),
@@ -344,8 +435,15 @@ export function survey(town: Town): Survey {
     lamps = town.groups((c) => c?.kind === 'vlantern');
   if (fields[0]) wonders.set('vrice', fields[0][0]);
   if (hedges[0]) wonders.set('vhedge', hedges[0][0]);
-  first('vhome', (c, i) => c.kind === 'station' && grid[i].near.some((j) => homes_.has(kind(j))));
+  first('vhome', (c, i) => STOPS.has(c.kind) && grid[i].near.some((j) => homes_.has(kind(j))));
   if (town.done) wonders.set('vmidnight', 0);
+  const track = roads(town),
+    road = (i: number) => i >= 0 && !!cells[i]?.rail;
+  first('vcross', (c, i) => c.kind === 'rail' && grid[i].near.every(road));
+  first(
+    'vbanks',
+    (c, i) => c.kind === 'trestle' && track.get(i)!.sides.every((s) => homes_.has(kind(grid[i].near[s]))),
+  );
   return {
     looks,
     wonders,
@@ -353,7 +451,7 @@ export function survey(town: Town): Survey {
     forests: hedges,
     lamps,
     homes: cells.flatMap((c, i) => (homes_.has(c?.kind ?? '') ? [i] : [])),
-    track: roads(town),
+    track,
     lines: [], // nothing runs on rails here
   };
 }
@@ -372,6 +470,28 @@ const SOULS: Record<string, number> = {
   vfloating: 5,
   vbuffalo: 1,
   vducks: 1,
+  vstage: 5,
+  vwrestle: 3,
+  vchess: 8,
+  vscholar: 3,
+  vprints: 3,
+  vsilk: 3,
+  vflowermarket: 5,
+  vnightmarket: 7,
+  vricepaper: 2,
+  vbaichoi: 5,
+  vincense: 2,
+  vplough: 1,
+  vkiln: 2,
+  vlion: 2,
+  vdragon: 7,
+  vpho: 4,
+  vbus: 4,
+  vcloud: 6,
+  vrong: 5,
+  vnemcon: 3,
+  vbaskets: 3,
+  vrace: 8,
 };
 export const population = (town: Town) =>
   town.cells.reduce((s, c) => s + (c ? (SOULS[c.kind] ?? 0) * (c.kind === 'vhouse' ? c.n : 1) : 0), 0);
@@ -383,15 +503,15 @@ export type Doing =
   'fire' | 'setup' | 'busy' | 'couplets' | 'sweep' | 'hang' | 'meal' | 'lion' | 'families' | 'incense' | 'crackers';
 const DAY: [Doing, from: number, before: number, needs: string[]][] = [
   ['fire', 1, 4, ['vbanhchung']],
-  ['setup', 4, 7, ['vmarket']],
-  ['busy', 7, 13, ['vmarket']],
+  ['setup', 4, 7, ['vmarket', 'vflowermarket']],
+  ['busy', 7, 13, ['vmarket', 'vflowermarket']],
   ['couplets', 7, 10, ['vmarket']],
   ['sweep', 10, 13, ['vhouse', 'vgarden', 'vred']],
   ['hang', 10, 13, ['vred', 'vlantern']],
   ['meal', 13, 16, ['vhouse', 'vgarden', 'vred']],
-  ['lion', 16, 19, ['vdinh', 'vbanyan']],
-  ['families', 19, 22, ['vdinh', 'vbanyan', 'vpagoda']],
-  ['incense', 22, 25, ['vpagoda', 'vdinh', 'vbanyan', 'vhouse', 'vgarden', 'vred']],
+  ['lion', 16, 19, ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess']],
+  ['families', 19, 22, ['vdinh', 'vbanyan', 'vpagoda', 'vtower', 'vbell', 'vnightmarket']],
+  ['incense', 22, 25, ['vpagoda', 'vtower', 'vbell', 'vonepillar', 'vdinh', 'vbanyan', 'vhouse', 'vgarden', 'vred']],
   ['crackers', 22, 25, ['vhouse', 'vgarden', 'vred', 'vgate']],
 ];
 // Each thing that is going on, and the plots where it does.

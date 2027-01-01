@@ -2,7 +2,7 @@
 // The hours are in village.ts. Here each of the things that go on gets its people, its moves and its sounds.
 import { MAT, trs, mul } from './mesh.ts';
 import { rng } from './grid.ts';
-import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, VHOMES } from './village.ts';
+import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
 import {
   buffalo,
   stork,
@@ -17,6 +17,7 @@ import {
   envelope,
   traveller,
 } from './villagemodels.ts';
+import './villagescenes.ts';
 import type { Goer } from './villagemodels.ts';
 import type { Act, Life, Soul } from './life.ts';
 import type { Town } from './town.ts';
@@ -81,6 +82,35 @@ export const VREACT: Record<string, [how: string, sound: string, fx: string]> = 
   vriverlanterns: ['shiver', 'chime', 'stars'],
   vdragonboat: ['wave', 'drum', 'splash'],
   vfloating: ['wave', 'chatter', 'splash'],
+  vstage: ['hop', 'drum', 'stars'],
+  vwrestle: ['none', 'drum', 'snow'],
+  vchess: ['none', 'drum', 'stars'],
+  vscholar: ['hop', 'swish', 'stars'],
+  vprints: ['hop', 'door', 'stars'],
+  vsilk: ['wave', 'swish', 'stars'],
+  vflowermarket: ['lean', 'chatter', 'stars'],
+  vnightmarket: ['hop', 'chatter', 'smoke'],
+  vricepaper: ['none', 'crackle', 'smoke'],
+  vbaichoi: ['hop', 'laugh', 'stars'],
+  vincense: ['shiver', 'rustle', 'stars'],
+  vplough: ['none', 'moo', 'splash'],
+  vkiln: ['hop', 'crackle', 'smoke'],
+  vonepillar: ['hop', 'gong', 'splash'],
+  vstorks: ['lean', 'swish', 'splash'],
+  vtower: ['hop', 'gong', 'stars'],
+  vbell: ['hop', 'gong', 'stars'],
+  vlion: ['none', 'drum', 'stars'],
+  vdragon: ['none', 'drum', 'stars'],
+  vpho: ['hop', 'glass', 'smoke'],
+  vbus: ['hop', 'laugh', 'smoke'],
+  vcloud: ['hop', 'door', 'smoke'],
+  vrong: ['hop', 'drum', 'smoke'],
+  vnemcon: ['lean', 'laugh', 'stars'],
+  vwaterwheel: ['wave', 'creak', 'splash'],
+  vmonkeybridge: ['wave', 'creak', 'splash'],
+  vbaskets: ['wave', 'creak', 'splash'],
+  vcarp: ['none', 'splash', 'splash'],
+  vrace: ['wave', 'drum', 'splash'],
 };
 export const VINDOORS: Record<string, string[]> = {
   home: [
@@ -100,12 +130,16 @@ export const VINDOORS: Record<string, string[]> = {
     'vhillhouse',
     'vstilts',
     'vteahouse',
+    'vcloud',
+    'vrong',
   ],
-  market: ['market', 'stalls', 'treelot', 'arcade', 'vmarket', 'vfloating'],
+  market: ['market', 'stalls', 'treelot', 'arcade', 'vmarket', 'vfloating', 'vflowermarket', 'vnightmarket', 'vpho'],
   fire: ['bonfire', 'tents', 'cookout', 'vbanhchung'],
   swing: ['vswing'],
   show: ['vpuppets'],
-  temple: ['vpagoda', 'vhilltemple'],
+  temple: ['vpagoda', 'vhilltemple', 'vtower', 'vbell', 'vonepillar'],
+  games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon'],
+  craft: ['vprints', 'vscholar', 'vsilk', 'vricepaper', 'vincense', 'vkiln'],
 };
 export const VANSWER: Record<string, string> = {
   buffalo: 'moo',
@@ -332,8 +366,8 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
       long = run > 3.4, // enough for a buffalo and its cart to turn round
       goers: Goer[] = [];
     if (some_(FIELDS)) goers.push(long ? 'harvest' : 'sheaves');
-    if (some_(['vmarket', 'vfloating'])) goers.push('bicycle', 'fruit');
-    if (some_(VHOMES) || way.some((i) => kind(i) === 'station'))
+    if (some_(['vmarket', 'vfloating', 'vflowermarket', 'vnightmarket'])) goers.push('bicycle', 'fruit');
+    if (some_(VHOMES) || way.some((i) => STOPS.has(kind(i))))
       goers.push(long && !goers.includes('harvest') ? 'family' : 'handcart');
     if (!goers.length) goers.push('fruit');
     if (long && goers.length < 2) goers.push('bicycle');

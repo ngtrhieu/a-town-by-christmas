@@ -29,7 +29,7 @@ import type { Builder, Colour, V3 } from './mesh.ts';
 import type { Ctx, Model } from './models.ts';
 import type { Town } from './town.ts';
 
-const TILE = '#a5492f',
+export const TILE = '#a5492f',
   RED = '#c8281e',
   MUD = '#9a7448',
   EARTH = '#c39a63',
@@ -43,7 +43,7 @@ const TILE = '#a5492f',
 
 // ---------- the pieces ----------
 // A tiled roof: two slopes that sag towards the eaves, with the four corners turned up. `hip` pulls the ridge in from the ends.
-function roof(
+export function roof(
   m: Builder,
   w: number,
   d: number,
@@ -87,14 +87,14 @@ function roof(
     MAT.bare,
   );
 }
-function lamp(m: Builder, x: number, y: number, z: number, s = 1, col: Colour = '#ff4a2a') {
+export function lamp(m: Builder, x: number, y: number, z: number, s = 1, col: Colour = '#ff4a2a') {
   m.bar([x, y + 0.2 * s, z], [x, y + 0.1 * s, z], 0.012, DARK, MAT.bare);
   m.cyl(x, y + 0.08 * s, z, 0.05 * s, 0.045 * s, 0.03 * s, 7, GOLD, MAT.metal);
   m.ball(x, y, z, 0.11 * s, col, MAT.bulb, 0, 9, 0.84);
   m.cyl(x, y - 0.11 * s, z, 0.045 * s, 0.05 * s, 0.03 * s, 7, GOLD, MAT.metal);
   m.cyl(x, y - 0.22 * s, z, 0.008, 0.026 * s, 0.11 * s, 5, RED, MAT.bare);
 }
-function string(m: Builder, a: V3, b: V3, n: number, sag = 0.16, s = 0.62) {
+export function string(m: Builder, a: V3, b: V3, n: number, sag = 0.16, s = 0.62) {
   const at = (t: number): V3 => [
     a[0] + (b[0] - a[0]) * t,
     a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag,
@@ -130,7 +130,7 @@ export function clump(m: Builder, r: Rand, x: number, z: number, y: number, h: n
     }
   }
 }
-function tree(
+export function tree(
   m: Builder,
   r: Rand,
   x: number,
@@ -179,7 +179,7 @@ function tree(
   );
   return tips.map((t): V3 => [x + t[0] * s, y + t[1] * s, z + t[2] * s]);
 }
-function banana(m: Builder, r: Rand, x: number, z: number, h = 0.7) {
+export function banana(m: Builder, r: Rand, x: number, z: number, h = 0.7) {
   m.cyl(x, 0, z, 0.055, 0.04, h * 0.6, 6, '#9bab55', MAT.bare);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + r() * 0.5,
@@ -196,9 +196,9 @@ function banana(m: Builder, r: Rand, x: number, z: number, h = 0.7) {
     );
   }
 }
-const yard = (m: Builder, ctx: Ctx, col: Colour = EARTH, by = 0.12) =>
+export const yard = (m: Builder, ctx: Ctx, col: Colour = EARTH, by = 0.12) =>
   m.poly(inset(ctx.poly, by), 0.025, col, MAT.bare);
-function jar(m: Builder, x: number, z: number, s = 1) {
+export function jar(m: Builder, x: number, z: number, s = 1) {
   m.at(
     x,
     0,
@@ -219,7 +219,7 @@ function jar(m: Builder, x: number, z: number, s = 1) {
     { s },
   );
 }
-function pot(m: Builder, r: Rand, x: number, z: number, col: Colour, s = 1) {
+export function pot(m: Builder, r: Rand, x: number, z: number, col: Colour, s = 1) {
   m.at(
     x,
     0,
@@ -281,7 +281,7 @@ function storey(
     });
   m.at(0, y + h * 0.52, -d / 2, () => windowAt(m, r, 0.26, 0.26, {}), { ry: Math.PI });
 }
-function house(
+export function house(
   m: Builder,
   ctx: Ctx,
   { n = ctx.n, z = -0.2, w = 1.36, red = false }: { n?: number; z?: number; w?: number; red?: boolean } = {},
@@ -309,7 +309,7 @@ function house(
   ctx.top = two ? 2.05 : 1.35;
 }
 // A field under water, between low banks that stop where the next field begins.
-function field(
+export function field(
   m: Builder,
   ctx: Ctx,
   {
@@ -357,7 +357,7 @@ function field(
     }
 }
 // The road itself is laid in one piece by `lanes`. What lies beside it comes from next door.
-function road(m: Builder, ctx: Ctx, bare = true) {
+export function road(m: Builder, ctx: Ctx, bare = true) {
   ctx.top = 0.15;
   if (bare) return;
   let stone = false;
@@ -390,7 +390,7 @@ function road(m: Builder, ctx: Ctx, bare = true) {
                   m.cyl(0, 0, 0, 0.075, 0.03, 0.13, 7, '#d9a63a', MAT.bare);
                   m.cyl(0, 0.13, 0, 0.03, 0.1, 0.13, 7, '#f3c94c', MAT.bare);
                 });
-          } else if (kind === 'vmarket' || kind === 'vfloating')
+          } else if (['vmarket', 'vfloating', 'vflowermarket', 'vnightmarket'].includes(kind))
             for (let i = 0; i < 2; i++) {
               m.cyl(i * 0.2 - 0.1, 0, i * 0.07, 0.08, 0.11, 0.1, 9, '#c9a05a', MAT.bare);
               for (let n = 0; n < 5; n++)
@@ -411,7 +411,7 @@ function road(m: Builder, ctx: Ctx, bare = true) {
             m.bar([0, 0.88, 0], [0, 0.88, 0.22], 0.03, '#8f1f1c', MAT.bare);
             lamp(m, 0, 0.64, 0.2, 1);
             ctx.light(x, z, '#ff8f48', 1.5, 0.9);
-          } else if (side.home || kind === 'vpagoda') {
+          } else if (side.home || ['vpagoda', 'vtower', 'vbell'].includes(kind)) {
             if (left) pot(m, q, 0, 0, '#f6a82a');
             else m.at(0, 0, 0, () => bench(m, 0, 0, 0));
           } else if (kind === 'vbamboo' || kind === 'vpeach') {
@@ -570,7 +570,7 @@ function verge(ctx: Ctx, off: number, at: number[], fn: (x: number, z: number, r
     }
   });
 }
-function stall(
+export function stall(
   m: Builder,
   r: Rand,
   x: number,
@@ -620,7 +620,7 @@ function stall(
     { ry },
   );
 }
-function lion(m: Builder, x: number, z: number, ry: number) {
+export function lion(m: Builder, x: number, z: number, ry: number) {
   // the stone one, that sits beside a gate
   m.at(
     x,
@@ -634,7 +634,7 @@ function lion(m: Builder, x: number, z: number, ry: number) {
     { ry },
   );
 }
-function fire(m: Builder, ctx: Ctx, x: number, z: number, h = 0.34) {
+export function fire(m: Builder, ctx: Ctx, x: number, z: number, h = 0.34) {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU;
     m.bar(
@@ -664,7 +664,7 @@ function fire(m: Builder, ctx: Ctx, x: number, z: number, h = 0.34) {
   ctx.smoke(x, 0.4, z, 'spark');
 }
 // A level place cut into the hill, held up by a stone wall.
-function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = '#b39a72') {
+export function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = '#b39a72') {
   if (ctx.spring) {
     // over the waterfall the land is a shelf already, and anything under this one would stand in front of the water
     m.box(0, -0.05, 0, Math.min(w, 1.2), 0.095, Math.min(d, 1), col, MAT.bare);
@@ -676,7 +676,7 @@ function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = '#b39a7
   m.box(0, -0.16, 0, w, 0.19, d, '#9d978a', MAT.bare);
   m.box(0, 0.0, 0, w - 0.08, 0.045, d - 0.08, col, MAT.bare);
 }
-function stairs(m: Builder, ctx: Ctx, w = 0.42, n = 14, from = 0.5, to = 1.15) {
+export function stairs(m: Builder, ctx: Ctx, w = 0.42, n = 14, from = 0.5, to = 1.15) {
   for (let i = 0; i < n; i++) {
     const z = from + ((to - from) * i) / (n - 1),
       a = ctx.aim.ry,
@@ -684,7 +684,7 @@ function stairs(m: Builder, ctx: Ctx, w = 0.42, n = 14, from = 0.5, to = 1.15) {
     m.box(0, y - 0.22, z, w, 0.27, (to - from) / n + 0.03, i % 2 ? '#aaa59a' : '#99948a', MAT.bare);
   }
 }
-function boat(m: Builder, L: number, w: number, col: Colour = '#8a5a34') {
+export function boat(m: Builder, L: number, w: number, col: Colour = '#8a5a34') {
   const ring = (k: number, y: number, t: number): V3 => [
     (k * w * (1 - Math.abs(t) ** 2.6)) / 2,
     y + Math.abs(t) ** 3 * 0.16,
@@ -706,7 +706,7 @@ function boat(m: Builder, L: number, w: number, col: Colour = '#8a5a34') {
 }
 // Over the river: where it is in the middle of the plot, and which way it runs.
 const reach = (ctx: Ctx, t = 0.5) => along(ctx.flow!, t);
-function reeds(m: Builder, ctx: Ctx, n = 6) {
+export function reeds(m: Builder, ctx: Ctx, n = 6) {
   const { q } = ctx;
   for (let i = 0; i < n; i++) {
     const a = aside(ctx, ctx.flow!, q() < 0.5 ? 0.66 : -0.66, 0.08 + q() * 0.84);
@@ -720,7 +720,7 @@ function reeds(m: Builder, ctx: Ctx, n = 6) {
   }
 }
 // From bank to bank, with an arch in it. Gives how high it is at each point across, from -1 to 1.
-function deck(m: Builder, half: number, w: number, high: number, col: Colour, n = 14) {
+export function deck(m: Builder, half: number, w: number, high: number, col: Colour, n = 14) {
   const y = (u: number) => 0.06 + high * (1 - u * u);
   for (let i = 0; i < n; i++) {
     const [a, b] = [(i / n) * 2 - 1, ((i + 1) / n) * 2 - 1],
@@ -738,7 +738,7 @@ function deck(m: Builder, half: number, w: number, high: number, col: Colour, n 
   }
   return y;
 }
-function flowers(m: Builder, r: Rand, x: number, z: number, n: number, out: number, cols: Colour[]) {
+export function flowers(m: Builder, r: Rand, x: number, z: number, n: number, out: number, cols: Colour[]) {
   for (let i = 0; i < n; i++) {
     const a = r() * TAU,
       d = Math.sqrt(r()) * out,
@@ -749,7 +749,7 @@ function flowers(m: Builder, r: Rand, x: number, z: number, n: number, out: numb
     m.gem(px, h, pz, 0.042, pick(r, cols), MAT.bare);
   }
 }
-const grass = (m: Builder, ctx: Ctx, n: number) => {
+export const grass = (m: Builder, ctx: Ctx, n: number) => {
   for (let i = 0; i < n; i++) {
     const x = (ctx.r() - 0.5) * 1.5,
       z = (ctx.r() - 0.5) * 1.5;
@@ -767,15 +767,15 @@ const grass = (m: Builder, ctx: Ctx, n: number) => {
       );
   }
 };
-const turned =
+export const turned =
   (fn: (m: Builder, ctx: Ctx) => void): Model =>
   (m, ctx) =>
     spun(m, ctx, facing(ctx), () => fn(m, ctx));
-const uphill =
+export const uphill =
   (fn: (m: Builder, ctx: Ctx) => void): Model =>
   (m, ctx) =>
     spun(m, ctx, ctx.aim.ry, () => fn(m, ctx));
-const across =
+export const across =
   (fn: (m: Builder, ctx: Ctx) => void): Model =>
   (m, ctx) => {
     // the river runs along z, and the banks are at either end of x
@@ -783,7 +783,7 @@ const across =
     reeds(m, ctx, 3);
     spun(m, ctx, c.ry, (b) => b.at(0, 0, 0, () => fn(m, ctx)));
   };
-const puff = (k: number, t: number) => Math.sin(t * 1.3 + k * 2.1);
+export const puff = (k: number, t: number) => Math.sin(t * 1.3 + k * 2.1);
 
 // ---------- the plots ----------
 const VILLAGE: Record<string, Model> = {

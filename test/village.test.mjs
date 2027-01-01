@@ -120,6 +120,28 @@ const RIDDLES = {
   vpuppets: [[PADDY, LANTERN]],
   vwish: [[PADDY, PADDY, LANTERN]],
   vgate: [[ROAD, ROAD]],
+  vstage: [[HOUSE, HOUSE, HOUSE, LANTERN]],
+  vwrestle: [[HOUSE, HOUSE, HOUSE, PADDY]],
+  vchess: [[HOUSE, HOUSE, HOUSE, ROAD]],
+  vscholar: [[HOUSE, LANTERN, TREE]],
+  vprints: [[HOUSE, LANTERN, HOUSE]],
+  vsilk: [[HOUSE, TREE, TREE]],
+  vflowermarket: [[HOUSE, PADDY, TREE]],
+  vnightmarket: [[HOUSE, PADDY, LANTERN]],
+  vricepaper: [[HOUSE, PADDY, PADDY]],
+  vbaichoi: [[TREE, HOUSE, LANTERN]],
+  vincense: [[TREE, LANTERN, TREE]],
+  vplough: [[TREE, PADDY, PADDY]],
+  vkiln: [[PADDY, PADDY, HOUSE]],
+  vonepillar: [[PADDY, TREE, HOUSE]],
+  vstorks: [[PADDY, TREE, TREE]],
+  vtower: [[LANTERN, HOUSE, HOUSE]],
+  vbell: [[LANTERN, HOUSE, LANTERN]],
+  vlion: [[LANTERN, LANTERN, LANTERN, HOUSE]],
+  vdragon: [[LANTERN, LANTERN, LANTERN, LANTERN]],
+  vpho: [[ROAD, HOUSE, PADDY]],
+  vbus: [[ROAD, HOUSE, ROAD]],
+  vcross: [[ROAD], [ROAD], [ROAD], [ROAD], [ROAD]],
 };
 test('every riddle leads to its wonder', () => {
   const left = new Set(VWONDERS.map((w) => w.id));
@@ -137,6 +159,14 @@ test('every riddle leads to its wonder', () => {
     ['vhilltemple', 'peak', [HOUSE, LANTERN]],
     ['vtiledbridge', 'river', [TREE, HOUSE]],
     ['vfloating', 'river', [HOUSE, PADDY]],
+    ['vcloud', 'peak', [HOUSE, HOUSE]],
+    ['vrong', 'peak', [TREE, HOUSE]],
+    ['vnemcon', 'peak', [PADDY, LANTERN]],
+    ['vwaterwheel', 'river', [TREE, PADDY]],
+    ['vmonkeybridge', 'river', [TREE, TREE]],
+    ['vbaskets', 'river', [PADDY, TREE]],
+    ['vcarp', 'river', [LANTERN, PADDY]],
+    ['vrace', 'river', [LANTERN, LANTERN, LANTERN]],
   ]) {
     const town = village(HILLY),
       at = find(town, land);
@@ -157,6 +187,19 @@ test('every riddle leads to its wonder', () => {
     assert.ok(town.found.has(id), id);
     left.delete(id);
   }
+  {
+    // a bridge, and a house wherever the road comes off it
+    const town = village(5),
+      at = find(
+        town,
+        'river',
+        (i) => town.grid[i].near.filter((j) => j >= 0 && town.land.kind[j] === 'flat').length > 1,
+      );
+    town.place(at, ROAD);
+    for (const j of town.grid[at].near) if (j >= 0 && town.land.kind[j] === 'flat') town.place(j, HOUSE);
+    assert.ok(town.found.has('vbanks'));
+    left.delete('vbanks');
+  }
   const done = dream(3, VILLAGE);
   for (const id of ['vhome', 'vmidnight']) {
     assert.ok(done.found.has(id), id);
@@ -164,8 +207,22 @@ test('every riddle leads to its wonder', () => {
   }
   assert.deepEqual([...left], []);
   const ids = VWONDERS.map((w) => w.id);
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 55);
   for (const w of WONDERS) assert.ok(!ids.includes(w.id), `${w.id} is a stamp of Christmas already`);
+});
+
+test('most things can become something else, and one thing seldom comes from many places', () => {
+  const made = {};
+  for (const rows of Object.values(MIXES))
+    for (const [now, row] of Object.entries(rows)) {
+      const out = row.filter((x) => typeof x === 'string' && x !== '+');
+      for (const x of out) made[x] = (made[x] ?? 0) + 1;
+      // whatever stands alone takes at least three of the five
+      if (now && (MIXES.flat[''].includes(now) || ['vhillhouse', 'vhillwood', 'vterrace'].includes(now)))
+        assert.ok(row.filter((x) => typeof x === 'string').length >= 3, now);
+    }
+  assert.ok(Object.values(made).filter((n) => n > 5).length < 5, JSON.stringify(made));
+  assert.ok(Object.keys(made).length > 70);
 });
 
 test('a village comes out of its link as it went in, and no Christmas town does as one', () => {
