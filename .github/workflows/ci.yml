@@ -73,6 +73,11 @@ jobs:
   browser:
     name: Browser tests (${{ matrix.shard }} of 4)
     runs-on: ubuntu-latest
+    # Playwright's own image: the browser and the fonts are in it, and installing them took up to five minutes on some machines.
+    # Its version is the one of @playwright/test in package.json. Change both together, or the tests find no browser.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
+      options: --ipc=host # Chrome runs out of shared memory without it
     timeout-minutes: 20 # 3 to 8 on most machines, and a slow one needs room to try a test again
     strategy:
       fail-fast: false # a failure on one machine leaves the others to finish, so one run shows every failure
@@ -85,7 +90,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npx playwright test --shard=${{ matrix.shard }}/4
         env:
           CI: 'true'
