@@ -3,7 +3,8 @@
 const VERSION = '{{version}}';
 const FILES = [/* {{files}} */];
 const STORE = `atbc-${VERSION}`,
-  FONTS = 'atbc-fonts';
+  FONTS = 'atbc-fonts',
+  PATIENCE = 4000;
 const font = (url) => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);
 
 addEventListener('install', (e) => {
@@ -42,19 +43,21 @@ addEventListener('fetch', (e) => {
     url = new URL(request.url);
   if (request.method !== 'GET') return;
   if (font(request.url)) {
-    e.respondWith(
-      caches.match(request.url).then(
-        (kept) =>
-          kept ??
-          fetch(request).then((r) => {
-            if (r.ok) {
-              const copy = r.clone();
-              caches.open(FONTS).then((c) => c.put(request.url, copy));
-            }
-            return r;
-          }),
-      ),
+    const fetched = caches.match(request.url).then(
+      (kept) =>
+        kept ??
+        fetch(request).then((r) => {
+          if (r.ok) {
+            const copy = r.clone();
+            caches.open(FONTS).then((c) => c.put(request.url, copy));
+          }
+          return r;
+        }),
     );
+    // The page waits for its font sheet before it starts. On a line that neither answers nor fails it would wait for good,
+    // so it goes on without one; the sheet is still kept for next time if it does come.
+    e.respondWith(Promise.race([fetched, new Promise((r) => setTimeout(() => r(Response.error()), PATIENCE))]));
+    e.waitUntil(fetched.catch(() => {}));
     return;
   }
   const scope = new URL(registration.scope);

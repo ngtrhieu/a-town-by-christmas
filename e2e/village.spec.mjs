@@ -1,4 +1,5 @@
 // A Village by Midnight, from an empty globe to the link, and the same link opened from a page that begins with Christmas.
+import net from 'node:net';
 import { test, expect } from '@playwright/test';
 import { encode } from '../src/link.ts';
 import { dream } from '../src/town.ts';
@@ -84,4 +85,38 @@ test('once it has been opened, the game and its links open with no connection', 
   await ready(page);
   await expect(page.locator('#lede')).toContainText('did not come through');
   await context.close();
+});
+
+test('a kept copy opens on a line so bad that the fonts never answer', async ({
+  playwright,
+  launchOptions,
+  baseURL,
+}) => {
+  let hang = false; // the font server fails at once on the first visit, and after it takes every call and says nothing
+  const fonts = net.createServer((s) => {
+    s.on('error', () => {});
+    if (!hang) s.destroy();
+  });
+  await new Promise((r) => fonts.listen(0, '127.0.0.1', r));
+  const to = `127.0.0.1:${fonts.address().port}`,
+    browser = await playwright.chromium.launch({
+      ...launchOptions,
+      args: [
+        ...launchOptions.args,
+        '--no-proxy-server',
+        `--host-resolver-rules=MAP fonts.googleapis.com:443 ${to}, MAP fonts.gstatic.com:443 ${to}`,
+      ],
+    });
+  try {
+    const page = await (await browser.newContext({ serviceWorkers: 'allow', baseURL })).newPage();
+    await page.goto('/');
+    await ready(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 30_000 });
+    hang = true;
+    await page.goto('/?lang=en', { waitUntil: 'commit' });
+    await ready(page);
+  } finally {
+    await browser.close();
+    fonts.close();
+  }
 });
