@@ -543,6 +543,9 @@ test('two plots next door to each other share one thing, and it is drawn once', 
     }
   assert.ok(pairs > 30, `only ${pairs} pairs of things have anything to say to each other`);
   for (const k of kinds) assert.equal(meeting(k, null, true, 0), null);
+  // nobody hangs out the washing at a pagoda
+  for (const turn of [0, 1])
+    assert.notEqual(meeting('vhouse', 'vpagoda', true, turn), meeting('vhouse', 'vhouse', true, turn));
   // open ground gets something from one of its neighbours, not from all of them
   assert.ok(meeting('', 'vpaddy', true, 0));
   assert.equal(meeting('', 'vpaddy', false, 0), null);

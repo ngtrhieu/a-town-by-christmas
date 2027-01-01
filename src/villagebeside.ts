@@ -1196,9 +1196,9 @@ const fallen: Border = (m, r, w) => {
 
 const POND = ['vpond', 'vducks', 'vlotus', 'vpuppets', 'vwish', 'vonepillar', 'vstorks'],
   FIELD = ['vpaddy', 'vbuffalo', 'vplough'],
-  HOME = VHOMES.filter((k) => !['vmarket', 'vhillhouse', 'vcloud', 'vrong', 'vstilts', 'vdinh', 'vbanyan'].includes(k)),
   HALL = ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess'],
   HOLY = ['vpagoda', 'vtower', 'vbell'],
+  HOME = VHOMES.filter((k) => !['vmarket', 'vhillhouse', 'vcloud', 'vrong', 'vstilts', ...HALL, ...HOLY].includes(k)),
   BUSY = ['vmarket', 'vflowermarket', 'vnightmarket', 'vricepaper'],
   BLOOM = ['vpeach', 'vkumquat', 'vbuds'],
   LIT = ['vlantern', 'vstars', 'vgoat', 'vneu'],
@@ -1278,12 +1278,17 @@ export function borders(m: Builder, ctx: Ctx, here: string, seed: number) {
       [u, v] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long],
       out = v * x - u * z > 0 ? 1 : -1, // which way is next door
       front = k === ctx.front && here && ![washing, hedge, bulbs, plank].includes(draw),
-      beside = front ? long * 0.27 : 0; // not in front of the door
+      // where two roofs meet, things stand out at the end by the front yard or the open grass, where they can be seen
+      roofed = [washing, hedge, stoneLamps, flags].includes(draw) && !front && here && side.beside,
+      ends = roofed ? [(k + 1) % 4, (k + 3) % 4] : [],
+      end = ends.find((e) => e === ctx.front) ?? ends.find((e) => !ctx.sides[e].beside),
+      to = end === undefined ? 0 : end === (k + 1) % 4 ? 1 : -1,
+      beside = front ? long * 0.27 : to * long * (end !== undefined && !ctx.sides[end].beside ? 0.6 : 0.38); // and never in front of the door
     m.at(
       x + u * beside,
       side.ground === 'peak' ? ctx.ground(x, z) : 0,
       z + v * beside,
-      () => draw(m, rng(seed * 17 + k * 101 + 5), (long / 2) * (front ? 0.5 : 1)),
+      () => draw(m, rng(seed * 17 + k * 101 + 5), (long / 2) * (front || to ? 0.55 : 1)),
       { ry: Math.atan2(v * out, -u * out) },
     );
     if (draw === bulbs) ctx.light(x, z, '#ff8f48', 1.3, 0.7);
