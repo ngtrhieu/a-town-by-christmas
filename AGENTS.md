@@ -24,7 +24,7 @@ npm start          # play it at http://localhost:4224; refresh the page to see a
 npm run typecheck  # the types (a second)
 npm run lint       # likely mistakes, with oxlint (a second)
 npm run format     # lays the code out, with Prettier
-npm test           # the rules, the land, the railway, the links and the song (1 to 3 minutes)
+npm test           # the rules, the land, the railway, the links, the song and each part of the game (1 to 3 minutes)
 npm run check      # builds _site/: every file the page loads is there, and every module loads
 
 npx playwright install chromium   # once, before the browser test; not needed when CHROME_PATH names a Chrome already installed
@@ -73,6 +73,15 @@ The game is written in TypeScript, in `src/`. `npm run build` checks the types, 
 - Import a module by its real name, `./town.ts`, and a type with `import type`.
 - Declare a class's fields with `declare`. Without it, `gfx: Renderer;` is a real field that starts as `undefined`.
 - Fix a type error rather than silence it: no `@ts-ignore`, and no `any` where a real type will do.
+
+## The parts of the game
+
+README.md says what each file in `src/` is for. `main.ts` only opens the page; put a change in the part it belongs to.
+
+- What more than one part changes is in `game`, in `src/game.ts`. What only one part changes stays in that part.
+- The parts import each other in circles. That works only while none of them uses another one as it is being read: do so inside a function. `test/table.test.mjs` loads each of them first, and fails if one breaks this.
+- Listen for taps and keys in the part's `setUp...` function. `main.ts` calls those in an order that matters.
+- A part is tested on its own with `tools/fake-page.mjs`, which reads `index.html` into a small stand-in for the browser.
 
 ## Lint and layout
 

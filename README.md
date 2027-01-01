@@ -106,11 +106,20 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 
 | File | What it does |
 | --- | --- |
+| `src/main.ts` | opens the page, and starts everything below |
+| `src/game.ts` | what the parts of the game share: the page, the globe, and where the game is now |
+| `src/loop.ts` | one frame after another, and saving before the page goes away |
+| `src/screen.ts`, `src/language.ts`, `src/naming.ts` | the words on the screen, in which language, and the plate with the town's name |
+| `src/camera.ts`, `src/hands.ts`, `src/keys.ts` | the eye, and what fingers, the mouse, a shaken phone and the keyboard do |
+| `src/building.ts`, `src/towns.ts`, `src/show.ts` | building, starting over or coming back, and everything from the bells to the last screen |
+| `src/hold.ts`, `src/postcard.ts`, `src/dice.ts`, `src/share.ts` | picking things up, writing the card, the dice that write it for you, and sending the link |
+| `src/collection.ts`, `src/pictures.ts` | the stamps somebody has collected, and the photographs on them |
+| `src/lessons.ts`, `src/ears.ts` | what the first lessons teach, and what there is to hear |
 | `src/town.ts` | the rules, the 54 wonders, the town's name |
 | `src/grid.ts`, `src/land.ts`, `src/rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
 | `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
 | `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
-| `src/coach.ts` | the first lessons, in red pencil: how to look around, building one thing, and how to write the postcard |
+| `src/coach.ts` | the red pencil that the first lessons are written in |
 | `src/learned.ts` | which of those lessons are finished, so that nobody is taught them twice |
 | `src/preview.ts` | a tab that clears them, for testing: only on Vercel previews, never in the game itself |
 | `src/cheer.ts` | the line that floats up after every build: how many are left, or something seasonal |
