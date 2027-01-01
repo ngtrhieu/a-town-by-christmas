@@ -2,8 +2,10 @@
 import { Renderer } from './render.ts';
 import { Photographer } from './photo.ts';
 import { World } from './world.ts';
-import { Town, LATEST, dream } from './town.ts';
-import { openLink } from './link.ts';
+import { Town, dream } from './town.ts';
+import { front as opens } from './edition.ts';
+import { openLink, newer } from './link.ts';
+import { setUpOffline, renew } from './offline.ts';
 import { recall as comeback } from './keep.ts';
 import { brush } from './card.ts';
 import { say, put, gather, speak, lang, missed, fetchFont } from './words.ts';
@@ -80,17 +82,22 @@ if (game.gift) {
       { from: game.message.from || say('Somebody'), to: game.message.to },
       'serif',
     );
-  game.sent = game.town = revive(game.gift);
+  game.sent = revive(game.gift); // first: putting it on the stand counts its stamps
+  game.town = game.sent;
   document.body.classList.add('gift');
 } else if (game.lost) {
   // bare snow and an empty plate: any town at all would look like the one that was sent
-  game.town = new Town(Math.floor(Math.random() * 65536), [], LATEST);
+  game.town = new Town(Math.floor(Math.random() * 65536), [], opens().rules);
   document.body.classList.add('lost');
-  put($('lede'), 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.');
+  const broken = 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.';
+  if (newer(location.hash)) {
+    put($('lede'), 'This one comes from a newer edition. It needs a connection the first time.');
+    renew().then((newest) => newest && game.lost && put($('lede'), broken));
+  } else put($('lede'), broken);
   put($('begin'), 'Build your own town');
   $('begin').className = 'primary';
 } else if (own) game.town = own.town;
-else game.town = dream(Math.floor(Math.random() * 65536), LATEST); // never the same one twice
+else game.town = dream(Math.floor(Math.random() * 65536), opens().rules); // never the same one twice
 world.show(game.town, { pop: false });
 if (game.lost) world.name('');
 world.dusk = 1;
@@ -147,6 +154,7 @@ if (own && !game.gift && !game.lost) {
   fonts.then(() => game.town === own.town && game.town.done && signs()); // what was printed on the card before its letters came
 }
 setInterval(note, 2000);
+setUpOffline();
 addEventListener('hashchange', () => {
   // a link opened over a globe that is already on the table. One that cannot be read is not worth a town somebody is building
   const next = openLink(location.hash);

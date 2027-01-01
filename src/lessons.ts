@@ -9,13 +9,16 @@ import { hint } from './screen.ts';
 import { unpack } from './collection.ts';
 import { TWICE, tip, choose } from './building.ts';
 import type { Taught, Point } from './game.ts';
+import type { Tutorial } from './learned.ts';
 import type { Step } from './coach.ts';
 
 export const coach = new Coach($('coach'));
 export const learn = (what: Taught) => Object.assign(game.taught, what);
+// Building and the postcard are lessons of their own in the village.
+export const taught = (what: 'build' | 'postcard'): Tutorial => (game.town.village ? `${what}.village` : what);
 const touch = matchMedia('(pointer: coarse)').matches;
 export function lessons() {
-  const known = { look: game.taught.look || knows('camera'), build: game.taught.build || knows('build') },
+  const known = { look: game.taught.look || knows('camera'), build: game.taught.build || knows(taught('build')) },
     ball = (): Point => [
       innerWidth / 2,
       Math.max(
@@ -108,7 +111,7 @@ export function lessons() {
         at: () => (game.mat < 0 ? tray() : free()),
         note: () => (game.mat < 0 ? beside() : null),
         done: () => game.town.taps.length > 0,
-        passed: () => finished('build'),
+        passed: () => finished(taught('build')),
       },
       {
         say: () => {
@@ -149,7 +152,7 @@ export function lessons() {
     {
       skipped: () => {
         if (steps.includes(look[0])) finished('camera');
-        if (steps.includes(make[0])) finished('build');
+        if (steps.includes(make[0])) finished(taught('build'));
       },
     },
   );
@@ -163,7 +166,7 @@ export function offerCard() {
     game.gift ||
     game.taught.pick ||
     game.taught.card ||
-    knows('postcard')
+    knows(taught('postcard'))
   )
     return;
   coach.start(
@@ -179,14 +182,14 @@ export function offerCard() {
       },
     ],
     undefined,
-    { skipped: () => finished('postcard') },
+    { skipped: () => finished(taught('postcard')) },
   );
 }
 let composing = false;
 export function cardLessons() {
   if (game.held !== 'card' || game.gift) return;
   learn({ write: true }); // even when there is nothing left to teach, as after a reload
-  if (coach.on || game.posted || game.taught.card || knows('postcard')) return;
+  if (coach.on || game.posted || game.taught.card || knows(taught('postcard'))) return;
   let typed = 0;
   const on = (x: number, y: number): Point => {
       const r = $('flip').getBoundingClientRect();
@@ -270,7 +273,7 @@ export function cardLessons() {
   coach.start(steps, (learned) => learned && learn({ card: true }), {
     on: $('card'),
     name: 'card',
-    skipped: () => finished('postcard'),
+    skipped: () => finished(taught('postcard')),
   });
 }
 

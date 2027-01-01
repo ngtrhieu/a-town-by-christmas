@@ -39,6 +39,17 @@ await files(
   [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1]),
 );
 
+// Playing offline: what the service worker keeps has to be everything the page loads, or a page opened with no connection stops halfway.
+const sw = await readFile(join(root, 'sw.js'), 'utf8').catch(() => '');
+if (!sw) problems.push('there is no sw.js');
+else if (sw.includes('const FILES')) {
+  const kept = JSON.parse(sw.match(/const FILES = (\[.*\]);/)?.[1] ?? '[]');
+  if (!/const VERSION = '[0-9a-f]{12}'/.test(sw)) problems.push('sw.js has no version');
+  for (const f of ['./', 'style.css', ...(await readdir(join(root, 'js'))).map((f) => `js/${f}`)])
+    if (!kept.includes(f)) problems.push(`sw.js does not keep ${f}`);
+  await files('sw.js', kept);
+}
+
 // Modules: linking resolves every import and every imported name, and runs nothing.
 const modules = new Map();
 async function load(file) {

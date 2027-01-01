@@ -1,5 +1,6 @@
 // The words on the screen: the date, the hint, how many builds are left, and whatever comes up for a moment.
 import { DAYS } from './town.ts';
+import { hourOf } from './village.ts';
 import { say, put } from './words.ts';
 import { LINGER } from './cheer.ts';
 import { $, world, game, left, whose } from './game.ts';
@@ -20,11 +21,27 @@ export function go(next: State) {
 export const hint = (what: string | ((land: Town['land']) => string)) =>
   put($('hint'), typeof what === 'function' ? what(game.town.land) : what);
 export const count = () => world.table.cover(`${(game.gift && game.stamps.length) || whose().found.size}`); // on the front of the binder: a gift comes with its own
+// How many builds are left, in the words of the edition: Christmas counts builds, and the village counts the hours to midnight.
+export function togo(more: number): [key: string, vars: { n: number }] {
+  if (!game.town.village || more < 2) return [more > 1 ? '{n} builds left' : more ? 'Last build' : '', { n: more }];
+  const n = Math.floor(more / 2) - 1; // two builds an hour, from one in the morning
+  if (!n) return [more === 2 ? 'Two builds to midnight' : 'Half an hour to midnight', { n }];
+  return [more % 2 ? '{n}½ hours to midnight' : n === 1 ? 'One hour to midnight' : '{n} hours to midnight', { n }];
+}
+function clock() {
+  // in the village: the hour that is being built, two builds to each
+  const n = game.town.taps.length,
+    h = Math.min(23, 1 + Math.floor(n / 2));
+  if (game.town.done) return put($('date'), "00:00, New Year's Day");
+  if (n > 45) return put($('date'), "The last hour of New Year's Eve");
+  put($('date'), "{h}, New Year's Eve", { h: `${String(h).padStart(2, '0')}:${n % 2 ? '30' : '00'}` });
+}
 export function tell() {
   const d = game.town.day,
     n = Math.min(DAYS, game.state === 'play' ? Math.floor(d) + 1 : Math.max(1, Math.ceil(d))),
     late = game.state === 'play' && d % 1;
-  put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
+  if (game.town.village) clock();
+  else put($('date'), n === 24 ? 'Christmas Eve' : late ? 'December {n}, evening' : 'December {n}', { n });
   put(
     $('place'),
     d ? '{town}, population {n}' : 'Nobody lives in {town} yet',
@@ -34,9 +51,10 @@ export function tell() {
   count();
   $('undo').disabled = !d || game.state !== 'play';
   const more = game.state === 'play' ? left() : 0;
-  put($('togo'), more > 1 ? '{n} builds left' : more ? 'Last build' : '', { n: more });
+  put($('togo'), ...togo(more));
   $('togo').classList.toggle('last', more === 1);
-  document.body.dataset.tone = d / DAYS > 0.5 || game.state === 'finale' ? 'dark' : 'light';
+  const dark = game.town.village ? world.darkAt(hourOf(game.town)) : d / DAYS > 0.5;
+  document.body.dataset.tone = dark || game.state === 'finale' ? 'dark' : 'light';
 }
 export function toast(src: string, name: string, text: string) {
   const el = document.createElement('div'),

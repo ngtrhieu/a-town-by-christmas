@@ -15,6 +15,7 @@ export default defineConfig({
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     },
     viewport: { width: 640, height: 480 }, // fewer pixels to draw in software
+    serviceWorkers: 'block', // or a test could be given the copy of another; e2e/village.spec.mjs allows them
     reducedMotion: 'reduce', // the finale's turn under the fireworks takes 4 seconds instead of 10
     trace: 'retain-on-failure',
   },

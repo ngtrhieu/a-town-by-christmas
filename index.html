@@ -29,6 +29,11 @@
   <symbol id="i-ice" viewBox="0 0 48 48"><path fill="#fff" d="M4 28c2-9 12-14 22-13s19 5 18 14-11 13-22 13S3 36 4 28z"/><path fill="#8fc4de" d="M8 28c2-6 9-9 18-8.500S41 23 40 29s-9 9-18 9S7 34 8 28z"/><path stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" d="m16 30 9-6M23 33l10-7"/></symbol>
   <symbol id="i-light" viewBox="0 0 48 48"><circle cx="24" cy="20" r="17" fill="#ffc46b" opacity=".35"/><path fill="#263a3a" d="M22 30h4v14h-4zM17 43h14v3H17zM24 4l9 8H15z"/><path fill="#ffd48a" d="M16 12h16l-3 18H19z"/><path fill="#ff8a3c" d="M24 15c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
   <symbol id="i-rail" viewBox="0 0 48 48"><path fill="#6b4a36" d="M9 35h30l2 5H7zM12 26h24l1.500 4.500h-27zM14.500 18h19l1.200 4H13.300zM16.500 11h15l1 3.500h-17z"/><path fill="none" stroke="#8f959d" stroke-width="3.500" stroke-linecap="round" d="M20 7 12 43M28 7l8 36"/><path fill="#fff" d="M3 43c3-3 6-1 7-4l-1 6H3zM45 43c-3-3-6-1-7-4l1 6h6z"/></symbol>
+  <symbol id="i-vhouse" viewBox="0 0 48 48"><path fill="#e9d6ae" d="M10 24h28v18H10z"/><path fill="#a8452f" d="M24 7C18 14 11 17 3 18c1 4 3 6 5 7 6 0 11-1 16-1s10 1 16 1c2-1 4-3 5-7-8-1-15-4-21-11z"/><path fill="#7c2f22" d="M8 25c6-1 26-1 32 0v2H8z"/><path fill="#8f1f1c" d="M19 30h10v12H19z"/><path fill="#ffd27a" d="M12 30h4v6h-4zM32 30h4v6h-4z"/></symbol>
+  <symbol id="i-vtree" viewBox="0 0 48 48"><path fill="none" stroke="#6b432c" stroke-width="4" stroke-linecap="round" d="M24 45c0-10-1-14-2-20M23 32 13 21M23 29l11-10"/><g fill="#f59fb4"><circle cx="23" cy="13" r="9"/><circle cx="12" cy="19" r="7.500"/><circle cx="35" cy="17" r="8"/></g><g fill="#fff0f2"><circle cx="21" cy="11" r="2"/><circle cx="11" cy="18" r="1.800"/><circle cx="36" cy="15" r="2"/><circle cx="28" cy="17" r="1.600"/></g></symbol>
+  <symbol id="i-vpaddy" viewBox="0 0 48 48"><path fill="#8a6b3c" d="M4 27 25 15l19 11-20 13z"/><path fill="#9fd0d2" d="M9 27l16-9 14 8-15 9.500z"/><g stroke="#4f9a3e" stroke-width="2.400" stroke-linecap="round"><path d="M17 28v-8M17 28l-3-6M17 28l3-6M26 24v-8M26 24l-3-6M26 24l3-6M25 33v-8M25 33l-3-6M25 33l3-6M34 28v-8M34 28l-3-6M34 28l3-6"/></g></symbol>
+  <symbol id="i-vlantern" viewBox="0 0 48 48"><circle cx="24" cy="22" r="19" fill="#ffb25a" opacity=".3"/><path stroke="#5a3b26" stroke-width="2" d="M24 3v8M24 34v5"/><ellipse cx="24" cy="22" rx="14" ry="12" fill="#d7301f"/><path fill="none" stroke="#ff9a5a" stroke-width="1.500" d="M24 10c-8 5-8 19 0 24M24 10c8 5 8 19 0 24"/><path fill="#e8b04a" d="M18 8.500h12V12H18zM18 32h12v3.500H18zM22 38h4v7h-4z"/></symbol>
+  <symbol id="i-vroad" viewBox="0 0 48 48"><path fill="#7aa356" d="M4 42 16 9h16l12 33z"/><path fill="#d2ab74" d="M11 42 20 9h8l9 33z"/><path fill="#b98d56" d="m16 42 6-33h1.500L19 42zM32 42 26 9h-1.500L29 42z"/></symbol>
   <symbol id="i-die" viewBox="0 0 48 48"><g transform="rotate(-12 24 24)"><rect x="8" y="8" width="32" height="32" rx="7" fill="#fff3df"/><g fill="#b8362b"><circle cx="16.500" cy="16.500" r="3.600"/><circle cx="31.500" cy="16.500" r="3.600"/><circle cx="24" cy="24" r="3.600"/><circle cx="16.500" cy="31.500" r="3.600"/><circle cx="31.500" cy="31.500" r="3.600"/></g></g></symbol>
   <symbol id="i-tick" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.500 5 5L19.500 7"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M8 4 4 8l4 4M4 8h10a5.500 5.500 0 0 1 0 11H8"/></symbol>
@@ -58,11 +63,11 @@
     <div id="desk">
     <p id="togo"></p><!-- how many builds are left; not a live region, or a screen reader would say it after every tap -->
     <div id="tray" role="radiogroup" aria-label="Material">
-      <button role="radio" data-m="0"><svg><use href="#i-house"/></svg>House</button>
-      <button role="radio" data-m="1"><svg><use href="#i-pine"/></svg>Pine</button>
-      <button role="radio" data-m="2"><svg><use href="#i-ice"/></svg>Ice</button>
-      <button role="radio" data-m="3"><svg><use href="#i-light"/></svg>Light</button>
-      <button role="radio" data-m="4"><svg><use href="#i-rail"/></svg>Track</button>
+      <button role="radio" data-m="0"><svg class="noel"><use href="#i-house"/></svg><svg class="tet"><use href="#i-vhouse"/></svg>House</button>
+      <button role="radio" data-m="1"><svg class="noel"><use href="#i-pine"/></svg><svg class="tet"><use href="#i-vtree"/></svg>Pine</button>
+      <button role="radio" data-m="2"><svg class="noel"><use href="#i-ice"/></svg><svg class="tet"><use href="#i-vpaddy"/></svg>Ice</button>
+      <button role="radio" data-m="3"><svg class="noel"><use href="#i-light"/></svg><svg class="tet"><use href="#i-vlantern"/></svg>Light</button>
+      <button role="radio" data-m="4"><svg class="noel"><use href="#i-rail"/></svg><svg class="tet"><use href="#i-vroad"/></svg>Track</button>
       <button id="undo" aria-label="Take back the last thing"><svg><use href="#i-undo"/></svg>Undo</button>
     </div>
     <button id="anew">New town</button>
@@ -98,6 +103,7 @@
 <p id="snack" popover="manual" role="status"></p>
 
 <dialog id="binder" aria-label="Stamp binder">
+  <div id="sections" hidden></div>
   <div id="book" tabindex="-1">
     <div class="board"><div id="right"></div></div>
     <div class="board flap"><div id="left"></div><canvas id="cover" aria-hidden="true"></canvas></div>

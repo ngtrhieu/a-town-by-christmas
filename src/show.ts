@@ -1,5 +1,6 @@
 // Christmas Eve and after: the bells, the turn under the fireworks, the arrangement, and a town that builds itself again.
 import { Town, DAYS } from './town.ts';
+import { editionOf } from './edition.ts';
 import { put } from './words.ts';
 import * as song from './song.ts';
 import { $, play, still, world, game } from './game.ts';
@@ -15,7 +16,6 @@ import { fingers } from './hands.ts';
 import { offerCard } from './lessons.ts';
 import type { Gift } from './link.ts';
 
-const { BARS } = song;
 export const softly = () => 0.4 + 0.25 * (game.town.day / DAYS); // the music comes a little nearer as the town grows
 // Christmas Eve is over: the bells ring, and every building jumps to one of them. The globe steps back, turns once all the way round under the fireworks,
 // and only then is it yours to hold again.
@@ -60,7 +60,7 @@ export function marvel(dt: number) {
 }
 function wrap(at?: number) {
   perform(at);
-  found(['sleigh']);
+  found([editionOf(game.town).finale]);
   print();
 }
 export function finish(wrapped?: boolean) {
@@ -86,7 +86,7 @@ export function shake(power = 1, hush = false) {
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(40);
 }
 // The town plays its own arrangement; each plot hops on the bar it was built.
-const cast = (t: Town) => BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
+const cast = (t: Town) => song.BARS.map((_, bar) => t.taps.slice(bar * t.per, (bar + 1) * t.per).map(([, m]) => m)); // whoever was built that day sings that bar
 const LOUD = 1.15; // the accompaniment once the building is done
 export function perform(at?: number) {
   song.wake();

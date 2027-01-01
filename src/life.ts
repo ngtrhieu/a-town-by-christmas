@@ -8,6 +8,8 @@ import { line, sideMid, sideIn, WATERLINE, type Land, type Line, type River } fr
 import { HOMES, type Group, type Town } from './town.ts';
 import { rng, type Rand, type V2 } from './grid.ts';
 import { playground, fetch, porter } from './fun.ts';
+import { villager } from './villagemodels.ts';
+import { villageLife, VREACT, VANSWER } from './villagelife.ts';
 import type { Mesh } from './render.ts';
 import type { World } from './world.ts';
 
@@ -283,6 +285,7 @@ export const REACT: Record<string, [how: string, sound: string, fx: string]> = {
   edge: ['none', 'thup', 'snow'],
   yard: ['none', 'laugh', 'snow'],
   empty: ['none', 'thup', 'snow'],
+  ...VREACT,
 };
 const ANSWER: Record<string, string> = {
   fox: 'yip',
@@ -299,6 +302,7 @@ const ANSWER: Record<string, string> = {
   sleigh: 'hoho',
   team: 'jingle',
   lantern: 'chime',
+  ...VANSWER,
 };
 
 // Where people ski: from as high as they can get, past the door, and out on to the level.
@@ -359,6 +363,7 @@ export class Life {
     this.fell = -99;
   }
   who(k: number) {
+    if (this.w.town.village) return this.w.stock('v' + (k % 14), (b) => villager(b, rng((k % 14) * 31 + 5)));
     return this.w.stock('p' + (k % 9), (b) => person(b, rng((k % 9) * 31 + 5)));
   }
   y(x: number, z: number) {
@@ -407,6 +412,14 @@ export class Life {
     const all = grid.map((_, i) => i),
       where = (...kinds: string[]) => all.filter((i) => kinds.includes(kind(i))),
       open = all.filter((i) => looks[i] === 'edge' || looks[i] === 'street');
+    if (town.village) {
+      villageLife(this, town, add);
+      this.arrivals(town, lines, add);
+      for (const [key, act] of this.acts) if (!want.has(key)) act.gone?.();
+      this.acts = want;
+      this.homes = all.filter((i) => HOMES.has(kind(i)));
+      return;
+    }
     const home = (i: number) => near(i).filter((j) => HOMES.has(kind(j))).length,
       glow = (i: number) => near(i).filter((j) => ['lamp', 'xmastree', 'lightarch'].includes(kind(j))).length,
       homes = all.filter((i) => HOMES.has(kind(i)));
@@ -548,13 +561,7 @@ export class Life {
           );
         }
     }
-    this.railway(town, lines);
-    lines.forEach((l) =>
-      l.span.forEach((v) => {
-        if (kind(v.cell) === 'station')
-          add(`wait${v.cell}:${JSON.stringify(this.w.plots[v.cell].halt)}`, () => this.passengers(v.cell));
-      }),
-    );
+    this.arrivals(town, lines, add);
     for (const [key, act] of this.acts) if (!want.has(key)) act.gone?.();
     this.acts = want;
     this.homes = homes;
@@ -1705,6 +1712,17 @@ export class Life {
         });
       },
     };
+  }
+
+  // The trains, and whoever is waiting for one.
+  arrivals(town: Town, lines: Route[], add: (key: string, make: () => Act) => void) {
+    this.railway(town, lines);
+    lines.forEach((l) =>
+      l.span.forEach((v) => {
+        if (town.cells[v.cell]?.kind === 'station')
+          add(`wait${v.cell}:${JSON.stringify(this.w.plots[v.cell].halt)}`, () => this.passengers(v.cell));
+      }),
+    );
   }
 
   // ---------- being touched ----------

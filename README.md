@@ -100,6 +100,12 @@ The whole town is 64 bytes, so it travels in the link after the `#` along with y
 
 When Christmas Eve is done the bells ring, the globe steps back and turns once all the way round under fireworks, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
 
+## Two editions
+
+A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 24 wonders of its own. Its rules are in `src/village.ts`, its words in `src/villagewords.ts`, what it looks like in `src/villagemodels.ts` and who lives there in `src/villagelife.ts`; `src/edition.ts` says what differs between the two.
+
+`?edition=village` and `?edition=christmas` ask for either. Without one, a Vercel preview opens the village and everything else opens Christmas. A link carries its edition (`x=` and `y=` for Christmas, `z=` for the village), so it opens the right one from any page. The game also keeps a copy of itself for playing offline: `tools/build.mjs` writes `sw.js` from `tools/sw.js`, and building with `OFFLINE=off` takes the copies away again.
+
 ## How it is made
 
 No libraries, no models, no sound files. Two web fonts come from Google Fonts. It is written in TypeScript: the build checks the types and takes them off, and the page loads what is left, one plain module for each file.

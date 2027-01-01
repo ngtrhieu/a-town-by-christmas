@@ -1,6 +1,7 @@
 // The link: making it, and handing it to whoever is to send it.
 import { encode } from './link.ts';
-import { t, lang, ways, CODES, OPENING } from './words.ts';
+import { t, lang, ways, CODES, opening } from './words.ts';
+import { taught } from './lessons.ts';
 import { finished } from './learned.ts';
 import { $, play, still, game, beat } from './game.ts';
 import { coach } from './lessons.ts';
@@ -17,7 +18,7 @@ function link(): () => Promise<How> {
       encode(game.town, {
         ...game.message,
         way: game.message.way || ways(game.town)[0],
-        msg: game.message.msg || (lang === 'en' ? '' : OPENING[lang]),
+        msg: game.message.msg || (lang === 'en' ? '' : opening()),
       }),
     bar = (): How => {
       history.replaceState(null, '', url);
@@ -70,7 +71,7 @@ async function send() {
   const w = $('write').classList,
     ours = game.town;
   if (w.contains('landing')) return;
-  if (coach.on && $('to').value.trim() && $('from').value.trim()) finished('postcard'); // the stamp is its last lesson, and may be there before the others are ticked off
+  if (coach.on && $('to').value.trim() && $('from').value.trim()) finished(taught('postcard')); // the stamp is its last lesson, and may be there before the others are ticked off
   coach.stop(true);
   ink();
   const hand = link();

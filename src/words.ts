@@ -2,6 +2,7 @@
 // What people write themselves is theirs, and so are the names of towns: neither is ever translated.
 export const LANGS: Record<Lang, string> = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
 import type { Town } from './town.ts';
+import { VILLAGE_VOICE } from './villagewords.ts';
 
 export type Lang = 'en' | 'zh' | 'vi';
 // What fills the {blanks} of a line: words, numbers, or a line of its own.
@@ -11,7 +12,36 @@ export interface Said {
   vars?: Vars;
 }
 
+// What another edition says in place of Christmas's own words, by the same keys.
+export interface Voice {
+  lines: Record<string, [en: string, zh: string, vi: string]>;
+  ribbon: Record<Lang, string>; // under the logo
+  tally: Record<Lang, Tally>;
+  ways: Record<Lang, (name: string) => string[]>;
+  ideas: Record<Lang, (name: string, souls: number) => [any: string[], only: Record<string, string>]>;
+  holds: Record<string, string[]>; // which wonders it takes to say each of `only`
+  cheers: Record<Lang, string[]>;
+  quips: Record<Lang, Record<string, string[]>>;
+  opening: Record<Lang, string>;
+}
+let voice: Voice | null = null; // of the edition on the stand: nothing for Christmas
+const TONGUES: Lang[] = ['en', 'zh', 'vi'];
+// Gives whether the words on the page have to be said again.
+export function voiced(village: boolean) {
+  const next = village ? VILLAGE_VOICE : null,
+    other = next !== voice;
+  voice = next;
+  return other;
+}
+export const ribbon = () => voice?.ribbon[lang] ?? null;
+const sayingOf = (key: string, l: Lang) => voice?.lines[key]?.[TONGUES.indexOf(l)] ?? WORDS[l][key];
+
 const ZH: Record<string, string> = {
+  // the editions
+  'Christmas': '圣诞',
+  'Tết': '新年',
+  'This one comes from a newer edition. It needs a connection the first time.':
+    '这是更新的版本里建的，第一次打开需要联网。',
   // the page
   'A Town by Christmas': '圣诞小镇',
   'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.':
@@ -304,6 +334,11 @@ const ZH: Record<string, string> = {
 };
 // Said the way somebody would say it there and then, rather than as the English has it. The cards avoid "I" and "you", because in Vietnamese those depend on who is writing to whom.
 const VI: Record<string, string> = {
+  // the editions
+  'Christmas': 'Giáng sinh',
+  'Tết': 'Tết',
+  'This one comes from a newer edition. It needs a connection the first time.':
+    'Món quà này đến từ phiên bản mới hơn. Lần đầu mở cần có mạng.',
   // how many builds are left
   '{n} builds left': 'Còn {n} lượt xây',
   'Last build': 'Lượt cuối',
@@ -636,8 +671,9 @@ export let lang = first();
 export const missed = new Set<string>(); // for the tests: said in English for want of a translation
 export function t(key: string, vars?: Vars | null): string {
   // `vars` may hold phrases of their own, as say() makes them
-  if (lang !== 'en' && key && !(key in WORDS[lang])) missed.add(key);
-  return (WORDS[lang][key] ?? key).replace(/\{(\w+)\}/g, (_, k) => {
+  const said = sayingOf(key, lang);
+  if (lang !== 'en' && key && said === undefined) missed.add(key);
+  return (said ?? key).replace(/\{(\w+)\}/g, (_, k) => {
     const v = vars?.[k];
     return (v as Said)?.key ? t((v as Said).key, (v as Said).vars) : ((v ?? '') as string);
   });
@@ -724,12 +760,14 @@ export const kai = () => css(`family=${KAI.replace(/ /g, '+')}`);
 // Everything a language needs before it can be drawn in a picture; on the page the browser sees to that itself.
 export function fetchFont(l = lang): Promise<unknown> {
   if (l === 'en' || !page) return Promise.resolve();
-  const signs = [...LOGO[l].filter(Boolean).map((x) => x![0]), WORDS[l].Stamps].join(''),
+  const signs = [...LOGO[l].filter(Boolean).map((x) => x![0]), WORDS[l].Stamps, voice?.ribbon[l] ?? ''].join(''),
     only = [...new Set(signs)].join('');
   const drawn =
-    ['Greetings from', 'where every day of Advent built something', 'NOËL 24', 'You'].map((k) => WORDS[l][k]).join('') +
+    ['Greetings from', 'where every day of Advent built something', 'NOËL 24', 'You', '24 DEC']
+      .map((k) => sayingOf(k, l))
+      .join('') +
     JSON.stringify(
-      [1, 2].map((n) => (Object.values(TALLY[l]) as ((...n: number[]) => string)[]).map((f) => f(n, n, n, n, n))),
+      [1, 2].map((n) => (Object.values(tally(l)) as ((...n: number[]) => string)[]).map((f) => f(n, n, n, n, n))),
     );
   return Promise.all(
     l === 'zh'
@@ -775,11 +813,12 @@ export function fetchName(name: string) {
 
 // ---------- the small print on the card ----------
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-interface Tally {
+export interface Tally {
   front: (wonders: number, souls: number) => string;
   made: (h: number, p: number, i: number, l: number, r: number) => string;
   found: (n: number, of: number) => string;
 }
+export const tally = (l = lang): Tally => (voice?.tally ?? TALLY)[l];
 export const TALLY: Record<Lang, Tally> = {
   en: {
     front: (w, s) => `${plural(w, 'wonder')}, ${plural(s, 'soul')}, 24 days`,
@@ -808,6 +847,9 @@ export const OPENING = {
   zh: '我为你建了一座圣诞小镇。随时来玩，记得带围巾。',
   vi: 'Một thị trấn Giáng sinh xây riêng để tặng đây. Rảnh thì ghé chơi nhé, nhớ quàng khăn kẻo lạnh.',
 };
+export const opening = (l = lang) => (voice?.opening ?? OPENING)[l];
+export const usualMsg = () => voice?.opening.en ?? DEFAULT_MSG;
+export const usualWay = () => voice?.ways.en('')[0] ?? DEFAULT_WAY;
 // Where it is going, if you would rather not say: anywhere a sleigh can find.
 export const DEFAULT_WAY = 'wherever you are tonight\nby sleigh';
 const WAYS: Record<Lang, (name: string) => string[]> = {
@@ -1030,9 +1072,10 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     },
   ],
 };
-export const ways = (town: Town, l = lang) => WAYS[l](town.name);
+export const ways = (town: Town, l = lang) => (town.village ? VILLAGE_VOICE.ways : WAYS)[l](town.name);
 export function ideas(town: Town, l = lang) {
-  const [any, only] = IDEAS[l](town.name, town.population),
+  const own = town.village ? VILLAGE_VOICE : null,
+    [any, only] = (own?.ideas ?? IDEAS)[l](town.name, town.population),
     has = (...ids: string[]) => ids.some((id) => town.look.wonders.has(id));
   const holds: Record<string, boolean> = {
     crowd: town.population > 1,
@@ -1041,6 +1084,7 @@ export function ideas(town: Town, l = lang) {
     ski: has('skilift', 'cablecar', 'lodge', 'hotel'),
     bath: has('spring'),
   };
+  if (own) for (const k in own.holds) holds[k] = has(...own.holds[k]);
   return [
     ...any,
     ...Object.keys(only)
@@ -1106,6 +1150,7 @@ export const CHEERS: Record<Lang, string[]> = {
     'Đẹp quá, chụp hình liền!',
   ],
 };
+export const cheers = () => (voice?.cheers ?? CHEERS)[lang];
 export const QUIPS: Record<Lang, Record<string, string[]>> = {
   en: {
     any: ['Merry Christmas!', 'Woo!', 'Yay!', 'Hello!', 'So much snow!', 'Best day ever!'],
@@ -1232,9 +1277,10 @@ const LIKE: Record<string, string> = { lift: 'ski', cable: 'ski' },
 export function quip(does: string, l = lang) {
   // nothing anybody has said just now
   const k = LIKE[does] ?? does,
-    own = QUIPS[l][k];
+    all = (voice?.quips ?? QUIPS)[l],
+    own = all[k];
   if (!own) return '';
-  const from = !ALONE.has(k) && Math.random() < 0.25 ? QUIPS[l].any : own,
+  const from = !ALONE.has(k) && Math.random() < 0.25 ? all.any : own,
     fresh = from.filter((x) => !lately.includes(x)),
     s = (fresh.length ? fresh : from)[Math.floor(Math.random() * (fresh.length || from.length))];
   lately.push(s);

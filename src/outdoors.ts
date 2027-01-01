@@ -66,7 +66,7 @@ interface Arches {
 }
 
 const ROCK = '#6f6a72';
-const along = (pts: V2[], t: number): Spot => {
+export const along = (pts: V2[], t: number): Spot => {
   const L = line(pts),
     p = L.at(L.L * t),
     d = L.dir(Math.min(L.L - 0.05, Math.max(0.05, L.L * t)), 0.05);
@@ -126,7 +126,7 @@ function spans(ctx: Ctx, ts: number[], foot: number) {
   });
   return out;
 }
-function aside(ctx: Ctx, pts: V2[], off: number, t = 0.5) {
+export function aside(ctx: Ctx, pts: V2[], off: number, t = 0.5) {
   const c = along(pts, t),
     room = (x: number, z: number) =>
       Math.min(

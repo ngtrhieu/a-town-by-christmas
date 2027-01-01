@@ -1,7 +1,7 @@
 // The postcard in your hand: both sides of it, what is written on it, and its stamp.
 import { Pinch } from './pinch.ts';
 import { brush, drawBack, drawStamp, postmark, hand } from './card.ts';
-import { t, say, put, lang, ways, OPENING, DEFAULT_MSG, DEFAULT_WAY } from './words.ts';
+import { t, say, put, ways, opening, usualMsg, usualWay } from './words.ts';
 import { $, play, still, gfx, world, game, whose } from './game.ts';
 import { view, eye } from './camera.ts';
 import { front } from './pictures.ts';
@@ -14,7 +14,7 @@ export function openCard() {
   $('card').classList.toggle('received', came);
   view.want = 1;
   for (const k of ['to', 'from', 'msg', 'way'] as const) {
-    $(k).value = game.message[k] ?? DEFAULT_WAY;
+    $(k).value = game.message[k] ?? usualWay();
     $(k).disabled = came;
   }
   backside();
@@ -34,7 +34,7 @@ export function backside() {
   // everything on it that is printed, which goes with the language, and not what is written
   const came = !!game.gift;
   $('way').placeholder = ways(game.town)[0];
-  $('msg').placeholder = OPENING[lang];
+  $('msg').placeholder = opening();
   drawBack($('back'), whose(), game.message, game.stamps, !came);
   if (!came) postage();
   if (came)
@@ -43,8 +43,8 @@ export function backside() {
       'To {to}, {way}. {msg} {from}',
       {
         to: game.message.to || say('you'),
-        way: (game.message.way || DEFAULT_WAY).replace('\n', ', '),
-        msg: game.message.msg || DEFAULT_MSG,
+        way: (game.message.way || usualWay()).replace('\n', ', '),
+        msg: game.message.msg || usualMsg(),
         from: game.message.from,
       },
       'aria-label',
@@ -61,7 +61,7 @@ export function ink() {
     msg: $('msg').value.trim(),
     way: $('way').value.trim() || ways(game.town)[0],
   };
-  const size: Record<string, unknown> = hand({ ...game.message, msg: game.message.msg || OPENING[lang] });
+  const size: Record<string, unknown> = hand({ ...game.message, msg: game.message.msg || opening() });
   for (const k of ['to', 'from', 'msg', 'way'])
     $('write').style.setProperty(`--${k}`, ((size[k] as number) / 18) as unknown as string);
   brush(game.message)?.then((more) => more && game.held === 'card' && !game.gift && ink());
@@ -94,7 +94,7 @@ function postage() {
   if (game.stamps[0]) drawStamp(s.getContext('2d')!, game.stamps[0].pic, 16, 16, 268, 340, t('NOËL 24'));
   m.width = 560;
   m.height = 260;
-  postmark(m.getContext('2d')!, 420, 130, 104, game.town.name);
+  postmark(m.getContext('2d')!, 420, 130, 104, whose());
 }
 // Before it is posted the corner is empty. A tap sticks the stamp on, the postmark comes down on it, and only then is there a link to send.
 export function post(note: string) {

@@ -49,7 +49,7 @@ const round: Note[] = [
     [B4, 1.5, 0.5],
     [A4, 2, 1],
   ];
-export const BARS: Bar[] = (
+const CAROL: Bar[] = (
   [
     [night, C],
     [hold, C],
@@ -116,6 +116,46 @@ export const BARS: Bar[] = (
     [[[C5, 0, 3]], C],
   ] as [Note[], number[]][]
 ).map(([notes, chord]) => ({ notes, chord }));
+// The village's own tune: on five notes, made for this prototype, so that nobody's rights are in it. It has twenty-four bars of three as well, and comes home
+// to C at the same places, because the band below and the finale count on both. Each note is pitch, beat, and how long.
+const VILLAGE_TUNE: Bar[] = (
+  [
+    ['67 0 1 69 1 .5 67 1.5 .5 64 2 1', C],
+    ['62 0 1 64 1 .5 62 1.5 .5 60 2 1', C],
+    ['67 0 1 69 1 .5 72 1.5 .5 69 2 1', F],
+    ['67 0 2 64 2 1', C],
+    ['69 0 1 72 1 1 74 2 1', F],
+    ['72 0 1 69 1 .5 67 1.5 .5 69 2 1', F],
+    ['67 0 1 64 1 .5 67 1.5 .5 62 2 1', G],
+    ['60 0 3', C],
+    ['72 0 1.5 74 1.5 .5 76 2 1', C],
+    ['74 0 1 72 1 .5 69 1.5 .5 67 2 1', G],
+    ['69 0 1 67 1 .5 69 1.5 .5 72 2 1', F],
+    ['72 0 2 67 2 1', C],
+    ['76 0 1 74 1 1 72 2 1', C],
+    ['69 0 1 72 1 .5 69 1.5 .5 67 2 1', F],
+    ['64 0 1 67 1 .5 64 1.5 .5 62 2 1', G],
+    ['60 0 2 64 2 1', C],
+    ['67 0 .5 67 .5 .5 69 1 1 72 2 1', C],
+    ['74 0 1 76 1 .5 74 1.5 .5 72 2 1', F],
+    ['69 0 1 67 1 .5 64 1.5 .5 67 2 1', F],
+    ['72 0 3', C],
+    ['76 0 1 74 1 .5 72 1.5 .5 69 2 1', F],
+    ['67 0 1 69 1 .5 67 1.5 .5 64 2 1', C],
+    ['62 0 1 64 1 .5 67 1.5 .5 62 2 1', G],
+    ['60 0 3', C],
+  ] as [string, number[]][]
+).map(([line, chord]) => {
+  const v = line.split(' ').map(Number);
+  return { notes: v.flatMap((_, i) => (i % 3 ? [] : [[v[i], v[i + 1], v[i + 2]] as Note])), chord };
+});
+export let BARS = CAROL;
+let village = false;
+export function tune(id: 'christmas' | 'village') {
+  if (village === (id === 'village')) return;
+  village = id === 'village';
+  BARS = village ? VILLAGE_TUNE : CAROL;
+}
 
 export const BEAT = 0.44;
 export const BAR = BEAT * 3;
@@ -229,7 +269,8 @@ function tone(
   o.stop(t + attack + decay + 0.05);
 }
 
-const VOICES: ((n: number, t: number, d: number, v: number, to?: AudioNode) => void)[] = [
+type Play = (n: number, t: number, d: number, v: number, to?: AudioNode) => void;
+const CAROLLERS: Play[] = [
   // houses: a wooden music box
   (n, t, d, v, to) => {
     const f = hz(n + 12);
@@ -272,10 +313,65 @@ const VOICES: ((n: number, t: number, d: number, v: number, to?: AudioNode) => v
   },
 ];
 
+// A string: it starts a little sharp of its note and slides home.
+function pluck(f: number, t: number, v: number, ring: number, bend: number, to: AudioNode | null = null) {
+  for (const [k, a, l] of [
+    [1, 0.24, 1],
+    [2, 0.1, 0.6],
+    [3, 0.05, 0.35],
+  ]) {
+    const o = ctx.createOscillator(),
+      g = ctx.createGain();
+    o.type = k > 1 ? 'sine' : 'triangle';
+    o.frequency.setValueAtTime(f * k * bend, t);
+    o.frequency.exponentialRampToValueAtTime(f * k, t + 0.09);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(a * v, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ring * l);
+    o.connect(g);
+    if (to) g.connect(to);
+    else {
+      g.connect(out);
+      g.connect(wet);
+    }
+    o.start(t);
+    o.stop(t + ring * l + 0.05);
+  }
+}
+const skin = (t: number, v: number, to: AudioNode | null = null, deep = 1) => {
+  tone('sine', 92 * deep, t, 0.5 * v, 0.003, 0.34, 0, to);
+  tone('triangle', 148 * deep, t, 0.2 * v, 0.002, 0.11, 0, to);
+};
+const VILLAGERS: Play[] = [
+  // houses: a zither
+  (n, t, _, v, to) => pluck(hz(n + 12), t, 0.95 * v, 1.5, 1.012, to),
+  // trees: a bamboo flute
+  CAROLLERS[1],
+  // paddies: a single string, bent down to its note
+  (n, t, d, v, to) => {
+    pluck(hz(n + 12), t, 0.7 * v, Math.max(1.4, d + 0.9), 1.06, to);
+    tone('sine', hz(n + 12), t, 0.1 * v, 0.05, Math.max(0.6, d), 0, to);
+  },
+  // lanterns: little gongs
+  (n, t, _, v, to) =>
+    [
+      [1, 0.2, 2.4],
+      [1.5, 0.05, 1.1],
+      [2.4, 0.06, 0.8],
+      [2.76, 0.04, 1.3],
+    ].forEach(([k, a, l]) => tone('sine', hz(n + 12) * k, t, a * v, 0.004, l, 0, to)),
+  // roads: a lute, with a tap on the drum. A drum alone could not carry the tune
+  (n, t, _, v, to) => {
+    pluck(hz(n), t, 1.1 * v, 0.8, 1.006, to);
+    skin(t, 0.22 * v, to, 1.5);
+  },
+];
+const VOICES: Play[] = CAROLLERS.map((play, i) => (n, t, d, v, to) => (village ? VILLAGERS[i] : play)(n, t, d, v, to));
+
 // ---------- the band ----------
 // An accompaniment goes round and round for as long as the page is open. Positions are counted in
 // bars since it began, so bar 25 is bar 1 again.
-const LOOP = BARS.length;
+const LOOP = CAROL.length;
 // Where a singer can stop and sound finished: the end of a line that has come home to C. "All is calm"
 // has not (it wants "all is bright"), so those lines are sung in pairs.
 export const CUTS = [0, 2, 4, 8, 12, 16, 20];
@@ -348,7 +444,12 @@ export function pump(ahead = 1.6) {
       VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run!.bed),
     );
     for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
-    for (const [n, at, d] of BARS[bar].notes)
+    if (village) {
+      // the drums keep time where the carol singers would be singing
+      skin(t, 0.5, run.bed);
+      if (soft) skin(t + BEAT * 2, 0.24, run.bed, 1.5);
+    }
+    for (const [n, at, d] of village ? [] : BARS[bar].notes)
       for (const [f, v] of [
         [0, 0.5],
         [-12, 0.6],
@@ -443,12 +544,36 @@ function bell(n: number, t: number, v: number, ring: number) {
     [4.1, 0.03, 0.2],
   ].forEach(([k, a, l]) => tone('sine', f * k, t, a * v, 0.003, ring * l));
 }
+const gong = (t: number, v: number) => {
+  for (const [k, a, l] of [
+    [1, 0.34, 5],
+    [1.48, 0.12, 3.4],
+    [2.03, 0.14, 2.6],
+    [2.71, 0.07, 1.7],
+    [3.6, 0.04, 0.9],
+  ])
+    tone('sine', 98 * k, t, a * v, 0.012, l, k > 1 ? 0 : 4);
+};
 export function toll(v = 0.5) {
+  if (ctx && village) return gong(ctx.currentTime + 0.35, v);
   if (ctx) bell(60, ctx.currentTime + 0.35, v, 4);
 }
 // Christmas Eve: eight bells run down the scale twice, then the big one tolls. Returns when each
 // strikes, and when the last has died away enough for the carol to begin.
 export function peal(delay = 0.9) {
+  if (village) {
+    // midnight: the big drum gathers speed, and then the gong, three times over
+    const t = clock() + delay,
+      strikes = [0, 0.5, 0.95, 1.35, 1.7, 2, 2.25, 2.47, 2.66, 2.82, 2.96, 3.08, 3.2, 3.32, 3.44, 3.56].map(
+        (s) => t + s,
+      ),
+      gongs = [3.9, 5.2].map((s) => t + s);
+    if (ctx) {
+      strikes.forEach((s, i) => skin(s - off, 0.6 + i * 0.03));
+      gongs.forEach((s) => gong(s - off, 1));
+    }
+    return { strikes: [...strikes, ...gongs], end: t + 6.6 };
+  }
   const t = clock() + delay,
     strikes = [...Array(16).keys()].map((i) => t + i * 0.2 + (i > 7 ? 0.2 : 0)),
     tolls = [3.7, 5.1].map((s) => t + s);

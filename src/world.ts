@@ -3,9 +3,12 @@ import { signed, SIGN } from './words.ts';
 import { Builder, MAT, rgb, trs, mul } from './mesh.ts';
 import { grounds } from './fun.ts';
 import { rise } from './rail.ts';
-import { MODELS, conifer, person, penguin, deer, sleigh } from './models.ts';
+import { MODELS, edge as sideOf, conifer, person, penguin, deer, sleigh } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
+import { clump, villager } from './villagemodels.ts';
+import { VINDOORS, BEASTS } from './villagelife.ts';
+import { hourOf } from './village.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
@@ -48,6 +51,7 @@ interface Smoke {
 }
 // A plot as it stands: what it looks like, and how it is moving.
 interface Standing {
+  facing: number; // which way the front of it looks
   look: string;
   n?: number;
   sig: string;
@@ -222,7 +226,117 @@ const MOODS = (
   ),
 ) as unknown as Light[];
 
+// The village's day is a whole one, from one in the morning to midnight, and `t` is the hour of it.
+const colours = (m: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(m).map(([k, v]) => [
+      k,
+      Array.isArray(v) && typeof v[0] === 'string' ? rgb(v[0]).map((x) => x * (v[1] as number)) : v,
+    ]),
+  ) as unknown as Moods;
+const HOURS: Moods[] = [
+  {
+    t: 1,
+    skyT: ['#1c2c66', 0.85],
+    skyB: ['#4a6fa8', 0.62],
+    sun: [0.5, 0.66, 0.5],
+    sunCol: ['#b4cdfa', 0.78],
+    ambS: ['#6f8fd0', 0.44],
+    ambG: ['#4a5478', 0.32],
+    roomT: ['#4a2a2c', 0.6],
+    roomB: ['#3a2226', 0.6],
+    night: 0.86,
+  },
+  {
+    t: 4.6,
+    skyT: ['#2b3f80', 0.85],
+    skyB: ['#7a86b4', 0.66],
+    sun: [0.6, 0.55, 0.5],
+    sunCol: ['#b0bff0', 0.74],
+    ambS: ['#7f95cf', 0.46],
+    ambG: ['#585a78', 0.32],
+    roomT: ['#5c3434', 0.62],
+    roomB: ['#4c2e30', 0.6],
+    night: 0.7,
+  },
+  {
+    t: 6.4,
+    skyT: ['#7fa3cf', 0.85],
+    skyB: ['#ffc49a', 0.78],
+    sun: [0.82, 0.36, 0.44],
+    sunCol: ['#ffc088', 1.05],
+    ambS: ['#a9b9dc', 0.44],
+    ambG: ['#a08c78', 0.32],
+    roomT: ['#c98f76', 0.64],
+    roomB: ['#e8bd98', 0.66],
+    night: 0.18,
+  },
+  {
+    t: 9,
+    skyT: ['#5fa6d3', 0.88],
+    skyB: ['#e8efdc', 0.76],
+    sun: [0.5, 0.74, 0.46],
+    sunCol: ['#fff0cc', 1.02],
+    ambS: ['#a9cbe6', 0.44],
+    ambG: ['#a9ad84', 0.34],
+    roomT: ['#e0b98a', 0.66],
+    roomB: ['#f2dcb6', 0.72],
+    night: 0,
+  },
+  {
+    t: 15,
+    skyT: ['#579fcf', 0.87],
+    skyB: ['#f7e4b8', 0.76],
+    sun: [-0.45, 0.76, 0.48],
+    sunCol: ['#ffe2a6', 1.08],
+    ambS: ['#a6c6e4', 0.43],
+    ambG: ['#b0a57c', 0.33],
+    roomT: ['#e2b27c', 0.68],
+    roomB: ['#f4d6a6', 0.74],
+    night: 0,
+  },
+  {
+    t: 17.6,
+    skyT: ['#6b6aa8', 0.9],
+    skyB: ['#ff8a58', 0.82],
+    sun: [-0.86, 0.33, 0.4],
+    sunCol: ['#ff7f48', 1.25],
+    ambS: ['#a08cc0', 0.42],
+    ambG: ['#b07a6a', 0.33],
+    roomT: ['#9a3f38', 0.62],
+    roomB: ['#cf6a4c', 0.64],
+    night: 0.34,
+  },
+  {
+    t: 19.4,
+    skyT: ['#2c2f6c', 0.82],
+    skyB: ['#b06a80', 0.68],
+    sun: [-0.66, 0.52, 0.5],
+    sunCol: ['#8f84cf', 0.7],
+    ambS: ['#6c76bc', 0.42],
+    ambG: ['#6c5668', 0.3],
+    roomT: ['#5a2428', 0.62],
+    roomB: ['#6a3330', 0.54],
+    night: 0.82,
+  },
+  {
+    t: 24,
+    skyT: ['#0a1236', 0.8],
+    skyB: ['#33508c', 0.6],
+    sun: [-0.5, 0.64, 0.55],
+    sunCol: ['#9dbcf6', 0.56],
+    ambS: ['#5a78be', 0.35],
+    ambG: ['#43425e', 0.27],
+    roomT: ['#54191c', 0.66],
+    roomB: ['#3c1418', 0.62],
+    night: 1,
+  },
+].map(colours);
+export const hourMood = (hour: number): Light => blend(HOURS, hour);
 export function mood(t: number): Light {
+  return blend(MOODS as unknown as Moods[], t);
+}
+function blend(MOODS: Moods[], t: number): Light {
   let i = 0;
   while (i < MOODS.length - 2 && t > MOODS[i + 1].t) i++;
   const a = MOODS[i] as Moods,
@@ -242,8 +356,10 @@ const INDOORS: Record<string, string[]> = {
   bath: ['spring', 'spa', 'bathhouse'],
   fire: ['bonfire', 'tents', 'cookout'],
   school: ['school', 'library'],
+  ...VINDOORS,
 }; // where to knock
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
+const PETALS = ['#ffb3c6', '#ffd257', '#ff8fae'].map((c) => rgb(c));
 const FLAKES = 3400,
   DRIFT = 420;
 
@@ -281,6 +397,8 @@ function pencil(c: CanvasRenderingContext2D, x: number, y: number, size: number)
   }
   c.restore();
 }
+// At midnight the whole sky goes off, whatever the village has built.
+const midnight = (town: Town | undefined): V2 | null => (town?.village && town.done ? [0, 0] : null);
 // What a ski run had better not go through on its way out of the mountain.
 function obstacles({ cells, land, look: { track }, grid }: Town): V3[] {
   const out: V3[] = [];
@@ -320,7 +438,8 @@ export class World {
   declare meshes: Record<string, Mesh>;
   declare plaqueText: string | null;
   declare sealed: boolean;
-  declare lit: number;
+  declare bulbs: number; // how many are lit on the stand
+  declare glowing: number; // the northern lights
   declare levelled: string;
   declare trackKey: string | null;
   declare pointKey: number | string;
@@ -374,10 +493,15 @@ export class World {
     this.table = new Table(this);
     this.weather();
     this.base();
-    this.lit = -1;
+    this.bulbs = -1;
+    this.glowing = 0;
     this.meshes = {};
     this.plaqueText = null;
     this.sealed = true; // whether the name is past changing
+  }
+  // Whether the page is dark behind its words at that hour of the village's day.
+  darkAt(hour: number) {
+    return hourMood(hour).night > 0.3;
   }
   make(fn: (b: Builder) => void) {
     const b = new Builder();
@@ -386,7 +510,7 @@ export class World {
   }
 
   // ---------- scenery ----------
-  terrain({ land, scale: K }: Town) {
+  terrain({ land, scale: K, village }: Town) {
     // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh);
     this.gfx.free(this.water?.mesh);
@@ -451,6 +575,17 @@ export class World {
           const big = r(),
             tint = r();
           if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue;
+          if (village) {
+            clump(
+              b,
+              r,
+              Math.cos(a) * d,
+              Math.sin(a) * d,
+              y(d, a) - 0.04,
+              full ? 0.42 + big * tint * 0.3 : 0.62 + big * tint * 0.5,
+            );
+            continue;
+          }
           conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, full ? 0.24 + big * tint * 0.3 : 0.42 + big * tint * 0.8, {
             y: y(d, a) - 0.04,
             tint: 0.3,
@@ -632,8 +767,10 @@ export class World {
   }
   // Twenty-four little lamps around the stand, one for each day used.
   lamps(day: number) {
-    if (day === this.lit) return;
-    this.lit = day;
+    const red = this.town?.village ?? false,
+      key = red ? 100 + day : day;
+    if (key === this.bulbs) return;
+    this.bulbs = key;
     this.gfx.free(this.days?.mesh);
     this.days = {
       mesh: this.make((b) => {
@@ -663,6 +800,13 @@ export class World {
                   ),
                 { rx: Math.PI / 2 - 0.35 },
               );
+              if (red) {
+                // a little lantern for every hour
+                b.cyl(0, -0.03, 0.1, 0.09, 0.09, 0.06, 10, '#d9a441', MAT.metal);
+                b.ball(0, 0.0, 0.1, 0.2, i < day ? '#ff5a34' : '#5a1f1c', i < day ? MAT.bulb : MAT.bare, 0, 12, 0.86);
+                b.cyl(0, -0.3, 0.1, 0.02, 0.045, 0.12, 6, '#d9a441');
+                return;
+              }
               b.ball(
                 0,
                 0,
@@ -762,7 +906,9 @@ export class World {
                 return [0, 1].map((v) => c[v] + ((p[v] - c[v]) * k) / 11) as V2;
               }),
         );
-    this.grounds = grounds(town, fresh ? null : this.grounds, lanes.flat());
+    this.grounds = town.village
+      ? { play: [], fetch: [], clear: new Set() }
+      : grounds(town, fresh ? null : this.grounds, lanes.flat());
     town.grid.forEach((g, i) => {
       const cell = town.cells[i],
         sides = g.near.map((j) => {
@@ -777,7 +923,7 @@ export class World {
         });
       const look = this.grounds.clear.has(i)
         ? 'yard'
-        : looks[i] === 'empty' && town.day > 5 + ((i * 7 + town.seed) % 15)
+        : looks[i] === 'empty' && !town.village && town.day > 5 + ((i * 7 + town.seed) % 15)
           ? 'woods'
           : looks[i]; // the forest creeps in
       const rails = track.get(i)?.pairs,
@@ -808,7 +954,7 @@ export class World {
       this.track = track.size ? { mesh: this.make((b) => tracks(b, town)) } : null;
     }
     this.populate(town);
-    this.lamps(Math.floor(town.day));
+    this.lamps(town.village ? Math.floor(hourOf(town)) : Math.floor(town.day));
     this.name(town.name);
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
@@ -878,6 +1024,7 @@ export class World {
       smoke: (x, y, z, kind) => plot.smokes.push({ x: x * SIZE, y: y * SIZE, z: z * SIZE, kind, wait: r() }),
       part: (fn, move, o = {}) => plot.parts.push({ mesh: this.make(fn), move, ...o }),
     };
+    plot.facing = sideOf(ctx.poly, ctx.front).ry;
     MODELS[look](b, ctx);
     if (ctx.halt)
       plot.halt = {
@@ -889,7 +1036,7 @@ export class World {
     plot.mesh = b.d.length ? this.gfx.mesh(b.data) : null;
     // Somewhere for a bird to sit: the highest thing there is, and only as high as it really is.
     // Not in the smoke, though, and never anywhere near a fire.
-    plot.hot = ['bonfire', 'balloon', 'bauble', 'giftballoon', 'cookout'].includes(look);
+    plot.hot = ['bonfire', 'balloon', 'bauble', 'giftballoon', 'cookout', 'vbanhchung'].includes(look);
     const smoky = (k: number) =>
       plot.smokes.some((s) => Math.hypot(b.d[k] * SIZE - s.x, b.d[k + 2] * SIZE - s.z) < 0.45);
     let best = -1;
@@ -984,10 +1131,10 @@ export class World {
       keep = (kind: string) => this.actors.filter((a) => a.kind === kind);
     const list: Actor[] = [],
       r = rng(town.seed + 77);
-    const roads = grid.map((_, i) => ['street', 'market', 'edge'].includes(looks[i])),
+    const roads = grid.map((_, i) => ['street', 'market', 'edge', 'vstreet', 'vedge', 'vmarket'].includes(looks[i])),
       gy = (x: number, z: number) => town.land.at(x, z);
     const walkers = (keep('walker') as Walker[]).filter((a) => roads[a.at] || roads[a.to]);
-    const want = Math.min(26, Math.round(homes.length * 1.7));
+    const want = Math.min(26, Math.round(homes.length * (town.village ? 2 : 1.7)));
     const doorsteps = homes.map((h) => grid[h].near.filter((j) => j >= 0 && roads[j])).filter((d) => d.length); // houses that open onto a street
     while (doorsteps.length && walkers.length < want) {
       const k = walkers.length,
@@ -997,7 +1144,9 @@ export class World {
         kind: 'walker',
         does: 'walk',
         folk: true,
-        mesh: this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))),
+        mesh: town.village
+          ? this.stock('v' + (k % 14), (b) => villager(b, rng((k % 14) * 31 + 5)))
+          : this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))),
         at,
         to: at,
         f: 1,
@@ -1056,32 +1205,33 @@ export class World {
           },
         });
     });
-    forests.forEach((g) => {
-      let n = 0;
-      g.forEach((i) =>
-        grid[i].near.forEach((j, e) => {
-          if (n > 3 || j < i || !g.includes(j)) return;
-          const a = grid[i].poly[e],
-            b = grid[i].poly[(e + 1) % 4],
-            ry = r() * TAU,
-            k = n++;
-          list.push({
-            kind: 'deer',
-            mesh: this.stock('d' + (k % 3), (q) => deer(q, rng(k + 3))),
-            move: (t) =>
-              trs(
-                (a[0] + b[0]) / 2,
-                gy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
-                (a[1] + b[1]) / 2,
-                ry + Math.sin(t * 0.23 + k) * 0.5,
-                Math.max(0, Math.sin(t * 0.4 + k * 2)) * 0.09,
-                0,
-                1.1,
-              ),
-          });
-        }),
-      );
-    });
+    if (!town.village)
+      forests.forEach((g) => {
+        let n = 0;
+        g.forEach((i) =>
+          grid[i].near.forEach((j, e) => {
+            if (n > 3 || j < i || !g.includes(j)) return;
+            const a = grid[i].poly[e],
+              b = grid[i].poly[(e + 1) % 4],
+              ry = r() * TAU,
+              k = n++;
+            list.push({
+              kind: 'deer',
+              mesh: this.stock('d' + (k % 3), (q) => deer(q, rng(k + 3))),
+              move: (t) =>
+                trs(
+                  (a[0] + b[0]) / 2,
+                  gy((a[0] + b[0]) / 2, (a[1] + b[1]) / 2),
+                  (a[1] + b[1]) / 2,
+                  ry + Math.sin(t * 0.23 + k) * 0.5,
+                  Math.max(0, Math.sin(t * 0.4 + k * 2)) * 0.09,
+                  0,
+                  1.1,
+                ),
+            });
+          }),
+        );
+      });
     if (wonders.has('penguins')) {
       const at = wonders.get('penguins')!,
         j = grid[at].near.find((q) => q >= 0 && WATER.has(town.cells[q]?.kind!))!,
@@ -1318,7 +1468,9 @@ export class World {
       this.meteors.length = 0;
       s.star = s.snow = 9;
     }
-    if (this.dusk > 0.5 && (s.star -= dt) < 0) {
+    const village = this.town?.village;
+    if (village) s.lights = s.snow = 99; // no northern lights so far south, and no snow
+    if ((village ? this.light?.night > 0.6 : this.dusk > 0.5) && (s.star -= dt) < 0) {
       if (!s.more && R() < 0.14) s.more = 5 + Math.floor(R() * 4);
       if (s.more) s.more--;
       s.star = s.more ? 0.25 + R() * 0.5 : 16 + R() * 28;
@@ -1336,7 +1488,7 @@ export class World {
       s.snow = 60 + R() * 60;
     }
     const own = this.wantAurora || 0;
-    this.lit = s.glow > 0 ? 0.85 + own * 0.45 : own;
+    this.glowing = s.glow > 0 ? 0.85 + own * 0.45 : own;
     this.hue += ((s.glow > 0 ? this.tint : 0) - this.hue) * (1 - Math.exp(-dt * 0.5));
     this.drift += ((s.fall > 0 ? DRIFT + (FLAKES - DRIFT) * 0.3 : DRIFT) - this.drift) * (1 - Math.exp(-dt * 0.4));
     this.meteors = this.meteors.filter((m) => {
@@ -1654,7 +1806,7 @@ export class World {
           life: 1.3,
           max: 1.3,
           size: 0.09 + R() * 0.16,
-          col: [0.9, 0.93, 1],
+          col: this.town.village ? [1, 0.72, 0.5] : [0.9, 0.93, 1],
           a: 0.7,
           drag: 1,
         });
@@ -1744,6 +1896,7 @@ export class World {
             'sleigh',
             'team',
             'lantern',
+            ...BEASTS,
           ].includes(a.kind)
         )
       )
@@ -1762,8 +1915,8 @@ export class World {
     this.time += dt;
     this.dusk += (light - this.dusk) * (1 - Math.exp(-dt * 1.6));
     this.skies(dt);
-    this.aurora += (this.lit - this.aurora) * (1 - Math.exp(-dt * 0.6));
-    this.light = mood(this.dusk);
+    this.aurora += (this.glowing - this.aurora) * (1 - Math.exp(-dt * 0.6));
+    this.light = this.town?.village ? hourMood(this.dusk * 24) : mood(this.dusk);
     this.blow(dt);
     this.life.update(dt);
     for (const p of this.plots) {
@@ -1865,7 +2018,7 @@ export class World {
         });
       }
     this.soar(dt);
-    if (this.fireAt && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) {
+    if ((this.fireAt ??= midnight(this.town)) && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) {
       this.nextFire = 0.9 + Math.random() * 1.6;
       const c = [
         [5, 1.2, 0.6],
@@ -2065,9 +2218,14 @@ export class World {
         add(s.x * K, s.y * K, s.z * K, s.size * K, c[0] * a, c[1] * a, c[2] * a, a);
       } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col![0] * k, s.col![1] * k, s.col![2] * k, 0);
     }
-    const { p, s, up } = this.f;
+    const { p, s, up } = this.f,
+      petals = this.town?.village ? PETALS.map((c) => c.map((v, k) => v * white[k])) : null;
     for (let i = 0; i < FLAKES; i++)
-      if (up[i]) add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i], white[0], white[1], white[2], 0.92);
+      if (up[i]) {
+        // petals in the village: peach from the north, apricot from the south
+        const c = petals ? petals[i % 3] : white;
+        add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i] * (petals ? 0.85 : 1), c[0], c[1], c[2], 0.92);
+      }
     const room = trs(0, 0, 0, yaw),
       on = this.table.items(room, still);
     clear.push(...on.clear);
@@ -2081,7 +2239,8 @@ export class World {
       ],
       light: L,
       time: t,
-      snow: this.settled,
+      snow: this.town?.village ? 0 : this.settled,
+      field: this.town?.village ? 1 : 0,
       aurora: this.aurora,
       hue: this.hue,
       fade: this.fade,

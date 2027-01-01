@@ -30,6 +30,7 @@ export type Scene = {
   light: Light;
   time: number;
   snow: number;
+  field?: number; // 1 where the ground is green
   aurora: number;
   hue?: number;
   fade: number;
@@ -68,7 +69,7 @@ vec3 sane(vec3 c){ return any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800
 `;
 const COMMON = `
 uniform vec3 uCam, uSun, uSunCol, uAmbS, uAmbG, uSkyT, uSkyB, uRoomT, uRoomB;
-uniform float uTime, uNight, uSnow, uAurora, uHue;
+uniform float uTime, uNight, uSnow, uAurora, uHue, uField;
 const vec3 BC = vec3(0., ${BALL.y.toFixed(1)}, 0.); const float BR = ${BALL.r.toFixed(1)};
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -115,13 +116,19 @@ void main(){
   }
   if (m==11) { vec4 t = texture(uPlaque, vC.xy); alb = t.rgb*t.rgb; refl=.3; spec=.4; }
   if (m==15) { vec4 t = texture(uPlaque, vC.xy); alb = t.rgb*t.rgb; emit = alb*vec3(1.,.74,.45)*uNight*.34; } // paper on the table, in the light of the town
+  if (m==4 && uField>.5 && vA>0.) discard; // no snow lies on anything in the village
   bool snowy = m==4 || m==7;
   if (m==0) { float s = smoothstep(.55,.8,N.y+(noise(vP.xz*7.)-.5)*.35)*smoothstep(.15,.75,uSnow); if (s>.01){ alb=mix(alb,vec3(.93,.95,.98),s); wrap=.3*s; } }
   if (snowy) {
     alb = vec3(.93,.95,.985); wrap = .3;
     if (m==7) { float rk = smoothstep(.80,.60,N.y+(noise(vP.xz*5.)-.5)*.16); float n = fbm(vP.xz*1.3); vec2 e = vec2(.08,0.); N = normalize(N+vec3(n-fbm((vP.xz+e.xy)*1.3),0.,n-fbm((vP.xz+e.yx)*1.3))*3.2); alb *= .95+.07*noise(vP.xz*9.); alb = mix(alb, mix(vec3(.17,.155,.18),vec3(.33,.31,.34),noise(vec2(vP.y*7.,vP.x*3.+vP.z*3.))), rk*.92); }
+    if (uField>.5) { // the same ground, in grass: lighter where it is dry, and with earth showing where it is steep
+      float d = fbm(vP.xz*.8+4.), e = noise(vP.xz*16.), st = m==7 ? smoothstep(.82,.62,normalize(vN).y+(noise(vP.xz*5.)-.5)*.16) : 0.;
+      alb = mix(mix(vec3(.13,.27,.06),vec3(.34,.42,.12),smoothstep(.3,.7,d)), vec3(.19,.35,.09), e*.55);
+      alb = mix(alb, mix(vec3(.30,.19,.09),vec3(.20,.24,.10),noise(vec2(vP.y*7.,vP.x*3.+vP.z*3.))), st*.8); wrap = .15;
+    }
     vec2 g = floor(vP.xz*34.+vP.y*11.); float tw = hash(g); // glitter
-    if (tw>.985) emit += (uSunCol*.5+.12)*pow(max(0.,sin(tw*900.+dot(V,vec3(31.,17.,23.))*6.)),24.)*1.2;
+    if (tw>.985 && uField<.5) emit += (uSunCol*.5+.12)*pow(max(0.,sin(tw*900.+dot(V,vec3(31.,17.,23.))*6.)),24.)*1.2;
   }
   if (m==5 || m==13) {
     vec2 q = vP.xz; float cr = smoothstep(.05,.0,abs(noise(q*2.6)-.5))*.35 + smoothstep(.02,.0,abs(noise(q.yx*5.+3.)-.5))*.25;
@@ -740,6 +747,7 @@ export class Renderer {
       uTime: scene.time,
       uNight: L.night,
       uSnow: scene.snow,
+      uField: scene.field ?? 0,
       uAurora: scene.aurora,
       uHue: scene.hue ?? 0,
     };

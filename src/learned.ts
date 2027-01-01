@@ -3,7 +3,8 @@
 
 // Raise a number and everybody is taught that whole tutorial again. Do so only when what a lesson asks the player to do has changed:
 // not for new wording, and not for a better translation.
-export const TUTORIALS = { camera: 1, build: 1, postcard: 1 };
+// The camera is the same in every edition. Building and the postcard are taught again in the village, where there are other things to build and to write.
+export const TUTORIALS = { camera: 1, build: 1, postcard: 1, 'build.village': 1, 'postcard.village': 1 };
 export type Tutorial = keyof typeof TUTORIALS;
 export const AWAY = 30 * 24 * 60 * 60 * 1000; // away for this long, and it is all forgotten
 

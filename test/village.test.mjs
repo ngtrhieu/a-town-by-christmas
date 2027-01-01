@@ -1,0 +1,214 @@
+// A Village by Midnight: its rules, its names, its links and its hours.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Town, dream, WONDERS } from '../src/town.ts';
+import { VILLAGE, MIXES, WHY, VWONDERS, doings, hourOf, call, nameOf } from '../src/village.ts';
+import { VHINTS, VILLAGE_VOICE } from '../src/villagewords.ts';
+import { encode, decode, openLink, newer } from '../src/link.ts';
+import { VREACT, VINDOORS } from '../src/villagelife.ts';
+import { ways, ideas } from '../src/words.ts';
+import { MODELS } from '../src/models.ts';
+import '../src/villagemodels.ts';
+
+const [HOUSE, TREE, PADDY, LANTERN, ROAD] = [0, 1, 2, 3, 4],
+  village = (seed, taps = []) => new Town(seed, taps, VILLAGE, 0),
+  find = (town, land, test = () => true) => town.grid.findIndex((_, i) => town.land.kind[i] === land && test(i));
+const HILLY = [...Array(200).keys()].find((s) => {
+  const k = village(s).land.kind;
+  return k.includes('peak') && k.includes('river');
+});
+
+test('every pair of things has an answer: something new, or a reason why not', () => {
+  for (const [land, rows] of Object.entries(MIXES))
+    for (const [now, row] of Object.entries(rows)) {
+      assert.equal(row.length, 5, `${land} ${now}`);
+      for (const next of row)
+        if (typeof next === 'number') assert.ok(WHY[next], `${land} ${now}: ${next}`);
+        else if (next !== '+')
+          assert.ok(next in rows, `${land}: ${now} turns into ${next}, and nothing says what comes after that`);
+    }
+  for (const why of Object.values(WHY)) assert.ok(VILLAGE_VOICE.lines[why], why);
+});
+
+test('every look has a model, a voice and something to do when it is touched', () => {
+  const looks = new Set([
+    'vempty',
+    'vedge',
+    'vstreet',
+    'vcrag',
+    'vstream',
+    'vroad',
+    'vstation',
+    'vdrums',
+    'vflowers',
+    'vswing',
+  ]);
+  for (const rows of Object.values(MIXES))
+    for (const k in rows) if (k && !['rail', 'station', 'trestle'].includes(k)) looks.add(k);
+  for (const look of looks) {
+    assert.ok(MODELS[look], `no model for ${look}`);
+    assert.ok(VREACT[look], `nothing happens at ${look}`);
+  }
+  for (const does of Object.keys(VINDOORS)) assert.ok(VILLAGE_VOICE.quips.en[does], `nobody speaks at ${does}`);
+});
+
+test('no Christmas in the village, and everything said in all three languages', () => {
+  for (const [key, said] of Object.entries(VILLAGE_VOICE.lines)) {
+    assert.equal(said.length, 3, key);
+    said.forEach((s) => assert.ok(s.trim(), key));
+    assert.doesNotMatch(said.join(' '), /Christmas|Noel|Giáng [Ss]inh|圣诞|snow|tuyết|雪/, key);
+    const holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+    for (const s of said) assert.equal(holes(s), holes(said[0]), key);
+  }
+  const { quips } = VILLAGE_VOICE;
+  for (const l of ['zh', 'vi']) assert.deepEqual(Object.keys(quips[l]), Object.keys(quips.en));
+  for (const l of ['en', 'zh', 'vi']) {
+    for (const [does, list] of Object.entries(quips[l])) {
+      assert.ok(list.length > 2, `${l} ${does}`);
+      for (const q of list) assert.ok(q.length <= 28, `${l} ${does}: ${q}`);
+    }
+    const town = dream(3, VILLAGE);
+    for (const s of ideas(town, l)) assert.ok(s.length <= 280, s);
+    for (const s of ways(town, l)) assert.ok(s.length <= 60, s);
+  }
+  for (const w of VWONDERS) for (const s of [w.name, w.hint]) assert.ok(VILLAGE_VOICE.lines[s], s);
+  for (const at in VHINTS) {
+    const say = VHINTS[at];
+    for (const s of typeof say === 'string'
+      ? [say]
+      : [[], [1]].flatMap((peaks) => [null, 1].map((river) => say({ peaks, river }))))
+      assert.ok(
+        s === 'Pinch or scroll to lean in. You can hear them.' ||
+          /^(Tap your material|The binder on)/.test(s) ||
+          VILLAGE_VOICE.lines[s],
+        s,
+      );
+  }
+});
+
+// Each riddle, followed to the letter. `near` is for what has to stand next door.
+const RIDDLES = {
+  vdinh: [[HOUSE, HOUSE, HOUSE]],
+  vwater: [[HOUSE, HOUSE, HOUSE, TREE], [PADDY]],
+  vmarket: [[HOUSE, PADDY]],
+  vpagoda: [[LANTERN, HOUSE]],
+  vred: [[HOUSE, LANTERN]],
+  vbuffalo: [[TREE, PADDY]],
+  vbuds: [[TREE, TREE, LANTERN]],
+  vkumquat: [[TREE, TREE, TREE]],
+  vneu: [[TREE, LANTERN]],
+  vbanhchung: [[LANTERN, PADDY]],
+  vfeast: [[LANTERN, PADDY], [HOUSE], [HOUSE]],
+  vgoat: [[LANTERN, LANTERN, LANTERN]],
+  vlotus: [[PADDY, TREE]],
+  vpuppets: [[PADDY, LANTERN]],
+  vwish: [[PADDY, PADDY, LANTERN]],
+  vgate: [[ROAD, ROAD]],
+};
+test('every riddle leads to its wonder', () => {
+  const left = new Set(VWONDERS.map((w) => w.id));
+  for (const [id, [own, ...near]] of Object.entries(RIDDLES)) {
+    const town = village(5),
+      flat = (j) => j >= 0 && town.land.kind[j] === 'flat',
+      at = find(town, 'flat', (i) => town.grid[i].near.every(flat));
+    for (const mat of own) assert.ok(town.place(at, mat), id);
+    near.forEach((mats, k) => mats.forEach((mat) => town.place(town.grid[at].near[k], mat)));
+    assert.ok(town.found.has(id), id);
+    left.delete(id);
+  }
+  for (const [id, land, mats] of [
+    ['vgolden', 'peak', [PADDY, PADDY]],
+    ['vhilltemple', 'peak', [HOUSE, LANTERN]],
+    ['vtiledbridge', 'river', [TREE, HOUSE]],
+    ['vfloating', 'river', [HOUSE, PADDY]],
+  ]) {
+    const town = village(HILLY),
+      at = find(town, land);
+    for (const mat of mats) assert.ok(town.place(at, mat), id);
+    assert.ok(town.found.has(id), id);
+    left.delete(id);
+  }
+  for (const [id, mat, edge] of [
+    ['vhedge', TREE, true],
+    ['vrice', PADDY, false],
+  ]) {
+    const town = village(5),
+      fits = (i) => i >= 0 && town.land.kind[i] === 'flat' && (!edge || town.grid[i].near.includes(-1)),
+      group = [find(town, 'flat', (i) => fits(i) && town.grid[i].near.some(fits))];
+    for (let k = 0; group.length < 3; k++)
+      for (const j of town.grid[group[k]].near) if (fits(j) && !group.includes(j)) group.push(j);
+    for (const i of group.slice(0, 3)) town.place(i, mat);
+    assert.ok(town.found.has(id), id);
+    left.delete(id);
+  }
+  const done = dream(3, VILLAGE);
+  for (const id of ['vhome', 'vmidnight']) {
+    assert.ok(done.found.has(id), id);
+    left.delete(id);
+  }
+  assert.deepEqual([...left], []);
+  const ids = VWONDERS.map((w) => w.id);
+  assert.equal(new Set(ids).size, 24);
+  for (const w of WONDERS) assert.ok(!ids.includes(w.id), `${w.id} is a stamp of Christmas already`);
+});
+
+test('a village comes out of its link as it went in, and no Christmas town does as one', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const town = dream(seed * 977, VILLAGE),
+      link = encode(town, { to: 'Mẹ', from: 'Hiếu', msg: 'Chúc mừng năm mới!', way: 'nhà mình' }),
+      gift = decode(link),
+      back = new Town(gift.seed, gift.taps, gift.edition, gift.called, gift.own);
+    assert.match(link, /^#z=/);
+    assert.equal(back.name, town.name);
+    assert.deepEqual(back.look.looks, town.look.looks);
+    assert.deepEqual([...back.found.keys()], [...town.found.keys()]);
+    assert.equal(gift.card.msg, 'Chúc mừng năm mới!');
+  }
+  assert.match(encode(dream(3, 5), { to: '', from: '', msg: '' }), /^#y=/);
+});
+
+test('a link of an edition still to come is told from a broken one', () => {
+  const link = encode(dream(3, VILLAGE), { to: '', from: '', msg: '' });
+  assert.ok(openLink(link).gift);
+  assert.ok(!newer(link));
+  assert.ok(newer(link.replace('#z=', '#a=')));
+  for (const old of ['t', 'w', 'v']) assert.ok(!newer(link.replace('#z=', `#${old}=`)), old);
+  assert.ok(!newer('#nonsense'));
+});
+
+test('a name is kept in the language that it was written in', () => {
+  const all = [0, 1, 2].map((tongue) => new Set([...Array(4000).keys()].map((k) => nameOf(call(k / 4000, tongue)))));
+  assert.deepEqual(
+    all.map((s) => s.size),
+    [100, 100, 80],
+  );
+  for (const s of all) for (const name of s) assert.ok(name.length <= 20, name);
+  assert.match([...all[1]].join(''), /^[\u4e00-\u9fff]+$/);
+  assert.ok(call(0.9999, 2) < 65536);
+});
+
+test('the clock runs from one in the morning to midnight', () => {
+  const town = village(5);
+  assert.equal(hourOf(town), 1);
+  let was = 1;
+  for (const [cell, mat] of dream(5, VILLAGE).taps) {
+    town.place(cell, mat);
+    assert.ok(hourOf(town) >= was);
+    was = hourOf(town);
+  }
+  assert.equal(was, 24);
+});
+
+test('what goes on, at its hour, and only where there is something for it', () => {
+  const all = ['vbanhchung', 'vmarket', 'vhouse', 'vred', 'vdinh', 'vpagoda', 'vlantern'],
+    at = (hour, kinds = all) => [...doings(hour, kinds).keys()].sort();
+  assert.deepEqual(at(2), ['fire']);
+  assert.deepEqual(at(5), ['setup']);
+  assert.deepEqual(at(8), ['busy', 'couplets']);
+  assert.deepEqual(at(11), ['busy', 'hang', 'sweep']);
+  assert.deepEqual(at(14), ['meal']);
+  assert.deepEqual(at(17), ['lion']);
+  assert.deepEqual(at(20), ['families']);
+  assert.deepEqual(at(24), ['crackers', 'incense']);
+  for (let h = 1; h <= 24; h++) assert.deepEqual(at(h, [null, 'vbamboo']), []);
+});

@@ -1,5 +1,6 @@
 // Whose town is on the stand: a new one, or your own as you left it.
-import { Town, LATEST } from './town.ts';
+import { Town } from './town.ts';
+import { front, editionOf } from './edition.ts';
 import { save, recall as comeback, forget, keeping } from './keep.ts';
 import { put, canned, ways, LANGS } from './words.ts';
 import * as song from './song.ts';
@@ -9,7 +10,7 @@ import { album } from './collection.ts';
 import { go, hint, count, tell, sink, snack } from './screen.ts';
 import { coach, learn, lessons } from './lessons.ts';
 import { softly, finish, shake, perform, skipped } from './show.ts';
-import { HINTS } from './building.ts';
+import { hints } from './building.ts';
 import { print } from './pictures.ts';
 import { opened, pressedOn, down } from './hold.ts';
 import { lettering } from './naming.ts';
@@ -51,14 +52,14 @@ function lay(next: Town) {
 }
 export function start(seed = Math.floor(Math.random() * 65536)) {
   forget();
-  lay(new Town(seed, [], LATEST));
+  lay(new Town(seed, [], front().rules));
   shake(1.8, true);
   go('shaken');
   setTimeout(() => {
     world.show(game.town, { pop: false });
     go('play');
     tell();
-    hint(HINTS[0]);
+    hint(hints()[0]);
     lessons();
   }, 850);
   song.band(song.clock() + 1, softly());
@@ -77,7 +78,7 @@ export function resume({ town: mine, card, written }: Own) {
   world.show(game.town, { pop: false });
   lettering();
   if (game.town.done) {
-    if (album.sleigh) {
+    if (album[editionOf(mine).finale]) {
       perform();
       print();
       finish(true);
@@ -86,7 +87,7 @@ export function resume({ town: mine, card, written }: Own) {
     game.told = 'before';
     go('play');
     tell();
-    hint(game.town.taps.length ? '' : HINTS[0]);
+    hint(game.town.taps.length ? '' : hints()[0]);
     song.band(song.clock() + 1, softly());
   }
   snack('back');

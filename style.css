@@ -344,6 +344,38 @@ nav button:focus-visible {
   justify-items: center;
   transition: background 0.15s;
 }
+/* The village has things of its own in the tray, and its night is lacquer red rather than pine green. */
+body[data-edition='village'] .noel,
+body:not([data-edition='village']) .tet {
+  display: none;
+}
+body[data-edition='village'] {
+  background: #3a1214;
+}
+body[data-edition='village'] #tray button[aria-checked='true'] {
+  background: #f6c9a8;
+}
+#sections {
+  display: flex;
+  gap: 8px;
+  z-index: 1;
+}
+#sections[hidden] {
+  display: none;
+}
+#sections button {
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 1px solid #fff3df88;
+  border-radius: 22px;
+  color: #fff3df;
+  font-size: 16px;
+}
+#sections button[aria-pressed='true'] {
+  background: #fff3df;
+  color: #7c1517;
+  font-weight: 700;
+}
 #tray svg {
   width: 42px;
   height: 42px;

@@ -3,6 +3,8 @@
 import { makeGrid, rng } from './grid.ts';
 import { makeLand, way, curve } from './land.ts';
 import { tiles, routes } from './rail.ts';
+import * as village from './village.ts';
+import { lang } from './words.ts';
 import type { Grid } from './grid.ts';
 import type { Ground, Land } from './land.ts';
 import type { Route, Track } from './rail.ts';
@@ -34,7 +36,8 @@ export interface Wonder {
 }
 
 export const DAYS = 24;
-export const LATEST = 5; // the edition new towns belong to
+export const LATEST = 5; // the edition new towns of Christmas belong to
+export const VILLAGE = village.VILLAGE; // and that of A Village by Midnight, whose rules are all in village.ts
 export const RAIL = 4;
 const HEADS = [
   ['Ginger', 'Chimney', 'Thimble', 'Button', 'Cobble', 'Mitten'],
@@ -77,8 +80,11 @@ const GROWN: Record<string, string> = { lodge: 'hotel', alpine: 'fir' };
 // Track runs beside or under what is already there.
 const BESIDE: Record<string, string> = { house: 'station', pine: 'avenue', lamp: 'lightarch' };
 const TRACKSIDE = ['station', 'avenue', 'icearch', 'lightarch'];
-export const HOMES = new Set(['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill']);
-export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora']);
+export const HOMES = new Set([
+  ...['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill'],
+  ...village.VHOMES,
+]);
+export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora', ...village.VWATER]);
 const TREES = new Set(['pine', 'fir']);
 const ALOFT: Record<string, string> = {
   rail: 'viaduct',
@@ -143,7 +149,8 @@ export const WONDERS: Wonder[] = [
   ['flyover', 'The Flyover', 'Where two lines cross, lift one over the other.'],
   ['express', 'The Christmas Express', 'Three layers of track. The last one is gold.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
-export const wonder = (id: string) => WONDERS.find((w) => w.id === id);
+export const wondersOf = (edition: number) => (edition === VILLAGE ? village.VWONDERS : WONDERS);
+export const wonder = (id: string) => WONDERS.find((w) => w.id === id) ?? village.VWONDERS.find((w) => w.id === id);
 
 // What grows beside a second, third or fourth of the same kind. Drawn in districts.ts.
 export const TOGETHER: Record<string, string[]> = {
@@ -172,6 +179,8 @@ export const TOGETHER: Record<string, string[]> = {
 
 const ONE = new Set(['clocktower', 'chapel', 'lighthouse', 'castle', 'aurora', 'hotel', 'observatory', 'yeti']); // a group has only one of these
 
+const TONGUES = ['en', 'zh', 'vi']; // which language a village was named in
+
 export class Town {
   declare seed: number;
   declare edition: number;
@@ -190,7 +199,8 @@ export class Town {
   constructor(seed: number, taps: Tap[] = [], edition = LATEST, called: number | null = null, own = '') {
     this.seed = seed & 0xffff;
     this.edition = edition;
-    this.called = called ?? Math.floor(rng(this.seed + 101)() * NAMES); // which of the names it goes by
+    const x = rng(this.seed + 101)();
+    this.called = called ?? (this.village ? village.call(x, TONGUES.indexOf(lang)) : Math.floor(x * NAMES)); // which of the names it goes by
     this.own = own; // unless somebody has written it one
     this.per = 2; // builds in a day
     this.scale = 0.87; // so that the plots reach the glass
@@ -208,6 +218,9 @@ export class Town {
     this.look = this.survey();
   }
 
+  get village() {
+    return this.edition === VILLAGE;
+  }
   get day() {
     return this.taps.length / this.per;
   } // half days are evenings
@@ -224,6 +237,7 @@ export class Town {
 
   // What a plot would become, or null if it cannot take any more.
   after(cell: number, mat: number): Thing | null {
+    if (this.village) return village.after(this, cell, mat);
     const now = this.cells[cell];
     if (now === undefined || !(mat >= 0 && mat <= RAIL)) return null;
     const land = this.land.kind[cell];
@@ -245,6 +259,7 @@ export class Town {
 
   // Why something may not be built here, in words for the builder, or null.
   why(cell: number, mat: number) {
+    if (this.village) return village.why(this, cell, mat);
     const now = this.cells[cell],
       land = this.land.kind[cell];
     if (land === 'river' && now?.rail && mat !== RAIL) return 'The railway bridge needs the river to itself.';
@@ -293,6 +308,7 @@ export class Town {
 
   // Read the town as a whole: what each plot looks like next to its neighbours.
   survey(): Survey {
+    if (this.village) return village.survey(this);
     const { cells, grid, land } = this;
     const kind = (i: number) => (i < 0 ? null : (cells[i]?.kind ?? null));
     const wonders = new Map<string, number>();
@@ -380,6 +396,7 @@ export class Town {
   }
 
   get population() {
+    if (this.village) return village.population(this);
     const souls: Record<string, number> = {
       house: 3,
       clocktower: 1,
@@ -416,12 +433,18 @@ export class Town {
   rename(x = Math.random()) {
     this.own = '';
     const was = this.called;
+    if (this.village) {
+      const next = (x: number) => village.call(x % 1, TONGUES.indexOf(lang));
+      this.called = next(x);
+      if (this.called === was) this.called = next(x + 0.3);
+      return this.name;
+    }
     this.called = Math.floor(x * NAMES);
     if (this.called === was) this.called = (was + 1) % NAMES;
     return this.name;
   }
   get name() {
-    return this.own || this.syllables.join('');
+    return this.own || (this.village ? village.nameOf(this.called) : this.syllables.join(''));
   }
   get syllables() {
     // the name in two lines of about the same length, if it will go in two
@@ -435,6 +458,7 @@ export class Town {
         .reduce((a, b) => (long(b) < long(a) ? b : a));
       return [w.slice(0, i).join(' '), w.slice(i).join(' ')];
     }
+    if (this.village) return village.syllables(this.called);
     return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
   }
 }
@@ -466,7 +490,21 @@ export function dream(seed: number, edition = LATEST) {
       .filter((i) => land.kind[i] === 'flat')
       .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c))[0],
     todo: Tap[] = [...line.map((i): Tap => [i, RAIL]), [halt, 0]];
-  if (edition > 4) {
+  if (town.village) {
+    // a communal house with its banyan and its water in the middle, and a fire next to somebody's house
+    const spare = grid
+        .map((_, i) => i)
+        .filter((i) => land.kind[i] === 'flat' && !line.includes(i))
+        .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c)),
+      beside = (i: number, not: number[] = []) => grid[i].near.find((j) => spare.includes(j) && !not.includes(j)),
+      a = spare.find((i) => grid[i].near.filter((j) => spare.includes(j)).length > 1) ?? spare[0],
+      b = beside(a) ?? spare[1],
+      c = beside(a, [b]) ?? spare[2],
+      gate = line.find((i) => i !== halt && land.kind[i] === 'flat');
+    line.push(a, b, c);
+    todo.unshift([a, 0], [a, 0], [a, 0], [a, 1], [b, 2], [c, 3], [c, 2]);
+    if (gate !== undefined) todo.push([gate, RAIL]);
+  } else if (edition > 4) {
     const low = line.filter((i) => land.kind[i] === 'river' || i !== halt),
       k = Math.floor(r() * Math.max(1, low.length - 3)),
       up = low.slice(k, k + 3),
@@ -475,7 +513,7 @@ export function dream(seed: number, edition = LATEST) {
     if (shop !== undefined) todo.push([shop, Math.floor(r() * 4)]);
   }
   while (!town.done) {
-    if (todo.length && town.taps.length >= 6 && town.taps.length % (edition > 4 ? 2 : 3) === 0) {
+    if (todo.length && town.taps.length >= (town.village ? 2 : 6) && town.taps.length % (edition > 4 ? 2 : 3) === 0) {
       town.place(...todo.shift()!);
       continue;
     }
