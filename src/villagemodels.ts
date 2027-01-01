@@ -479,7 +479,12 @@ function fire(m: Builder, ctx: Ctx, x: number, z: number, h = 0.34) {
   ctx.smoke(x, 0.4, z, 'spark');
 }
 // A level place cut into the hill, held up by a stone wall.
-function ledge(m: Builder, w: number, d: number, col: Colour = '#b39a72') {
+function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = '#b39a72') {
+  if (ctx.spring) {
+    // over the waterfall the land is a shelf already, and anything under this one would stand in front of the water
+    m.box(0, -0.05, 0, Math.min(w, 1.2), 0.095, Math.min(d, 1), col, MAT.bare);
+    return;
+  }
   m.at(0, 0, 0, () => m.cyl(0, -1.6, 0, w * 0.98, w * 0.7, 1.5, 7, '#8b857a', MAT.bare), {
     s: [1, 1, d / w] as unknown as number,
   });
@@ -1351,7 +1356,7 @@ const VILLAGE: Record<string, Model> = {
     ctx.top = 0.2;
   },
   vhillhouse: uphill((m, ctx) => {
-    ledge(m, 1.5, 1.35);
+    ledge(m, ctx, 1.5, 1.35);
     for (const s of [-1, 1])
       for (const e of [-1, 1]) m.bar([s * 0.5, 0, e * 0.3 - 0.1], [s * 0.5, 0.36, e * 0.3 - 0.1], 0.06, WOOD, MAT.bare);
     m.at(0, 0.3, 0.1, () => house(m, ctx, { n: 1, z: -0.2, w: 1.1 }));
@@ -1362,7 +1367,7 @@ const VILLAGE: Record<string, Model> = {
     const { q } = ctx;
     for (let i = 0; i < 7; i++) {
       const a = i * 0.95,
-        d = i ? 0.35 + q() * 0.4 : 0,
+        d = i ? (0.35 + q() * 0.4) * (ctx.spring ? 0.6 : 1) : 0,
         x = Math.cos(a) * d,
         z = Math.sin(a) * d;
       tree(m, q, x, z, 0.75 + q() * 0.3, {
@@ -1375,7 +1380,7 @@ const VILLAGE: Record<string, Model> = {
   vterrace: uphill((m, ctx) => terraces(m, ctx, ['#7fb544', '#93c255'], WET)),
   vgolden: uphill((m, ctx) => terraces(m, ctx, ['#eeb92e', '#f6cf55'], '#d9a63a')),
   vsteps: uphill((m, ctx) => {
-    ledge(m, 0.9, 0.9);
+    ledge(m, ctx, 0.9, 0.9);
     stairs(m, ctx, 0.46, 16, 0.38, 1.2);
     for (const s of [-1, 1]) {
       m.bar([s * 0.3, 0, 0.2], [s * 0.3, 0.95, 0.2], 0.045, '#8f1f1c', MAT.bare);
@@ -1388,7 +1393,7 @@ const VILLAGE: Record<string, Model> = {
     ctx.top = 1;
   }),
   vhilltemple: uphill((m, ctx) => {
-    ledge(m, 1.7, 1.45);
+    ledge(m, ctx, 1.7, 1.45);
     stairs(m, ctx, 0.4, 14, 0.66, 1.2);
     const w = 1.14;
     m.at(0, 0.03, -0.14, () => {
@@ -1409,8 +1414,9 @@ const VILLAGE: Record<string, Model> = {
     const { q } = ctx;
     for (let k = 0; k < 7; k++)
       for (let i = 0; i < 9; i++) {
-        const z = -0.72 + k * 0.24,
-          x = -0.72 + i * 0.18,
+        const size = ctx.spring ? 0.6 : 1,
+          z = (-0.72 + k * 0.24) * size,
+          x = (-0.72 + i * 0.18) * size,
           a = ctx.aim.ry,
           y = ctx.ground(x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a));
         m.ball(x, y + 0.05, z, 0.105, mix('#3f7f38', '#7fb544', q()), MAT.bare, 0, 6, 0.85);
@@ -1637,13 +1643,15 @@ function terraces(m: Builder, ctx: Ctx, rice: Colour[], under: Colour) {
   // steps of field that follow the hill down
   const a = ctx.aim.ry,
     { q } = ctx,
-    n = 5;
+    n = 5,
+    size = ctx.spring ? 0.62 : 1, // over the waterfall: no further than the shelf, and no bank of earth in front of the water
+    deep = ctx.spring ? 0.16 : 0.92;
   for (let k = 0; k < n; k++) {
-    const z = -0.68 + (k * 1.5) / n,
-      d = 1.5 / n,
+    const z = (-0.68 + (k * 1.5) / n) * size,
+      d = (1.5 / n) * size,
       y = ctx.ground(Math.sin(a) * (z + d * 0.2), Math.cos(a) * (z + d * 0.2)) + 0.05,
-      w = 1.5 - Math.abs(k - 2) * 0.14;
-    m.box(0, y - 0.9, z + d / 2, w, 0.92, d + 0.02, MUD, MAT.bare);
+      w = (1.5 - Math.abs(k - 2) * 0.14) * size;
+    m.box(0, y + 0.02 - deep, z + d / 2, w, deep, d + 0.02, MUD, MAT.bare);
     m.box(0, y, z + d / 2, w - 0.1, 0.035, d - 0.06, under, MAT.bare);
     m.box(0, y, z + d - 0.01, w, 0.07, 0.05, '#7f9a44', MAT.bare);
     for (let i = 0; i < 13; i++)
