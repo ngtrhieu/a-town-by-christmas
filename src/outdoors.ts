@@ -66,7 +66,7 @@ interface Arches {
 }
 
 const ROCK = '#6f6a72';
-const along = (pts: V2[], t: number): Spot => {
+export const along = (pts: V2[], t: number): Spot => {
   const L = line(pts),
     p = L.at(L.L * t),
     d = L.dir(Math.min(L.L - 0.05, Math.max(0.05, L.L * t)), 0.05);
@@ -77,7 +77,7 @@ const along = (pts: V2[], t: number): Spot => {
 const spare = (ctx: Ctx, x: number, z: number, skip = 0) =>
   Math.min(9, ...ctx.track.filter((_, k) => k !== skip).flatMap((t) => t.map((p) => Math.hypot(p[0] - x, p[1] - z))));
 // Beside the track where lines meet: across from the line that joins, or in a corner of a crossing.
-function siding(ctx: Ctx, off: number) {
+export function siding(ctx: Ctx, off: number) {
   if (ctx.track.length < 2) return { ...aside(ctx, ctx.track[0], off), k: 1 };
   if (ctx.track.length > 2) {
     const c = along(ctx.track[0], 0.5),
@@ -126,7 +126,7 @@ function spans(ctx: Ctx, ts: number[], foot: number) {
   });
   return out;
 }
-function aside(ctx: Ctx, pts: V2[], off: number, t = 0.5) {
+export function aside(ctx: Ctx, pts: V2[], off: number, t = 0.5) {
   const c = along(pts, t),
     room = (x: number, z: number) =>
       Math.min(

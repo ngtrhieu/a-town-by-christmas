@@ -2,7 +2,7 @@
 import { $, play, still, world, game, wide } from './game.ts';
 import { eye, seen } from './camera.ts';
 import { coach, learn, lessons, offerCard, cardLessons } from './lessons.ts';
-import { unpack, binder, openBinder } from './collection.ts';
+import { unpack, binder, openBinder, closeBinder } from './collection.ts';
 import { serenade } from './show.ts';
 import { front } from './pictures.ts';
 import { openCard, turn, loupe } from './postcard.ts';
@@ -51,6 +51,7 @@ export function pick(what: Held) {
   box.style.setProperty('--dy', `${c[1] - r.top - r.height / 2}px`);
   box.style.setProperty('--ds', ds as unknown as string);
   if (what === 'binder') {
+    closeBinder();
     setTimeout(() => game.held === what && $('book').classList.remove('shut'), still ? 0 : 420);
     setTimeout(() => $('book').classList.remove('fresh'), 4200);
   }

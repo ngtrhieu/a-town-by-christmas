@@ -1,8 +1,12 @@
 // Only on a Vercel preview: tools/build.mjs leaves this file out of every other build, so it never reaches players.
-// A tab at the edge of the screen that forgets the finished tutorials, to go through them again on a phone. For whoever tests the game, so in English only.
+// A tab at the edge of the screen. It forgets the finished tutorials, to go through them again on a phone, and it has the only switch there is for
+// A Village by Midnight, which is not finished (edition.ts). For whoever tests the game, so in English only.
 import { TUTORIALS, forget, knows } from './learned.ts';
 import type { Tutorial } from './learned.ts';
-import { forget as leave } from './keep.ts';
+import { forget as leave, save } from './keep.ts';
+import { game } from './game.ts';
+import { front, trying, tryVillage } from './edition.ts';
+import { Town, dream } from './town.ts';
 
 const box = document.createElement('details');
 box.id = 'preview';
@@ -12,13 +16,16 @@ box.innerHTML = `<style>
 #preview summary::-webkit-details-marker { display: none; }
 #preview div { padding: 0 10px 10px; }
 #preview p { margin: 0 0 8px; }
+#preview hr { margin: 12px 0 4px; border: 0; border-top: 1px solid #fff5; }
+#preview[open] { max-height: 56vh; overflow-y: auto; }
 #preview button { display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; color: #14262b; font: inherit; }
 </style>
 <summary>Test</summary>
-<div><p></p><button type="button">Clear tutorials</button><button type="button">Clear tutorials and my town</button></div>`;
+<div><p></p><button type="button">Clear tutorials</button><button type="button">Clear tutorials and my town</button><hr><button type="button" data-play></button><button type="button" data-skip="6">Build three days (or hours) for me</button><button type="button" data-skip="99">Show one that is finished</button></div>`;
 const [tutorials, both] = box.querySelectorAll('button');
 box.ontoggle = () => {
   box.querySelector('p')!.textContent = (Object.keys(TUTORIALS) as Tutorial[])
+    .filter((what) => game.town.village || !what.endsWith('.village'))
     .map((what) => `${knows(what) ? '✓' : '✗'} ${what}`)
     .join('  ');
 };
@@ -31,4 +38,28 @@ both.onclick = () => {
   leave();
   location.reload();
 };
+const home = () => (location.href = location.pathname + location.search); // without any link that was opened
+const other = box.querySelector<HTMLElement>('[data-play]')!;
+other.textContent = trying() ? 'Back to A Town by Christmas' : 'Try A Village by Midnight';
+other.onclick = () => {
+  tryVillage(!trying());
+  if (trying() && location.hash.startsWith('#z='))
+    location.reload(); // a village that was sent, and could not be opened until now
+  else home();
+};
+for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
+  b.onclick = () => {
+    // Anything that can be built, anywhere that it can: a place to look around from, and not a town anybody would be proud of.
+    const all = +b.dataset.skip! > 48,
+      seed = Math.floor(Math.random() * 65536),
+      own = game.gift ? new Town(seed, [], front().rules) : game.town,
+      town = all ? dream(seed, own.edition) : own;
+    for (let k = all ? 0 : +b.dataset.skip!; k > 0 && !town.done;) {
+      const cell = Math.floor(Math.random() * town.cells.length),
+        mat = Math.floor(Math.random() * 5);
+      if (town.place(cell, mat)) k--;
+    }
+    save(town, { to: '', from: '', msg: '' }, false);
+    home();
+  };
 document.body.append(box);

@@ -100,6 +100,12 @@ The whole town is 64 bytes, so it travels in the link after the `#` along with y
 
 When Christmas Eve is done the bells ring, the globe steps back and turns once all the way round under fireworks, and the town performs the whole carol. Each day's bar goes to whatever you built that day, and every building hops on its own.
 
+## Two editions
+
+A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 55 wonders of its own. Its rules are in `src/village.ts`, its words in `src/villagewords.ts`, what it looks like in `src/villagemodels.ts`, `src/villagescenes.ts`, `src/villagevaried.ts` (what is built most, in several looks: the next house never looks like the last) and `src/villagebeside.ts` (what neighbours do to each other: a second of the same kind turns into something that goes with it, and two different ones share something on the border), and who lives there in `src/villagelife.ts`; `src/edition.ts` says what differs between the two. It plays *Xuân Đã Về* (Minh Kỳ, 1954), a song of Tết, in two beats to a bar rather than three.
+
+It is not finished, and players can't reach it. Only a Vercel preview can: open the "Test" tab at the left edge of the screen and press "Try A Village by Midnight". The same button goes back. The choice is kept on that device, for that preview. `trying()` in `src/edition.ts` is the switch, and everything that comes with the village asks it: village links (`z=`), its half of the stamp binder, the 2026 postmark, and playing offline, for which `tools/build.mjs` writes `sw.js` from `tools/sw.js`. To try it on your own machine, run `VERCEL_ENV=preview npm start`.
+
 ## How it is made
 
 No libraries, no models, no sound files. Two web fonts come from Google Fonts. It is written in TypeScript: the build checks the types and takes them off, and the page loads what is left, one plain module for each file.

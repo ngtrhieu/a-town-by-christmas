@@ -40,6 +40,18 @@ await files(
   [...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1]),
 );
 
+// Playing offline: what the service worker keeps has to be everything the page loads, or a page opened with no connection stops halfway.
+const testing = process.env.VERCEL_ENV === 'preview',
+  sw = await readFile(join(root, 'sw.js'), 'utf8').catch(() => '');
+if (testing && !sw) problems.push('there is no sw.js');
+else if (sw.includes('const FILES')) {
+  const kept = JSON.parse(sw.match(/const FILES = (\[.*\]);/)?.[1] ?? '[]');
+  if (!/const VERSION = '[0-9a-f]{12}'/.test(sw)) problems.push('sw.js has no version');
+  for (const f of ['./', 'style.css', ...(await readdir(join(root, 'js'))).map((f) => `js/${f}`)])
+    if (!kept.includes(f)) problems.push(`sw.js does not keep ${f}`);
+  await files('sw.js', kept);
+}
+
 // Modules: linking resolves every import and every imported name, and runs nothing.
 const modules = new Map();
 async function load(file) {
@@ -72,12 +84,14 @@ for (const file of new Set([...entries, ...all])) {
   }
 }
 
-// The panel for testing (src/preview.ts) is for Vercel previews alone.
-if (
-  process.env.VERCEL_ENV !== 'preview' &&
-  (html.includes('preview.js') || (await exists(join(root, 'js/preview.js'))))
-)
-  problems.push('the panel for testing, js/preview.js, would reach players');
+// The panel for testing (src/preview.ts), and what only its switch turns on, are for Vercel previews alone.
+if (!testing) {
+  if (html.includes('preview.js') || (await exists(join(root, 'js/preview.js'))))
+    problems.push('the panel for testing, js/preview.js, would reach players');
+  if (/<html[^>]*data-testing/.test(html))
+    problems.push('the page is marked for testing, so players could open the village');
+  if (sw) problems.push('sw.js, for playing offline, would reach players');
+}
 
 if (problems.length) {
   console.error(`${problems.length} problem(s):\n- ${problems.join('\n- ')}`);

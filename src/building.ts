@@ -1,12 +1,14 @@
 // Building: what is in your hand, where it goes, and what is said about it.
 import { DAYS } from './town.ts';
-import { t, lang, CHEERS } from './words.ts';
+import { editionOf } from './edition.ts';
+import { VHINTS } from './villagewords.ts';
+import { t, cheers } from './words.ts';
 import * as song from './song.ts';
 import { cheer } from './cheer.ts';
 import { $, world, game, left } from './game.ts';
 import { view, eye, shown, spot } from './camera.ts';
 import { coach } from './lessons.ts';
-import { hint, tell, float, sink } from './screen.ts';
+import { hint, tell, togo, float, sink } from './screen.ts';
 import { found } from './collection.ts';
 import { softly, ring } from './show.ts';
 import { keep } from './towns.ts';
@@ -34,6 +36,7 @@ export const HINTS: Record<number, string | ((land: Town['land']) => string)> = 
   44: 'Two days left.',
   46: 'Christmas Eve. Two more. Make them good ones.',
 };
+export const hints = () => (game.town.village ? VHINTS : HINTS);
 // Two builds a day, said once in every town: by the coach, or as the hint of the first build when there is no lesson. That build's own hint then waits for the second.
 export const TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 export function tip() {
@@ -42,14 +45,19 @@ export function tip() {
     game.told = 'hint';
     return TWICE;
   }
-  return HINTS[n === 2 && game.told === 'hint' ? 1 : n] ?? '';
+  return hints()[n === 2 && game.told === 'hint' ? 1 : n] ?? '';
 }
 function rejoice(cell: number, from: Point | null) {
   // how many are left, or something merrier
   const n = left(),
-    { say: key, flair, hold } = cheer(n, game.cheered, CHEERS[lang]),
+    { say: key, flair, hold } = cheer(n, game.cheered, cheers()),
     p = from ?? spot(cell),
-    text = key ? t(key, { n }) : flair!.replace('{n}', n as unknown as string);
+    text =
+      key === '{n} left' && game.town.village
+        ? t(...togo(n))
+        : key
+          ? t(key, { n })
+          : flair!.replace('{n}', n as unknown as string);
   float(
     text,
     p && p[0] >= 0 && p[0] <= innerWidth && p[1] >= 0 && p[1] <= innerHeight ? p : [innerWidth / 2, innerHeight],
@@ -82,7 +90,7 @@ export function build(cell: number, what = game.mat, from: Point | null = null) 
   song.swell(softly());
   if (game.town.day === DAYS - 1) song.toll();
   world.point(-1);
-  found(res.fresh.filter((id) => id !== 'sleigh'));
+  found(res.fresh.filter((id) => id !== editionOf(game.town).finale));
   if (game.town.done) ring();
 }
 export const reach = (cell: number) => {
@@ -135,6 +143,6 @@ export function setUpBuilding() {
     tell();
     keep();
     sink();
-    hint(game.town.taps.length ? '' : HINTS[0]);
+    hint(game.town.taps.length ? '' : hints()[0]);
   };
 }

@@ -39,7 +39,10 @@ test('each tutorial is remembered by itself, from one visit to the next', async 
 test('another version of a tutorial replays that one and no other', async () => {
   const { TUTORIALS } = await load(NOW);
   shelf.set(KEY, JSON.stringify({ ...TUTORIALS, build: TUTORIALS.build - 1, at: NOW }));
-  assert.deepEqual(known(await load(NOW)), ['camera', 'postcard']);
+  assert.deepEqual(
+    known(await load(NOW)),
+    Object.keys(TUTORIALS).filter((what) => what !== 'build'),
+  );
 });
 
 test('after 30 days away everything is forgotten, and stays forgotten', async () => {

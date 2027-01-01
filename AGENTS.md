@@ -57,7 +57,15 @@ Run the rest yourself before you push: the types, and the three tests. If one ca
 
 The camera, build and postcard tutorials each have a version in `src/learned.ts`. Raise it only when what a lesson asks the player to do changes: everybody is then taught that whole tutorial again. Wording and translation fixes leave it alone.
 
-A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
+A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again, and that turns the village on and off. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
+
+## A Village by Midnight is not finished
+
+The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/edition.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
+
+- Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or behind `town.village` once there is a village on the stand. With the switch off, the game must be exactly what it was.
+- Never add another way in: no address, no setting, no link. `test/trying.test.mjs` and `npm run check` fail if the published page has one.
+- Its links (`z=`) are not yet sent by players, so its rules may still change. That ends on the day it is launched.
 
 ## What stays on the player's device
 

@@ -2,15 +2,17 @@
 // there are of it, because a link always has room for all of them and fills what is not built yet with nothing. It never leaves the device.
 import { DEFAULT_WAY } from './words.ts';
 import { Town } from './town.ts';
+import { editionOf, front, CHRISTMAS } from './edition.ts';
 import { encode, decode } from './link.ts';
 import type { Card } from './link.ts';
+import type { Edition } from './edition.ts';
 
 export interface Kept {
   town: Town;
   card: Card;
   written: boolean; // whether there was anything on the card yet, even if it was only what the dice wrote
 }
-const KEY = 'atbc.town';
+const KEY = (e: Edition) => 'atbc.town' + e.slot; // one of each edition, so that starting a village never costs anybody their town
 let last = ''; // what this tab saved or read last, so that a tab nobody plays in never saves over another
 
 export function read(text: string): Kept | null {
@@ -21,7 +23,11 @@ export function read(text: string): Kept | null {
     if (g.taps.slice(builds).some(([cell, mat]) => cell || mat)) return null;
     const town = new Town(g.seed, g.taps.slice(0, builds), g.edition, g.called, g.own);
     if (town.taps.length !== builds) return null; // something in it could not be built
-    return { town, card: written ? { ...g.card, way: g.card.way ?? DEFAULT_WAY } : g.card, written: !!written }; // a link leaves out the usual address
+    return {
+      town,
+      card: written ? { ...g.card, way: g.card.way ?? (editionOf(town) === CHRISTMAS ? DEFAULT_WAY : '') } : g.card,
+      written: !!written,
+    }; // a link leaves out the usual address
   } catch {
     return null;
   }
@@ -31,27 +37,27 @@ export function save(town: Town, card: Card, written: boolean) {
   if (text === last) return;
   last = text;
   try {
-    localStorage.setItem(KEY, text);
+    localStorage.setItem(KEY(editionOf(town)), text);
   } catch {
     /* private window, or full: then it cannot be kept */
   }
 }
-export function recall(): Kept | null {
+export function recall(e = front()): Kept | null {
   let text: string | null = null;
   try {
-    text = localStorage.getItem(KEY);
+    text = localStorage.getItem(KEY(e));
   } catch {
     /* then nothing was kept */
   }
   const was = text === null ? null : read(text);
   if (was) last = text!;
-  else if (text !== null) forget(); // nobody can do anything about it, so nobody is told
+  else if (text !== null) forget(e); // nobody can do anything about it, so nobody is told
   return was;
 }
-export function forget() {
+export function forget(e = front()) {
   last = '';
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(KEY(e));
   } catch {
     /* then there was nothing */
   }

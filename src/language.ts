@@ -1,7 +1,7 @@
 // In other words: everything printed changes with the language. What is written on the card does not, whether by hand or by the dice.
-import { speak, lang, fetchFont, LANGS, LOGO, SIGN, CODES } from './words.ts';
+import { speak, lang, fetchFont, ribbon, LANGS, LOGO, SIGN, CODES } from './words.ts';
 import { drawWord } from './letters.ts';
-import { $, play, gfx, world, game, store, wide } from './game.ts';
+import { $, play, gfx, world, game, store, wide, turned } from './game.ts';
 import { eye } from './camera.ts';
 import { count } from './screen.ts';
 import { front } from './pictures.ts';
@@ -31,6 +31,37 @@ export function logo() {
     ['#e2a13f', '#7d4c14'],
     ['#2f7f63', '#123f33'],
   ].forEach((ink, i) => LOGO[lang][i] && line(...LOGO[lang][i]!, ...(ink as [string, string])));
+  const own = ribbon();
+  if (own) band(c, own, k, mid);
+}
+// The name of the edition, on a ribbon under the game's own.
+function band(c: CanvasRenderingContext2D, text: string, k: number, mid: boolean) {
+  const y = 328 * k,
+    h = 52 * k;
+  c.save();
+  c.font = `800 ${29 * k}px ${SIGN[lang] ?? '"Averia Serif Libre", Georgia, serif'}`;
+  const w = Math.min(c.measureText(text).width, 440 * k) + 46 * k,
+    x = mid ? c.canvas.width / 2 : w / 2 + 44 * k;
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#7c1517';
+    c.beginPath();
+    c.moveTo(x + s * (w / 2 - 14 * k), y - h / 2 + 9 * k);
+    c.lineTo(x + s * (w / 2 + 28 * k), y - h / 2 + 9 * k);
+    c.lineTo(x + s * (w / 2 + 14 * k), y + 9 * k);
+    c.lineTo(x + s * (w / 2 + 28 * k), y + h / 2 + 9 * k);
+    c.lineTo(x + s * (w / 2 - 14 * k), y + h / 2 + 9 * k);
+    c.fill();
+  }
+  c.fillStyle = '#c5281f';
+  c.fillRect(x - w / 2, y - h / 2, w, h);
+  c.strokeStyle = '#f0c25a';
+  c.lineWidth = 2 * k;
+  c.strokeRect(x - w / 2 + 5 * k, y - h / 2 + 5 * k, w - 10 * k, h - 10 * k);
+  c.fillStyle = '#ffe3a0';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(text, x, y + 2 * k, 440 * k);
+  c.restore();
 }
 export let dated = false; // the pictures on the card are in another language than they should be
 export function tongue(l: Lang) {
@@ -72,6 +103,10 @@ export function reprint() {
 } // not while the town is only half there
 
 export function setUpLanguage() {
+  turned.then = () => {
+    signs();
+    fetchFont().then(signs);
+  };
   $('lang').onclick = (e) => {
     const b = (e.target as Element).closest('button');
     if (b) tongue(b.dataset.lang as Lang);

@@ -1,8 +1,10 @@
 // The stamps somebody has ever collected, on this device, and the binder they are kept in.
-import { WONDERS, wonder } from './town.ts';
+import { wonder, wondersOf } from './town.ts';
+import { EDITIONS, editionOf, trying } from './edition.ts';
 import { Binder } from './binder.ts';
 import { drawStamp } from './card.ts';
 import { t, lang, LANGS } from './words.ts';
+import type { Edition } from './edition.ts';
 import * as song from './song.ts';
 import { $, play, gfx, world, game, store, wide, whose } from './game.ts';
 import { eye } from './camera.ts';
@@ -20,16 +22,25 @@ interface Kept {
 export const album: Record<string, string> = {},
   dates: Record<string, Kept> = {}; // a picture of every stamp ever collected, and of each { at: when, or 0 if nobody wrote it down, town, by: whoever sent it }
 function recall() {
-  for (const [k, all] of [
-    ['album', album],
-    ['dates', dates],
-  ] as [string, Record<string, unknown>][])
-    for (const [id, v] of Object.entries(store.get(k, {}))) if (wonder(id)) all[id] = v;
+  for (const { slot } of EDITIONS)
+    for (const [k, all] of [
+      ['album', album],
+      ['dates', dates],
+    ] as [string, Record<string, unknown>][])
+      for (const [id, v] of Object.entries(store.get(k + slot, {}))) if (wonder(id)) all[id] = v;
+}
+// Each edition's stamps are kept under a name of their own. A copy of the game from before the village drops every stamp it doesn't know at its next
+// save, and offline play leaves such copies about: it must never find the village's among its own.
+const belongs = (e: Edition) => new Set(wondersOf(e.rules).map((w) => w.id));
+function put_(k: 'album' | 'dates', e: Edition) {
+  const mine = belongs(e);
+  return store.set(k + e.slot, Object.fromEntries(Object.entries({ album, dates }[k]).filter(([id]) => mine.has(id))));
 }
 recall(); // another tab may have added some
 function collect(photos: [string, HTMLCanvasElement][], from: Omit<Kept, 'at'>) {
   // photos: [[id, picture]]. Says which of them are new
   recall();
+  const e = editionOf(whose());
   const fresh = photos.filter(([id]) => !album[id]).map(([id]) => id),
     keep = (photo: HTMLCanvasElement, size: number) => stampImage(photo, size).toDataURL('image/webp', 0.8);
   for (const [id, photo] of photos) {
@@ -39,12 +50,12 @@ function collect(photos: [string, HTMLCanvasElement][], from: Omit<Kept, 'at'>) 
       fine = small.startsWith('data:image/webp') ? keep(photo, 300) : small;
     dates[id] = { ...(dates[id] ?? (album[id] ? { at: 0 } : { at: Date.now(), ...from })), clear: 1 };
     album[id] = fine;
-    if (!store.set('album', album)) {
+    if (!put_('album', e)) {
       album[id] = small;
-      store.set('album', album);
+      put_('album', e);
     }
   }
-  store.set('dates', dates);
+  put_('dates', e);
   return fresh;
 }
 export function stampImage(pic: HTMLCanvasElement, size = 124) {
@@ -52,7 +63,10 @@ export function stampImage(pic: HTMLCanvasElement, size = 124) {
   drawStamp(cv.getContext('2d')!, pic, 3, 3, size - 6, size * 1.26 - 6, null);
   return cv;
 }
-const tally = () => ({ n: Object.keys(album).length, of: WONDERS.length });
+const tally = (e = editionOf(whose())) => {
+  const mine = belongs(e);
+  return { n: Object.keys(album).filter((id) => mine.has(id)).length, of: mine.size };
+};
 let arrived: string[] | null = null; // stamps that came by post and were not in the binder yet: said once there is nothing in front of the globe
 export function receive() {
   const fresh = collect(
@@ -112,6 +126,29 @@ function provenance(id: string) {
     ],
   };
 }
+// Which edition's stamps the binder is open at: that of the town on the stand, until somebody turns to the other.
+let section: Edition | null = null;
+export const closeBinder = () => (section = null);
+function tabs() {
+  const on = editionOf(whose()),
+    bar = $('sections');
+  bar.hidden = !!game.gift || !trying();
+  bar.replaceChildren(
+    ...EDITIONS.map((e) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.section = e.id;
+      b.setAttribute('aria-pressed', `${e === (section ?? on)}`);
+      b.textContent = `${t(e === EDITIONS[0] ? 'Christmas' : 'Tết')} ${tally(e).n}/${tally(e).of}`;
+      b.onclick = () => {
+        section = e;
+        play('page', 0.9);
+        openBinder();
+      };
+      return b;
+    }),
+  );
+}
 export function openBinder() {
   // yours has a riddle for every empty space; one that came by post holds what was sent
   develop(true);
@@ -125,23 +162,34 @@ export function openBinder() {
         }),
       );
   }
-  const list = WONDERS.map((w) => ({
-    ...w,
-    ...provenance(w.id),
-    name: t(w.name),
-    hint: t(w.hint),
-    pic:
-      ((game.gift || game.town.look.wonders.has(w.id)) && game.pics[w.id]) || (game.gift ? null : album[w.id]) || null,
-    old: !whose().found.has(w.id),
-  })).filter((w) => !game.gift || w.pic);
+  const here = editionOf(whose()),
+    e = game.gift ? here : (section ?? here);
+  const list = wondersOf(e.rules)
+    .map((w) => ({
+      ...w,
+      ...provenance(w.id),
+      name: t(w.name),
+      hint: t(w.hint),
+      pic:
+        ((game.gift || game.town.look.wonders.has(w.id)) && game.pics[w.id]) ||
+        (game.gift ? null : album[w.id]) ||
+        null,
+      old: !whose().found.has(w.id),
+    }))
+    .filter((w) => !game.gift || w.pic);
   if (!game.gift) gfx.draw(world.scene({ yaw: eye().yaw }), eye());
   const f = world.table.front,
     c = $('cover');
   c.width = f.width;
   c.height = f.height;
   c.getContext('2d')!.drawImage(f, 0, 0);
+  tabs();
   binder.open(
     list,
-    game.gift ? t('Stamps from {town}', { town: game.sent!.name }) : t('Stamps of {town}', { town: game.town.name }),
+    game.gift
+      ? t('Stamps from {town}', { town: game.sent!.name })
+      : e === here
+        ? t('Stamps of {town}', { town: game.town.name })
+        : t('Stamps'),
   );
 }
