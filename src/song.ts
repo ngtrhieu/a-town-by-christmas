@@ -1,7 +1,7 @@
 // "Silent Night" (Franz Xaver Gruber, 1818) is twenty-four bars long. So is Advent.
 // While you build, the accompaniment plays softly and each new building takes up the tune to the end
 // of a phrase. The finished town is the arrangement: each day's bar goes to whatever was built that day.
-// The village (A Village by Midnight) does the same with "Trống Cơm", further down.
+// The village (A Village by Midnight) does the same with "Xuân Đã Về", further down.
 // The lever on the stand sets how loud all of it is, the sounds of the town (sounds.ts) included.
 
 type Note = [pitch: number, at: number, beats: number];
@@ -117,37 +117,43 @@ const CAROL: Bar[] = (
     [[[C5, 0, 3]], C],
   ] as [Note[], number[]][]
 ).map(([notes, chord]) => ({ notes, chord }));
-// The village's tune is "Trống Cơm" (The Rice Drum), a folk song of the north that nobody's name is on, with two beats to a bar. The notes agree
-// with three transcriptions for bamboo flute; the rhythm follows the words. It has thirty bars as it is sung. The lines "một bầy tang tình con xít",
-// "đôi con mắt" and "duyên nợ" are each sung twice, and here once, which leaves twenty-four: one for each hour. Each note is pitch, beat, and how long.
+// The village's tune is "Xuân Đã Về" (Spring Has Come), written by Minh Kỳ (1930 to 1975) and printed in 1954: a song of Tết that everybody in Vietnam
+// can sing. It has two beats to a bar. The notes and chords are from a transcription for bamboo flute, and the rhythm follows its words and chords.
+// The refrain is sixteen bars, and half of the middle part is eight, which makes twenty-four: one for each hour. "Xuân đã" comes before the first
+// strong beat, so the last bar leads back into it. Each note is pitch, beat, and how long.
 const AM = [45, 57, 60, 64],
-  GS = [43, 55, 60, 62]; // no B in it: the song has none
-const DRUM: Bar[] = (
+  DM = [50, 57, 62, 65],
+  EM = [52, 55, 59, 64];
+const LEAD_IN: Note[] = [
+  [64, 1, 0.5],
+  [67, 1.5, 0.5],
+]; // xuân đã
+const SPRING: Bar[] = (
   [
-    ['67 0 .5 67 .5 .5 72 1 .5 72 1.5 .5', C], // tình bằng có cái
-    ['74 0 .5 72 .5 .5 67 1 1', C], // trống cơm
-    ['67 0 .5 67 .5 .5 72 1 .5 72 1.5 .5', C], // khen ai khéo vỗ
-    ['72 0 .5 72 .5 .5 67 1 .5 65 1.5 .5', F], // ố mấy bông mà
-    ['67 0 1 67 1 1', C], // nên bông
-    ['72 0 .5 72 .5 .5 67 1 .5 65 1.5 .5', F], // ố mấy bông mà
-    ['67 0 1 67 1 1', C], // nên bông
-    ['72 0 .5 72 .5 .5 74 1 .5 72 1.5 .5', C], // một bầy tang tình
-    ['74 0 1 76 1 1', C], // con xít
-    ['76 0 .5 76 .5 .5 67 1 .25 69 1.25 .25 69 1.5 .5', AM], // ố mấy lội, lội
-    ['69 0 .5 72 .5 .5 72 1 .5 72 1.5 .5', F], // lội sông, ố mấy
-    ['69 0 .5 67 .5 .25 69 .75 .25 69 1 .5 72 1.5 .5', F], // đi tìm, em nhớ
-    ['69 0 .5 67 .5 1.5', C], // thương ai
-    ['67 0 .5 67 .5 .5 72 1 1', C], // đôi con mắt
-    ['72 0 .5 72 .5 .5 67 1 .25 69 1.25 .25 72 1.5 .5', C], // ố mấy lim dim
-    ['72 0 .5 72 .5 .5 74 1 .5 72 1.5 .5', F], // một bầy tang tình
-    ['74 0 1 67 1 1', GS], // con nhện
-    ['79 0 .5 81 .5 .5 79 1 .5 79 1.5 .5', C], // ô ố ô ô
-    ['79 0 .5 76 .5 .5 74 1 .25 76 1.25 .75', C], // mấy giăng tơ
-    ['76 0 .5 76 .5 .5 79 1 .5 79 1.5 .5', C], // giăng tơ, ố mấy
-    ['76 0 .25 74 .25 .25 72 .5 .5 69 1 .5 72 1.5 .5', AM], // đi tìm, em nhớ
-    ['69 0 .5 67 .5 1.5', GS], // thương ai
-    ['67 0 .5 64 .5 .5 67 1 .5 64 1.5 .25 62 1.75 .25', C], // duyên nợ khách tang
-    ['60 0 2', C], // bồng
+    ['60 0 1 64 1 .5 67 1.5 .5', C], // về, xuân đã
+    ['60 0 1 64 1 .5 67 1.5 .5', C], // về, kìa bao
+    ['72 0 .5 67 .5 .5 64 1 .5 67 1.5 .5', C], // ánh xuân về tràn
+    ['72 0 .25 72 .25 .25 72 .5 .5 69 1 .5 72 1.5 .5', AM], // lan mênh mang, trên cánh
+    ['65 0 1 69 1 .5 72 1.5 .5', F], // đồng, chim hót
+    ['65 0 1 69 1 .5 72 1.5 .5', F], // mừng, đang thướt
+    ['69 0 .5 67 .5 .5 64 1 .5 65 1.5 .5', AM], // tha từng đàn tung
+    ['67 0 .25 67 .25 .25 67 .5 .5 64 1 .5 67 1.5 .5', G], // bay vui say, xuân đã
+    ['60 0 1 64 1 .5 67 1.5 .5', C], // về, xuân đã
+    ['60 0 1 64 1 .5 67 1.5 .5', C], // về, ngàn hoa
+    ['71 0 .5 67 .5 .5 64 1 .5 67 1.5 .5', EM], // hé môi cười tươi
+    ['71 0 .25 71 .25 .25 71 .5 .5 71 1 .5 74 1.5 .5', EM], // đón gió mới, xuân đã
+    ['67 0 1 71 1 .5 74 1.5 .5', G], // về, xuân đã
+    ['67 0 1 67 1 .5 69 1.5 .5', G], // về, ta hát
+    ['67 0 .5 65 .5 .5 64 1 .5 62 1.5 .5', G7], // vang lên câu ca
+    ['60 0 .5 55 .5 .5 60 1 1', C], // mừng chào xuân
+    ['67 0 .5 69 .5 .5 71 1 .5 72 1.5 .5', G], // một bài ca đón
+    ['67 0 1 67 1 1', C], // chào mừng
+    ['65 0 .5 67 .5 .5 69 1 .5 72 1.5 .5', F], // hoà theo tiếng pháo
+    ['65 0 1 65 1 1', G], // đì đùng
+    ['64 0 .5 65 .5 .5 67 1 .5 69 1.5 .5', C], // về gieo bao thắm
+    ['64 0 1 64 1 1', AM], // tươi vui
+    ['62 0 .5 64 .5 .5 65 1 .5 62 1.5 .5', DM], // lòng ta thấy yêu
+    ['60 0 1 64 1 .5 67 1.5 .5', C], // đời, xuân đã
   ] as [string, number[]][]
 ).map(([line, chord]) => {
   const v = line.split(' ').map(Number);
@@ -158,10 +164,10 @@ let village = false;
 export function tune(id: 'christmas' | 'village') {
   if (village === (id === 'village')) return;
   village = id === 'village';
-  BARS = village ? DRUM : CAROL;
+  BARS = village ? SPRING : CAROL;
   CUTS = village ? LINES : VERSES;
   METRE = village ? 2 : 3;
-  BEAT = village ? 0.58 : 0.44;
+  BEAT = village ? 0.5 : 0.44;
   BAR = BEAT * METRE;
   if (run) band(clock(), run.bed.gain.value); // whoever is playing has lost count: from the top
 }
@@ -385,12 +391,12 @@ const LOOP = CAROL.length;
 // Where a singer can stop and sound finished: the end of a line that has come home to C. "All is calm"
 // has not (it wants "all is bright"), so those lines are sung in pairs.
 const VERSES = [0, 2, 4, 8, 12, 16, 20],
-  LINES = [0, 2, 7, 9, 13, 15, 19]; // of "Trống Cơm"
+  LINES = [3.5, 7.5, 11.5, 16, 20, 23.5]; // of "Xuân Đã Về": before the two notes that lead into the next line
 export let CUTS = VERSES;
 export function cutAfter(pos: number) {
   const lap = Math.floor(pos / LOOP) * LOOP,
     next = CUTS.find((c) => c > pos - lap + 1e-6);
-  return lap + (next ?? LOOP);
+  return lap + (next ?? LOOP + CUTS[0]);
 }
 // Somebody joins in at `pos`, already having notes up to `until`. From where to where do they sing?
 export function plan(pos: number, until = 0): [from: number, to: number] | null {
@@ -418,9 +424,19 @@ export function band(at: number, level: number, cast: Cast = null) {
   bed.connect(bus);
   bed.gain.value = level;
   run = { at, bus, bed, cast, loud: 1, next: 0, until: [0, 0, 0, 0, 0] };
+  if (village) for (const note of LEAD_IN) lead(note, at - BAR, cast?.[0]?.[0]);
   clearInterval(timer);
   timer = setInterval(pump, 150);
   pump();
+}
+// In the village the tune itself is always there, softly, and whoever is built joins in with it: a song that people know should never have to be guessed
+// from its accompaniment. A zither and a flute play it. For a finished village `voice` plays too, in the two notes before the first bar.
+function lead([n, at, d]: Note, bar: number, voice?: number) {
+  const t = bar + at * BEAT;
+  if (t <= ctx.currentTime) return;
+  VILLAGERS[0](n, t, d * BEAT, 0.75, run!.bed);
+  VILLAGERS[1](n, t, d * BEAT * 0.8, 0.6, run!.bed);
+  if (voice !== undefined) VILLAGERS[voice](n, t, d * BEAT, run!.loud, run!.bus);
 }
 export function hush(fade = 1) {
   wait = null;
@@ -464,13 +480,20 @@ export function pump(ahead = 1.6) {
           ? [0, 2, 3, 2, 1, 2]
           : [0, 2, 1, 3, 2, 1];
     broken.forEach((k, s) =>
-      VOICES[0](chord[k] + (end && s > 3 ? 12 : 0) - 12, t + s * BEAT * 0.5, BEAT, s ? 0.3 : 0.42, run!.bed),
+      VOICES[0](
+        chord[k] + (end && s > 3 ? 12 : 0) - 12,
+        t + s * BEAT * 0.5,
+        BEAT,
+        (s ? 0.3 : 0.42) * (village ? 0.6 : 1),
+        run!.bed,
+      ),
     );
     for (const k of [0, 2, 3]) hum(chord[k], t, BAR, k ? 0.035 : 0.06, run.bed);
     if (village) {
+      for (const note of BARS[bar].notes) lead(note, t);
       // the drums keep time where the carol singers would be singing
-      // "tùng, cắc cắc": the low skin of a rice drum, then the high one, a fifth apart
-      skin(t, 0.5, run.bed);
+      // "tùng, cắc cắc": the low skin, then the rim
+      skin(t, 0.4, run.bed);
       skin(t + BEAT, 0.26, run.bed, 1.5);
       if (soft || end) skin(t + BEAT * 1.5, 0.2, run.bed, 1.5);
     }
@@ -533,7 +556,8 @@ function sing(voice: number, from: number, to: number, v = 1) {
   for (let i = Math.floor(from); i < to; i++)
     for (const [n, at, d] of BARS[i % LOOP].notes) {
       const t = run!.at + i * BAR + at * BEAT;
-      if (i + at / METRE >= from - 1e-6 && t > ctx.currentTime) VOICES[voice](n, t, d * BEAT, v, run!.bus);
+      if (i + at / METRE >= from - 1e-6 && i + at / METRE < to - 1e-6 && t > ctx.currentTime)
+        VOICES[voice](n, t, d * BEAT, v, run!.bus);
     }
 }
 // Something was built: its instrument answers on the next half beat, then carries the tune to the end of a phrase.

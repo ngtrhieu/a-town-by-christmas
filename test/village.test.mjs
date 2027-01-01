@@ -214,7 +214,7 @@ test('what goes on, at its hour, and only where there is something for it', () =
   for (let h = 1; h <= 24; h++) assert.deepEqual(at(h, [null, 'vbamboo']), []);
 });
 
-test('the village plays Trống Cơm: a bar for every hour, two beats each, and the carol is as it was afterwards', () => {
+test('the village plays Xuân Đã Về: a bar for every hour, two beats each, and the carol is as it was afterwards', () => {
   const carol = { bars: song.BARS, cuts: song.CUTS, bar: song.BAR };
   song.tune('village');
   try {
@@ -225,21 +225,22 @@ test('the village plays Trống Cơm: a bar for every hour, two beats each, and 
       for (const [n, from, beats] of notes) {
         assert.equal(from, at, 'no gap, and no note over another');
         at += beats;
-        assert.ok([0, 2, 4, 5, 7, 9].includes(n % 12), `${n} is not in the song`);
+        assert.ok([0, 2, 4, 5, 7, 9, 11].includes(n % 12), `${n} is not in the song`);
       }
       assert.equal(at, 2);
     }
-    // "Tình bằng có cái trống cơm", as the flute books have it: sol sol đô đô rê đô sol
+    // "(Xuân đã) về, xuân đã về, kìa bao ánh xuân về tràn lan mênh mang", and the last bar leads round into it
+    const notes = song.BARS.flatMap((b) => b.notes.map(([n]) => n));
     assert.deepEqual(
-      song.BARS.slice(0, 2).flatMap((b) => b.notes.map(([n]) => n)),
-      [67, 67, 72, 72, 74, 72, 67],
+      [...notes.slice(-2), ...notes.slice(0, 13)],
+      [64, 67, 60, 64, 67, 60, 64, 67, 72, 67, 64, 67, 72, 72, 72],
     );
-    const ends = [...song.CUTS, 24].map((c) => c % 24);
+    // whoever joins in stops at the end of a line, and never on the two notes that lead into the next
     for (let pos = 0; pos < 60; pos += 0.25) {
       const [from, to] = song.plan(pos);
-      assert.ok(from >= pos && to - from >= 1 && ends.includes(to % 24), `${pos}: ${from} to ${to}`);
+      assert.ok(from >= pos && to - from >= 1 && to - pos <= 13, `${pos}: ${from} to ${to}`);
+      assert.ok(song.CUTS.includes(to % 24), `${pos} stops at ${to}`);
     }
-    for (const c of ends) assert.equal(song.BARS[(c + 23) % 24].chord[0], 48, `bar ${c} comes home`);
   } finally {
     song.tune('christmas');
   }

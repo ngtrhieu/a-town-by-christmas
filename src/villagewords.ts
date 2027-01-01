@@ -387,18 +387,18 @@ const TALLY: Record<Lang, Tally> = {
     front: (w, s) => `${plural(w, 'wonder')}, ${plural(s, 'villager')}, 24 hours`,
     made: (h, t, p, l, r) =>
       `Made of ${plural(h, 'house')}, ${plural(t, 'tree')}, ${p === 1 ? '1 paddy' : `${p} paddies`}, ${plural(l, 'lantern')}${r ? ` and ${plural(r, 'stretch').replace(/hs$/, 'hes')} of road` : ''}.`,
-    found: (n, of) => `${n} of ${of} wonders found. Trống Cơm, played by the whole village.`,
+    found: (n, of) => `${n} of ${of} wonders found. Xuân Đã Về (Minh Kỳ), played by the whole village.`,
   },
   zh: {
     front: (w, s) => `${w} 处奇观，${s} 位村民，24 小时`,
     made: (h, t, p, l, r) => `用了 ${h} 座房子、${t} 棵树、${p} 块水田、${l} 盏灯笼${r ? `和 ${r} 段路` : ''}。`,
-    found: (n, of) => `找到 ${n} / ${of} 处奇观。全村合奏越南民歌《饭鼓》。`,
+    found: (n, of) => `找到 ${n} / ${of} 处奇观。全村合奏越南新年歌曲《春天来了》（明奇）。`,
   },
   vi: {
     front: (w, s) => `${w} kỳ quan, ${s} dân làng, 24 giờ`,
     made: (h, t, p, l, r) =>
       `Dựng từ ${h} ngôi nhà, ${t} cái cây, ${p} thửa ruộng, ${l} chiếc đèn lồng${r ? ` và ${r} đoạn đường` : ''}.`,
-    found: (n, of) => `Đã tìm thấy ${n}/${of} kỳ quan. Cả làng cùng tấu Trống Cơm.`,
+    found: (n, of) => `Đã tìm thấy ${n}/${of} kỳ quan. Cả làng cùng tấu Xuân Đã Về (Minh Kỳ).`,
   },
 };
 
