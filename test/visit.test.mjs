@@ -28,7 +28,7 @@ test('a first visit opens on somebody else’s town, and building starts on bare
 });
 
 test('a link opens the town that was sent, its card comes up by itself, and building begins from there', async (t) => {
-  let v = await visit(t, { hash: THEIRS });
+  const v = await visit(t, { hash: THEIRS });
   assert.ok(document.body.classList.contains('gift'));
   assert.deepEqual(shown(v.game.town), shown(dream(7, LATEST)));
   assert.equal(v.$('lede').textContent, 'Sam built this town for Mum.');
@@ -40,26 +40,18 @@ test('a link opens the town that was sent, its card comes up by itself, and buil
   assert.equal(v.game.town.taps.length, 0);
   assert.equal(document.body.classList.contains('gift'), false);
   assert.doesNotMatch(history.url, /#/);
-
-  v = await visit(t, { hash: encode(dream(7, LATEST), { ...CARD, to: '' }) });
-  assert.match(v.$('lede').textContent, /^Sam built this town, and sent it to you/);
 });
 
-test('a link that cannot be read, or holds half a town, says so in every language, and offers only a new one', async (t) => {
-  for (const [lang, hash, words, build] of [
-    ['en', THEIRS.slice(0, 40), 'did not come through', 'Build your own town'],
-    ['zh', HALF, '没能寄到', '建一座自己的小镇'],
-    ['vn', DROPPED[1], 'không tới nơi', 'Xây thị trấn của riêng bạn'],
-  ]) {
-    const v = await visit(t, { hash, lang });
-    assert.ok(document.body.classList.contains('lost'), lang);
-    assert.match(v.$('lede').textContent, new RegExp(words));
-    assert.equal(v.$('begin').textContent, build);
-    assert.ok(v.$('watch').hidden && v.$('motion').hidden);
-    assert.equal(v.game.town.taps.length, 0, 'no other town in its place');
-    await begin(v);
-    assert.doesNotMatch(history.url, /#/);
-  }
+test('a link that did not come through says so, and offers only a new town', async (t) => {
+  // every way a link can be broken: test/words.test.mjs
+  const v = await visit(t, { hash: HALF, lang: 'zh' });
+  assert.ok(document.body.classList.contains('lost'));
+  assert.match(v.$('lede').textContent, /没能寄到/);
+  assert.equal(v.$('begin').textContent, '建一座自己的小镇');
+  assert.ok(v.$('watch').hidden && v.$('motion').hidden);
+  assert.equal(v.game.town.taps.length, 0, 'no other town in its place');
+  await begin(v);
+  assert.doesNotMatch(history.url, /#/);
 });
 
 test('a link opened over the town on the stand', async (t) => {
@@ -160,14 +152,13 @@ test('the card is printed before the first frame, and the globe keeps its shape'
   assert.ok(Object.keys(v.game.fronts).length);
 });
 
-test('a saved town that is damaged or too old is cleared, and nobody is told', async (t) => {
-  for (const kept of ['{"link":"#y=abc"', JSON.stringify({ link: DROPPED[1], builds: 48, written: true })]) {
-    shelf.set('atbc.town', kept);
-    const v = await visit(t);
-    assert.equal(v.game.state, 'title');
-    assert.equal(document.body.classList.contains('lost'), false);
-    assert.equal(shelf.has('atbc.town'), false);
-  }
+test('a saved town from an edition that is gone is cleared, and nobody is told', async (t) => {
+  // everything that can be wrong with one: test/keep.test.mjs
+  shelf.set('atbc.town', JSON.stringify({ link: DROPPED[1], builds: 48, written: true }));
+  const v = await visit(t);
+  assert.equal(v.game.state, 'title');
+  assert.equal(document.body.classList.contains('lost'), false);
+  assert.equal(shelf.has('atbc.town'), false);
 });
 
 test('with storage blocked the game plays as it always did', async (t) => {

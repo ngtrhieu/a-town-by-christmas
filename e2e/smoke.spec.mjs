@@ -25,14 +25,14 @@ const ready = (page) => page.waitForFunction(() => globalThis.dbg?.town, null, S
       const { seed, edition, name, taps, done } = dbg.town;
       return { seed, edition, name, taps, done };
     }),
-  // "R" builds anything, anywhere it will go
-  build = async (page, upTo) => {
-    for (let i = 0; i < 400 && (await page.evaluate(() => dbg.town.taps.length)) < upTo; i++) {
+  // "R" builds anything, anywhere it will go. Held down it goes on building, and on a slow machine a short press is long enough for that: so at least this many.
+  build = async (page, least) => {
+    for (let i = 0; i < 400 && (await page.evaluate(() => dbg.town.taps.length)) < least; i++) {
       await page.keyboard.press('KeyR');
       await page.waitForTimeout(60);
     }
     const town = await snapshot(page);
-    expect(town.taps).toHaveLength(upTo);
+    expect(town.taps.length).toBeGreaterThanOrEqual(least);
     return town;
   };
 

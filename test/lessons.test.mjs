@@ -5,7 +5,6 @@ import { visit, knowing, key, begin, finished, putDown } from '../tools/visit.mj
 import { fire, shelf } from '../tools/fake-page.mjs';
 import { encode, decode } from '../src/link.ts';
 import { dream, LATEST } from '../src/town.ts';
-import { AWAY } from '../src/learned.ts';
 
 const TURN = 'Drag to turn the globe.',
   PICK = 'Pick something to build. Anything!',
@@ -20,7 +19,7 @@ const lesson = async (v) => {
 
 test.beforeEach(() => shelf.clear());
 
-test('a tutorial left half-way starts again from its first lesson, and after a month away so does a finished one', async (t) => {
+test('a tutorial left half-way starts again from its first lesson, and a finished one is not taught again', async (t) => {
   knowing();
   let v = await visit(t);
   await begin(v);
@@ -49,11 +48,6 @@ test('a tutorial left half-way starts again from its first lesson, and after a m
   v.$('anew').click();
   await begin(v, 'leave');
   assert.equal(held(), 1);
-
-  shelf.set('atbc.learned', JSON.stringify({ at: Date.now() - AWAY, camera: 1, build: 1 }));
-  v = await visit(t);
-  await begin(v);
-  assert.equal(await lesson(v), TURN);
 });
 
 test('a town that was sent teaches the camera only, and building is still to come', async (t) => {
