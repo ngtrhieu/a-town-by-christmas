@@ -1,10 +1,12 @@
 // Playing with no connection (#44). The build writes sw.js, which keeps a copy of everything the page loads; this file asks the browser to use it.
-// There is no sw.js while working on the game (`npm start`), so an old copy never gets in the way there.
+// It is tried together with the village (edition.ts): no build but a Vercel preview has an sw.js, and there is none while working on the game.
+import { trying } from './edition.ts';
+
 const copies = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
-const built = () => document.documentElement.dataset.offline !== undefined; // tools/build.mjs says so on the page
 
 export function setUpOffline() {
-  if (!copies || !built()) return;
+  if (!copies || document.documentElement.dataset.testing === undefined) return;
+  if (!trying()) return void clear();
   const go = () =>
     navigator.serviceWorker
       .register('sw.js', { updateViaCache: 'none' })
@@ -15,6 +17,15 @@ export function setUpOffline() {
       .catch(() => {});
   if (document.readyState === 'complete') go();
   else addEventListener('load', go);
+}
+// Somebody who has stopped trying it gets the page from the network again.
+async function clear() {
+  try {
+    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    for (const k of await caches.keys()) if (k.startsWith('atbc-')) await caches.delete(k);
+  } catch {
+    /* then there was none */
+  }
 }
 // The fonts the page has already loaded, so that the first visit is enough.
 const fonts = () => ({
@@ -27,7 +38,7 @@ const fonts = () => ({
 // A link from a later edition, opened by an older copy of the game: fetch the new one and open the link again, once.
 // The answer is whether this is the newest there is: then the link is a broken one after all.
 export async function renew(): Promise<boolean> {
-  if (!copies || !built()) return true;
+  if (!copies || !trying()) return true;
   if (!navigator.onLine) return false;
   try {
     const r = await navigator.serviceWorker.getRegistration();

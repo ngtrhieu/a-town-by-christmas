@@ -1,6 +1,6 @@
 // The stamps somebody has ever collected, on this device, and the binder they are kept in.
 import { wonder, wondersOf } from './town.ts';
-import { EDITIONS, editionOf, both } from './edition.ts';
+import { EDITIONS, editionOf, trying } from './edition.ts';
 import { Binder } from './binder.ts';
 import { drawStamp } from './card.ts';
 import { t, lang, LANGS } from './words.ts';
@@ -132,7 +132,7 @@ export const closeBinder = () => (section = null);
 function tabs() {
   const on = editionOf(whose()),
     bar = $('sections');
-  bar.hidden = !!game.gift || !(both() || on !== EDITIONS[0] || tally(EDITIONS[1]).n);
+  bar.hidden = !!game.gift || !trying();
   bar.replaceChildren(
     ...EDITIONS.map((e) => {
       const b = document.createElement('button');

@@ -25,41 +25,23 @@ export async function build({ draft = false } = {}) {
       .on('close', done),
   );
   // The panel for testing (src/preview.ts) goes only into a Vercel preview, where Vercel sets VERCEL_ENV to that; everywhere else, a production build on Vercel too, it is left out altogether.
+  // So is everything that only its switch turns on (src/edition.ts): without `data-testing` on the page there is no way to the village, and no sw.js.
   if (process.env.VERCEL_ENV === 'preview') {
-    const page = join(out, 'index.html');
+    const page = join(out, 'index.html'),
+      html = await readFile(page, 'utf8');
     await writeFile(
       page,
-      (await readFile(page, 'utf8')).replace('</body>', '<script type="module" src="js/preview.js"></script>\n</body>'),
+      html
+        .replace('<html lang="en">', '<html lang="en" data-testing>')
+        .replace('</body>', '<script type="module" src="js/preview.js"></script>\n</body>'),
     );
+    if (!draft) await worker();
   } else await rm(join(out, 'js/preview.js'), { force: true });
-  await dress(draft);
   return code === 0;
 }
 
-// What the page is told about the build it is in: which edition it opens, and whether there is a copy to keep for playing offline.
-async function dress(draft) {
-  const page = join(out, 'index.html');
-  // A Vercel preview opens the village. Everywhere else it is Christmas until FRONT says otherwise: that is the launch (#42), and it is one line in the workflow.
-  const front = process.env.FRONT ?? (process.env.VERCEL_ENV === 'preview' ? 'village' : '');
-  let html = (await readFile(page, 'utf8')).replace(
-    '<html lang="en">',
-    `<html lang="en"${front ? ` data-front="${front}"` : ''}${draft ? '' : ' data-offline'}>`,
-  );
-  if (front === 'village')
-    for (const [was, is] of Object.entries({
-      '<title>A Town by Christmas</title>': '<title>A Village by Midnight</title>',
-      'A snow globe with a mountain, a river and twenty-four days. Build a town, then post it to someone.':
-        'A glass globe with a hill, a river and the last day of the year. Build a village by midnight, then post it to someone.',
-      'A town, in a snow globe, for you': "A New Year's card for you",
-      'Shake it and watch twenty-four days of Advent build a town.':
-        'Shake it and watch the last day of the year build a village.',
-      '<meta name="theme-color" content="#143a34">': '<meta name="theme-color" content="#3a1214">',
-    })) {
-      if (!html.includes(was)) throw new Error(`not on the page any more: ${was}`);
-      html = html.replace(was, is);
-    }
-  await writeFile(page, html);
-  if (draft) return rm(join(out, 'sw.js'), { force: true });
+// The copy that is kept for playing offline, src/offline.ts.
+async function worker() {
   const files = [];
   for (const f of [
     'index.html',

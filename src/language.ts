@@ -68,9 +68,7 @@ export function tongue(l: Lang) {
   if (l !== lang) {
     speak(l);
     store.set('lang', l);
-    const q = new URLSearchParams(location.search);
-    q.set('lang', CODES[l]); // and whatever else was asked for stays
-    history.replaceState(null, '', `?${q}${location.hash}`);
+    history.replaceState(null, '', `?lang=${CODES[l]}${location.hash}`);
     play('click', 0.6);
   }
   for (const b of $('lang').children as unknown as Iterable<HTMLElement>) {

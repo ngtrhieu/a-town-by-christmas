@@ -3,7 +3,7 @@ import { Renderer } from './render.ts';
 import { Photographer } from './photo.ts';
 import { World } from './world.ts';
 import { Town, dream } from './town.ts';
-import { front as opens } from './edition.ts';
+import { front as opens, trying } from './edition.ts';
 import { openLink, newer } from './link.ts';
 import { setUpOffline, renew } from './offline.ts';
 import { recall as comeback } from './keep.ts';
@@ -90,7 +90,7 @@ if (game.gift) {
   game.town = new Town(Math.floor(Math.random() * 65536), [], opens().rules);
   document.body.classList.add('lost');
   const broken = 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.';
-  if (newer(location.hash)) {
+  if (trying() && newer(location.hash)) {
     put($('lede'), 'This one comes from a newer edition. It needs a connection the first time.');
     renew().then((newest) => newest && game.lost && put($('lede'), broken));
   } else put($('lede'), broken);

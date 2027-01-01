@@ -241,7 +241,10 @@ test('a village comes out of its link as it went in, and no Christmas town does 
 
 test('a link of an edition still to come is told from a broken one', () => {
   const link = encode(dream(3, VILLAGE), { to: '', from: '', msg: '' });
-  assert.ok(openLink(link).gift);
+  assert.ok(
+    !openLink(link).gift,
+    'the village is not finished, and opens only where it is being tried: test/trying.test.mjs',
+  );
   assert.ok(!newer(link));
   assert.ok(newer(link.replace('#z=', '#a=')));
   for (const old of ['t', 'w', 'v']) assert.ok(!newer(link.replace('#z=', `#${old}=`)), old);

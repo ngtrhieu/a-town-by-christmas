@@ -3,6 +3,7 @@
 // Those of the first three editions (t=, w= and v=) are no longer read, so their letters are not to be used again.
 // A name somebody wrote themselves comes after it, as n=.
 import { DEFAULT_WAY } from './words.ts';
+import { trying } from './edition.ts';
 import { DAYS, RAIL, NAMES, VILLAGE, Town } from './town.ts';
 import type { Tap } from './town.ts';
 
@@ -116,8 +117,10 @@ export function decode(hash: string): Gift | null {
 // and did not come through (nothing else is ever put there, so whatever cannot be read was a town), and neither if nobody sent anything.
 // A letter nobody here has heard of belongs to an edition that came out after this copy of the game did.
 export const newer = (hash: string) => /^#[a-su]=[\w-]{40,}/.test(hash) && !/^#[mnvwxyz]=/.test(hash);
+// A village that came by post is such a letter too, for everybody who cannot try one.
 export function openLink(hash: string): { gift: Gift | null; lost: boolean } {
   const g = decode(hash);
-  if (g && new Town(g.seed, g.taps, g.edition, g.called, g.own).done) return { gift: g, lost: false };
+  if (g && (g.edition !== VILLAGE || trying()) && new Town(g.seed, g.taps, g.edition, g.called, g.own).done)
+    return { gift: g, lost: false };
   return { gift: null, lost: hash.length > 1 };
 }

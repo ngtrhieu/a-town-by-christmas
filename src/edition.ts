@@ -29,13 +29,25 @@ export const TET: Edition = {
 export const EDITIONS = [CHRISTMAS, TET];
 export const editionOf = (town: { edition: number }) => (town.edition === VILLAGE ? TET : CHRISTMAS);
 
-// Which edition the main page opens. tools/build.mjs writes it on the page: the village on a Vercel preview, and Christmas everywhere else, until
-// the day the village is launched (#42). `?edition=` asks for either of them by name.
-const page = typeof document !== 'undefined' && !!document.documentElement;
-export function front(): Edition {
-  if (!page) return CHRISTMAS;
-  const asked = new URLSearchParams(location.search).get('edition');
-  return EDITIONS.find((e) => e.id === (asked ?? document.documentElement.dataset?.front)) ?? CHRISTMAS;
+// A Village by Midnight is not finished, and no player is to meet it. Trying it takes both of these: a page that tools/build.mjs marked as one for
+// testing, which only a Vercel preview is, and the button in the "Test" panel there (preview.ts). Everything that comes with the village asks here
+// first: its links, its half of the binder, playing offline, and the year on the postmark. Without it the game is the one that is live.
+const SWITCH = 'atbc.village';
+export function trying(): boolean {
+  if (typeof document === 'undefined' || document.documentElement?.dataset?.testing === undefined) return false;
+  try {
+    return localStorage.getItem(SWITCH) === 'on';
+  } catch {
+    return false;
+  }
 }
-// Whether anybody here can have met the village: until it is launched, its half of the binder is not to be seen on the live site.
-export const both = () => front() === TET || (page && !!document.documentElement.dataset?.front);
+export function tryVillage(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SWITCH, 'on');
+    else localStorage.removeItem(SWITCH);
+  } catch {
+    /* then it cannot be tried here */
+  }
+}
+// The edition that a new game begins with.
+export const front = (): Edition => (trying() ? TET : CHRISTMAS);
