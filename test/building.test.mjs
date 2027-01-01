@@ -94,7 +94,16 @@ test('the first build says that a day has two, and its own hint waits for the se
 });
 
 test('anything at all builds a whole town, and then the bells ring', () => {
-  for (let i = 0; i < 48; i++) anything();
+  $('told').textContent = '';
+  for (let n = 47; n >= 0; n--) {
+    anything();
+    assert.equal($('togo').textContent, n > 1 ? `${n} builds left` : n ? 'Last build' : '');
+    assert.equal($('togo').classList.contains('last'), n === 1);
+    assert.equal($('cheer').children.length, 1);
+    if (n === 1) assert.equal($('cheer').textContent, 'Last build, make it count.');
+    assert.equal($('told').textContent, n > 1 ? '' : 'Last build, make it count.'); // read out to whoever cannot see it
+  }
+  assert.equal($('cheer').textContent, 'Merry Christmas!');
   assert.ok(game.town.done);
   assert.equal(game.state, 'moment');
   anything();

@@ -207,6 +207,17 @@ test('a new player is taught to look and to build, and somebody who knows is not
   assert.equal(game.mat, 0);
 });
 
+test('"Skip" on a town that was sent leaves building to be taught', () => {
+  game.sent = game.town;
+  game.gift = {};
+  game.state = 'title';
+  lessons();
+  assert.equal(coach.steps[0].move, 'drag');
+  $('coach').querySelector('button').onclick(); // Skip
+  assert.ok(learned.knows('camera'));
+  assert.equal(learned.knows('build'), false);
+});
+
 test('the arrow to the postcard comes only when there is one to write', () => {
   game.state = 'play';
   offerCard();

@@ -29,7 +29,7 @@ npm run check      # builds _site/: every file the page loads is there, and ever
 
 npx playwright install chromium   # once, before the browser test; not needed when CHROME_PATH names a Chrome already installed
 
-npm run test:e2e   # a real browser builds a town, makes the link and opens it
+npm run test:e2e   # a real browser makes the one trip that matters: build a town, send it, open it
 ```
 
 Stop `npm start`, and anything else on port 4224, before the browser test: it plays whatever is already served there instead of your build.
@@ -37,6 +37,12 @@ Stop `npm start`, and anything else on port 4224, before the browser test: it pl
 `git push` runs the lint and the format check first, from `.githooks/pre-push`, and stops if either fails. Don't get round it with `--no-verify`.
 
 Run the rest yourself before you push: the types, and the three tests. If one can't run where you work, say so in the pull request: CI runs them all.
+
+### Which test a change needs
+
+- **A unit test, in `test/`, proves that something works and keeps it from breaking.** Every feature and every fix gets one. `tools/fake-page.mjs` tries one part of the game on its own, and `tools/visit.mjs` opens the whole page, one visit after another: a reload, a link that arrives, storage that is blocked.
+- **The browser test, in `e2e/`, makes sure that a player can still get from one end of the game to the other.** It is one journey: build a town, come back to it, finish it, sign it, send it, and open it somewhere else. It must not be used to prove a single feature: change it only when the journey itself changes.
+- What only a real browser can show, such as how something looks or whether words fit on a small phone, is looked at on the Vercel preview.
 
 ## What must not break
 
