@@ -1,7 +1,7 @@
 // The postcard: two fronts and a back, all made from the town that was actually built.
 import { drawWord, layout, strokeWord, snowOn, type Word } from './letters.ts';
 import { wondersOf, type Town } from './town.ts';
-import { CHRISTMAS, editionOf, trying } from './edition.ts';
+import { editionOf } from './edition.ts';
 import type { Card } from './link.ts';
 import type { Eye } from './render.ts';
 import { t, typeface, signed, SIGN, kai, KAI, tally, usualMsg, usualWay } from './words.ts';
@@ -356,9 +356,7 @@ export function drawStamp(
   c.restore();
 }
 export function postmark(c: Ctx2D, x: number, y: number, r: number, { name, edition }: Pick<Town, 'name' | 'edition'>) {
-  const of = editionOf({ edition }),
-    { hour } = of,
-    year = of === CHRISTMAS && !trying() ? `${new Date().getFullYear()}` : of.year; // #32 has it say when that edition's day was, whenever the card is opened
+  const { hour, year } = editionOf({ edition }); // when that edition's day was, whenever the card is opened
   c.save();
   c.translate(x, y);
   c.rotate(-0.16);
