@@ -1,6 +1,6 @@
 // Everything the page loads must load. Without running the game (it needs a browser), this checks that:
 //   - every file index.html and style.css point at is there,
-//   - every module parses, every import finds its file, and every name imported is exported,
+//   - every module parses, every import finds its file, and every name imported is exported; what is fetched later, with import(), is there as well,
 //   - the panel for testing is not in it.
 // It looks at the built site, _site/, which is what players get: build it first, as npm run check does.
 //
@@ -79,6 +79,14 @@ for (const file of new Set([...entries, ...all])) {
           throw new Error(`${relative(root, ref.identifier)} imports "${spec}", and the game has no libraries`);
         return load(resolve(dirname(ref.identifier), spec));
       });
+    // Linking doesn't look at import(), and a file missing there would only be noticed by whoever needs it.
+    for (const [, spec] of (await readFile(file, 'utf8')).matchAll(/\bimport\(\s*([^)]*?)\s*\)/g)) {
+      const name = /^(['"])(\.\/[^'"]+)\1,?$/.exec(spec)?.[2];
+      if (!name)
+        problems.push(`${relative(root, file)} has import(${spec}), and only the name of a file can be checked`);
+      else if (!(await exists(resolve(dirname(file), name))))
+        problems.push(`${relative(root, file)} fetches ${name}, which is missing`);
+    }
   } catch (e) {
     problems.push(`${relative(root, file)}: ${e.message}`);
   }

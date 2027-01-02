@@ -1,7 +1,7 @@
 // What every part of the game shares: the page, the globe that is drawn on it, and where the game is now.
 // It imports none of the other parts that share it, so all of them can start from here.
 import { play as sound } from './sounds.ts';
-import { openLink } from './link.ts';
+import type { openLink } from './link.ts';
 import { DAYS } from './town.ts';
 import * as song from './song.ts';
 import { editionOf } from './edition.ts';
@@ -142,7 +142,8 @@ export const game: Game = {
     stage(next);
   },
   mat: 0,
-  ...openLink(location.hash),
+  gift: null, // main.ts opens the link, once it has what a village needs
+  lost: false,
   sent: null,
   cam: null,
   held: null,

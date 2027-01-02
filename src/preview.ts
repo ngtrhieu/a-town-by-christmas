@@ -24,8 +24,9 @@ box.innerHTML = `<style>
 <div><p></p><button type="button">Clear tutorials</button><button type="button">Clear tutorials and my town</button><hr><button type="button" data-play></button><button type="button" data-skip="6">Build three days (or hours) for me</button><button type="button" data-skip="99">Show one that is finished</button></div>`;
 const [tutorials, both] = box.querySelectorAll('button');
 box.ontoggle = () => {
+  // there is no town yet while the village is on its way
   box.querySelector('p')!.textContent = (Object.keys(TUTORIALS) as Tutorial[])
-    .filter((what) => game.town.village || !what.endsWith('.village'))
+    .filter((what) => game.town?.village || !what.endsWith('.village'))
     .map((what) => `${knows(what) ? '✓' : '✗'} ${what}`)
     .join('  ');
 };
@@ -40,15 +41,17 @@ both.onclick = () => {
 };
 const home = () => (location.href = location.pathname + location.search); // without any link that was opened
 const other = box.querySelector<HTMLElement>('[data-play]')!;
-other.textContent = trying() ? 'Back to A Town by Christmas' : 'Try A Village by Midnight';
+const on = trying();
+other.textContent = on ? 'Back to A Town by Christmas' : 'Try A Village by Midnight';
 other.onclick = () => {
-  tryVillage(!trying());
-  if (trying() && location.hash.startsWith('#z='))
+  tryVillage(!on);
+  if (!on && location.hash.startsWith('#z='))
     location.reload(); // a village that was sent, and could not be opened until now
   else home();
 };
 for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
   b.onclick = () => {
+    if (!game.town) return; // the village is still on its way
     // Anything that can be built, anywhere that it can: a place to look around from, and not a town anybody would be proud of.
     const all = +b.dataset.skip! > 48,
       seed = Math.floor(Math.random() * 65536),

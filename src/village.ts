@@ -6,8 +6,6 @@ import { line } from './land.ts';
 import type { V2 } from './grid.ts';
 import type { Track } from './rail.ts';
 
-export const VILLAGE = 6; // the number of its rules, next to the fourth and fifth of Christmas
-
 // What a plot becomes: what is there, and then each material in turn. A name is what it turns into, and a number the reason why it won't.
 // Nothing turns into more of the same: a second house is a courtyard, and a second lantern is somebody who makes them.
 const YARD = 1,

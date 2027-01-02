@@ -4,6 +4,7 @@ import { Photographer } from './photo.ts';
 import { World } from './world.ts';
 import { Town, dream } from './town.ts';
 import { front as opens, trying } from './edition.ts';
+import { invite } from './guest.ts';
 import { openLink, newer } from './link.ts';
 import { setUpOffline, renew } from './offline.ts';
 import { recall as comeback } from './keep.ts';
@@ -13,10 +14,10 @@ import * as song from './song.ts';
 import { visit } from './learned.ts';
 import { $, still, canvas, gfx, world, stand, game, store, wide } from './game.ts';
 import { view, framing, eye, room, seen, touched, plotAt } from './camera.ts';
-import { album, dates, receive, binder } from './collection.ts';
+import { album, dates, recall, receive, binder } from './collection.ts';
 import { coarser, resize, step, mark, note, frame, setUpLoop } from './loop.ts';
 import { portrait, develop, print, front } from './pictures.ts';
-import { go, count, tell, float, snack } from './screen.ts';
+import { go, attend, count, tell, float, snack } from './screen.ts';
 import { logo, tongue, signs, setUpLanguage } from './language.ts';
 import { coach, setUpLessons } from './lessons.ts';
 import { build, choose, setUpBuilding } from './building.ts';
@@ -47,6 +48,12 @@ try {
   $('begin').hidden = $('how').hidden = true;
   throw e;
 }
+if (trying()) {
+  logo();
+  await attend(invite()); // if it fails, the page says so, and nothing below happens
+  recall();
+}
+Object.assign(game, openLink(location.hash));
 const revive = (g: Omit<Gift, 'card'>) => new Town(g.seed, g.taps, g.edition, g.called, g.own);
 
 // Everything that listens, in this order: what stops a second tap from landing (hold.ts) has to hear it before the rest.

@@ -1,6 +1,6 @@
 // The words on the screen: the date, the hint, how many builds are left, and whatever comes up for a moment.
 import { DAYS } from './town.ts';
-import { hourOf } from './village.ts';
+import { village } from './guest.ts';
 import { say, put } from './words.ts';
 import { LINGER } from './cheer.ts';
 import { $, world, game, left, whose } from './game.ts';
@@ -53,8 +53,41 @@ export function tell() {
   const more = game.state === 'play' ? left() : 0;
   put($('togo'), ...togo(more));
   $('togo').classList.toggle('last', more === 1);
-  const dark = game.town.village ? world.darkAt(hourOf(game.town)) : d / DAYS > 0.5;
+  const dark = game.town.village ? world.darkAt(village().rules.hourOf(game.town)) : d / DAYS > 0.5;
   document.body.dataset.tone = dark || game.state === 'finale' ? 'dark' : 'light';
+}
+// Nothing can be shown before the village's files are here, and nothing on the page answers yet. So it says what it is waiting for, and never stays like
+// that: when they can't be had, or take too long, there is a button that opens the page again. (A browser may not ask twice for a file that failed.)
+const PATIENCE = 10000;
+export async function attend(files: Promise<void>) {
+  const [lede, how, begin] = [$('lede'), $('how'), $('begin')],
+    again = () => {
+      put(begin, 'Try again');
+      begin.className = 'primary';
+      begin.onclick = () => location.reload();
+      begin.hidden = false;
+    };
+  how.hidden = begin.hidden = true;
+  put(lede, 'The village is on its way.');
+  const late = setTimeout(again, PATIENCE);
+  try {
+    await files;
+  } catch (e) {
+    put(lede, 'The village did not get here. Check your connection, and try again.');
+    again();
+    throw e;
+  } finally {
+    clearTimeout(late);
+  }
+  // what index.html says there
+  put(
+    lede,
+    'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.',
+  );
+  put(begin, 'or start without shaking');
+  begin.className = 'quiet';
+  begin.onclick = null;
+  how.hidden = begin.hidden = false;
 }
 export function toast(src: string, name: string, text: string) {
   const el = document.createElement('div'),

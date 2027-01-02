@@ -4,7 +4,7 @@ import { atan2, cos, hypot, sin } from './exact.ts';
 import { makeGrid, rng } from './grid.ts';
 import { makeLand, way, curve } from './land.ts';
 import { tiles, routes } from './rail.ts';
-import * as village from './village.ts';
+import { guest, village, welcome } from './guest.ts';
 import { lang } from './words.ts';
 import type { Grid } from './grid.ts';
 import type { Ground, Land } from './land.ts';
@@ -39,7 +39,7 @@ export interface Wonder {
 
 export const DAYS = 24;
 export const LATEST = 5; // the edition new towns of Christmas belong to
-export const VILLAGE = village.VILLAGE; // and that of A Village by Midnight, whose rules are all in village.ts
+export const VILLAGE = 6; // and that of A Village by Midnight, whose rules are all in village.ts, which comes only when it is asked for (guest.ts)
 export const RAIL = 4;
 const HEADS = [
   ['Ginger', 'Chimney', 'Thimble', 'Button', 'Cobble', 'Mitten'],
@@ -82,11 +82,12 @@ const GROWN: Record<string, string> = { lodge: 'hotel', alpine: 'fir' };
 // Track runs beside or under what is already there.
 const BESIDE: Record<string, string> = { house: 'station', pine: 'avenue', lamp: 'lightarch' };
 const TRACKSIDE = ['station', 'avenue', 'icearch', 'lightarch'];
-export const HOMES = new Set([
-  ...['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill'],
-  ...village.VHOMES,
-]);
-export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora', ...village.VWATER]);
+export const HOMES = new Set(['house', 'clocktower', 'chapel', 'lighthouse', 'glasshouse', 'station', 'watermill']);
+export const WATER = new Set(['pond', 'hut', 'ship', 'castle', 'aurora']);
+welcome(({ rules }) => {
+  for (const kind of rules.VHOMES) HOMES.add(kind);
+  for (const kind of rules.VWATER) WATER.add(kind);
+});
 const TREES = new Set(['pine', 'fir']);
 const ALOFT: Record<string, string> = {
   rail: 'viaduct',
@@ -151,8 +152,9 @@ export const WONDERS: Wonder[] = [
   ['flyover', 'The Flyover', 'Where two lines cross, lift one over the other.'],
   ['express', 'The Christmas Express', 'Three layers of track. The last one is gold.'],
 ].map(([id, name, hint]) => ({ id, name, hint }));
-export const wondersOf = (edition: number) => (edition === VILLAGE ? village.VWONDERS : WONDERS);
-export const wonder = (id: string) => WONDERS.find((w) => w.id === id) ?? village.VWONDERS.find((w) => w.id === id);
+export const wondersOf = (edition: number) => (edition === VILLAGE ? village().rules.VWONDERS : WONDERS);
+export const wonder = (id: string) =>
+  WONDERS.find((w) => w.id === id) ?? guest?.rules.VWONDERS.find((w) => w.id === id);
 
 // What grows beside a second, third or fourth of the same kind. Drawn in districts.ts.
 export const TOGETHER: Record<string, string[]> = {
@@ -203,7 +205,7 @@ export class Town {
     this.seed = seed & 0xffff;
     this.edition = edition;
     const x = rng(this.seed + 101)();
-    this.called = called ?? (this.village ? village.call(x, TONGUES.indexOf(lang)) : Math.floor(x * NAMES)); // which of the names it goes by
+    this.called = called ?? (this.village ? village().rules.call(x, TONGUES.indexOf(lang)) : Math.floor(x * NAMES)); // which of the names it goes by
     this.own = own; // unless somebody has written it one
     this.per = 2; // builds in a day
     this.scale = 0.87; // so that the plots reach the glass
@@ -241,7 +243,7 @@ export class Town {
 
   // What a plot would become, or null if it cannot take any more.
   after(cell: number, mat: number): Thing | null {
-    if (this.village) return village.after(this, cell, mat);
+    if (this.village) return village().rules.after(this, cell, mat);
     const now = this.cells[cell];
     if (now === undefined || !(mat >= 0 && mat <= RAIL)) return null;
     const land = this.land.kind[cell];
@@ -263,7 +265,7 @@ export class Town {
 
   // Why something may not be built here, in words for the builder, or null.
   why(cell: number, mat: number) {
-    if (this.village) return village.why(this, cell, mat);
+    if (this.village) return village().rules.why(this, cell, mat);
     const now = this.cells[cell],
       land = this.land.kind[cell];
     if (land === 'river' && now?.rail && mat !== RAIL) return 'The railway bridge needs the river to itself.';
@@ -316,7 +318,7 @@ export class Town {
 
   // Read the town as a whole: what each plot looks like next to its neighbours.
   survey(): Survey {
-    if (this.village) return village.survey(this);
+    if (this.village) return village().rules.survey(this);
     const { cells, grid, land } = this;
     const kind = (i: number) => (i < 0 ? null : (cells[i]?.kind ?? null));
     const wonders = new Map<string, number>();
@@ -404,7 +406,7 @@ export class Town {
   }
 
   get population() {
-    if (this.village) return village.population(this);
+    if (this.village) return village().rules.population(this);
     const souls: Record<string, number> = {
       house: 3,
       clocktower: 1,
@@ -442,7 +444,7 @@ export class Town {
     this.own = '';
     const was = this.called;
     if (this.village) {
-      const next = (x: number) => village.call(x % 1, TONGUES.indexOf(lang));
+      const next = (x: number) => village().rules.call(x % 1, TONGUES.indexOf(lang));
       this.called = next(x);
       if (this.called === was) this.called = next(x + 0.3);
       return this.name;
@@ -452,7 +454,7 @@ export class Town {
     return this.name;
   }
   get name() {
-    return this.own || (this.village ? village.nameOf(this.called) : this.syllables.join(''));
+    return this.own || (this.village ? village().rules.nameOf(this.called) : this.syllables.join(''));
   }
   get syllables() {
     // the name in two lines of about the same length, if it will go in two
@@ -466,7 +468,7 @@ export class Town {
         .reduce((a, b) => (long(b) < long(a) ? b : a));
       return [w.slice(0, i).join(' '), w.slice(i).join(' ')];
     }
-    if (this.village) return village.syllables(this.called);
+    if (this.village) return village().rules.syllables(this.called);
     return [HEADS.flat()[this.called % 30], TAILS.flat()[Math.floor(this.called / 30) % 20]];
   }
 }
