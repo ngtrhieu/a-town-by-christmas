@@ -1,9 +1,8 @@
 // A Village by Midnight: its rules, its names, its links and its hours.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, dream, WONDERS } from '../src/town.ts';
+import { Town, dream, VILLAGE, WONDERS } from '../src/town.ts';
 import {
-  VILLAGE,
   TOGETHER,
   patches,
   roads,
@@ -27,6 +26,9 @@ import { meeting } from '../src/villagebeside.ts';
 import '../src/villagemodels.ts';
 import { Builder, MAT } from '../src/mesh.ts';
 import { rng } from '../src/grid.ts';
+import { invite } from '../src/guest.ts';
+
+await invite();
 
 const [HOUSE, TREE, PADDY, LANTERN, ROAD] = [0, 1, 2, 3, 4],
   village = (seed, taps = []) => new Town(seed, taps, VILLAGE, 0),

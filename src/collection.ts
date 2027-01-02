@@ -21,7 +21,7 @@ interface Kept {
 } // when a stamp was collected, and where it came from
 export const album: Record<string, string> = {},
   dates: Record<string, Kept> = {}; // a picture of every stamp ever collected, and of each { at: when, or 0 if nobody wrote it down, town, by: whoever sent it }
-function recall() {
+export function recall() {
   for (const { slot } of EDITIONS)
     for (const [k, all] of [
       ['album', album],
@@ -36,10 +36,10 @@ function put_(k: 'album' | 'dates', e: Edition) {
   const mine = belongs(e);
   return store.set(k + e.slot, Object.fromEntries(Object.entries({ album, dates }[k]).filter(([id]) => mine.has(id))));
 }
-recall(); // another tab may have added some
+recall(); // and again once the village is here (main.ts): until then nobody knows its stamps
 function collect(photos: [string, HTMLCanvasElement][], from: Omit<Kept, 'at'>) {
   // photos: [[id, picture]]. Says which of them are new
-  recall();
+  recall(); // another tab may have added some
   const e = editionOf(whose());
   const fresh = photos.filter(([id]) => !album[id]).map(([id]) => id),
     keep = (photo: HTMLCanvasElement, size: number) => stampImage(photo, size).toDataURL('image/webp', 0.8);
@@ -133,6 +133,7 @@ function tabs() {
   const on = editionOf(whose()),
     bar = $('sections');
   bar.hidden = !!game.gift || !trying();
+  if (bar.hidden) return void bar.replaceChildren();
   bar.replaceChildren(
     ...EDITIONS.map((e) => {
       const b = document.createElement('button');

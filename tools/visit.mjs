@@ -8,7 +8,7 @@ import { encode } from '../src/link.ts';
 import { dream, LATEST } from '../src/town.ts';
 
 // The land and everything on it: it remembers nothing of a visit, and is slow to read and warm up again for every one.
-const SHARED = /\/(grid|land|rail|town|mesh|models|outdoors|districts|fun|life|village\w*)\.ts$/;
+const SHARED = /\/(grid|land|rail|town|mesh|models|outdoors|districts|fun|life|guest|village\w*)\.ts$/;
 registerHooks({
   // whatever a visit's copy of a module imports belongs to the same visit
   resolve(name, context, next) {
