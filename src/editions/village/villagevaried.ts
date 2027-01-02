@@ -418,8 +418,7 @@ const VARIED: Record<string, Model> = {
           k % 3 === 2 ? gold : '#d8201a',
           MAT.bare,
         );
-    if (ctx.v % 2) m.at(-0.34, 0, 0.46, () => tree(m, r, 0, 0, 0.5, { leaf: '#4c8a3c', fruit: '#ff9d1e', y: 0.1 }));
-    else m.at(-0.34, 0, 0.46, () => tree(m, r, 0, 0, 0.52, { leaf: PINK, dots: '#fff2f4', y: 0.1 }));
+    m.at(-0.34, 0, 0.46, () => tree(m, r, 0, 0, 0.52, { leaf: PINK, dots: '#fff2f4', y: 0.1 }));
     m.cyl(-0.34, 0, 0.46, 0.09, 0.13, 0.17, 9, '#3a6ea0', MAT.bare);
     ctx.light(0, 0.4, '#ff8a4a', 2.5, 1.35);
     ctx.top = 1.4;
@@ -694,7 +693,8 @@ const VARIED: Record<string, Model> = {
         m.bar([-0.56, y, z], [0.6, y, z], 0.065, i % 2 ? CANE : '#a9b95a', MAT.bare);
       }
     } else {
-      // a young one, yellow in the stem, with shoots coming up all round it
+      // a young one, with shoots coming up all round it through last year's leaves
+      m.cyl(0, 0, 0, 0.8, 0.7, 0.03, 13, '#b59a58', MAT.bare);
       for (let i = 0; i < 4; i++) clump(m, q, Math.cos(i * 1.6) * 0.3, Math.sin(i * 1.6) * 0.3, 0, 0.44 + q() * 0.1, 5);
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * TAU + q() * 0.4,
@@ -924,7 +924,7 @@ const VARIED: Record<string, Model> = {
     // leaves like plates, flowers as big as a head, and more of them than water
     field(m, ctx, { deep: true, rice: false });
     const { q } = ctx,
-      [a, b] = ctx.v % 2 ? ['#ffffff', '#ffe9f0'] : ['#f0709c', '#ffb3ca'];
+      [a, b] = ['#f0709c', '#ffb3ca'];
     for (let i = 0; i < 17; i++) {
       const t = i * 2.4,
         d = 0.14 * Math.sqrt(i),

@@ -19,6 +19,7 @@ import {
 } from './villagemodels.ts';
 import './villagescenes.ts';
 import './villagevaried.ts';
+import './villagemore.ts';
 import './villagebeside.ts';
 import type { Goer } from './villagemodels.ts';
 import type { Act, Life, Soul } from '../../shared/life.ts';
@@ -113,6 +114,22 @@ export const VREACT: Record<string, [how: string, sound: string, fx: string]> = 
   vbaskets: ['wave', 'creak', 'splash'],
   vcarp: ['none', 'splash', 'splash'],
   vrace: ['wave', 'drum', 'splash'],
+  vwedding: ['hop', 'laugh', 'stars'],
+  vcatchgoat: ['none', 'goat', 'stars'],
+  vturtle: ['hop', 'splash', 'splash'],
+  vflowerbikes: ['lean', 'jingle', 'stars'],
+  vplum: ['lean', 'rustle', 'stars'],
+  vbuckwheat: ['lean', 'rustle', 'snow'],
+  vhillmarket: ['hop', 'chatter', 'stars'],
+  vgongs: ['none', 'gong', 'spark'],
+  vstillyard: ['hop', 'glass', 'smoke'],
+  vskylanterns: ['none', 'chime', 'stars'],
+  vferry: ['wave', 'creak', 'splash'],
+  vduckboat: ['none', 'quack', 'splash'],
+  vlampfishing: ['wave', 'creak', 'splash'],
+  vlanternbridge: ['wave', 'chime', 'stars'],
+  vflowerboat: ['wave', 'chatter', 'splash'],
+  vquanho: ['wave', 'laugh', 'splash'],
   vcourt: ['hop', 'door', 'smoke'],
   vstars: ['wave', 'chime', 'stars'],
   vscarecrow: ['wave', 'rustle', 'splash'],
@@ -157,13 +174,27 @@ export const VINDOORS: Record<string, string[]> = {
     'vteahouse',
     'vcloud',
     'vrong',
+    'vwedding',
   ],
-  market: ['market', 'stalls', 'treelot', 'arcade', 'vmarket', 'vfloating', 'vflowermarket', 'vnightmarket', 'vpho'],
-  fire: ['bonfire', 'tents', 'cookout', 'vbanhchung'],
+  market: [
+    'market',
+    'stalls',
+    'treelot',
+    'arcade',
+    'vmarket',
+    'vfloating',
+    'vflowermarket',
+    'vnightmarket',
+    'vpho',
+    'vhillmarket',
+    'vflowerboat',
+    'vflowerbikes',
+  ],
+  fire: ['bonfire', 'tents', 'cookout', 'vbanhchung', 'vgongs'],
   swing: ['vswing', 'vpots'],
   show: ['vpuppets'],
   temple: ['vpagoda', 'vhilltemple', 'vtower', 'vbell', 'vonepillar'],
-  games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon'],
+  games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon', 'vcatchgoat'],
   craft: [
     'vprints',
     'vscholar',
@@ -175,6 +206,7 @@ export const VINDOORS: Record<string, string[]> = {
     'vbasketry',
     'vweaving',
     'vwrapping',
+    'vstillyard',
   ],
 };
 export const VANSWER: Record<string, string> = {

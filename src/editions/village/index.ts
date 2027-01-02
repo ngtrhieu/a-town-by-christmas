@@ -1,6 +1,7 @@
 // What A Village by Midnight brings to the game. This is the only file of the village that anything outside its folder may ask for.
 import './villagescenes.ts';
 import './villagevaried.ts';
+import './villagemore.ts';
 import { register } from '../../shared/edition.ts';
 import { rng } from '../../shared/grid.ts';
 import { ANSWER, INDOORS, REACT } from '../../shared/life.ts';

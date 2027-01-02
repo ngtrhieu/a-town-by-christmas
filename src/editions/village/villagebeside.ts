@@ -1194,7 +1194,7 @@ const fallen: Border = (m, r, w) => {
     m.gem((r() - 0.5) * w * 1.6, 0.02, -0.05 - r() * 0.4, 0.026, i % 3 ? '#ffb9c8' : '#ffffff', MAT.bare);
 };
 
-const POND = ['vpond', 'vducks', 'vlotus', 'vpuppets', 'vwish', 'vonepillar', 'vstorks'],
+const POND = ['vpond', 'vducks', 'vlotus', 'vpuppets', 'vwish', 'vonepillar', 'vstorks', 'vturtle'],
   FIELD = ['vpaddy', 'vbuffalo', 'vplough'],
   HALL = ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess'],
   HOLY = ['vpagoda', 'vtower', 'vbell'],
@@ -1202,8 +1202,8 @@ const POND = ['vpond', 'vducks', 'vlotus', 'vpuppets', 'vwish', 'vonepillar', 'v
   BUSY = ['vmarket', 'vflowermarket', 'vnightmarket', 'vricepaper'],
   BLOOM = ['vpeach', 'vkumquat', 'vbuds'],
   LIT = ['vlantern', 'vstars', 'vgoat', 'vneu'],
-  CUT = ['vterrace', 'vgolden', 'vtea', 'vnemcon'],
-  HIGH = ['vhillhouse', 'vcloud', 'vrong'],
+  CUT = ['vterrace', 'vgolden', 'vtea', 'vnemcon', 'vbuckwheat'],
+  HIGH = ['vhillhouse', 'vcloud', 'vrong', 'vstillyard', 'vhillmarket'],
   RIVER = [
     '~',
     'vstilts',
@@ -1215,6 +1215,11 @@ const POND = ['vpond', 'vducks', 'vlotus', 'vpuppets', 'vwish', 'vonepillar', 'v
     'vbaskets',
     'vcarp',
     'vrace',
+    'vferry',
+    'vduckboat',
+    'vlampfishing',
+    'vflowerboat',
+    'vquanho',
   ];
 // What is on this side, what is on the other, and what comes of it. Where both would draw it, the one with the lower number does.
 // '' is open ground, and '~' the river with nothing on it.
@@ -1247,7 +1252,7 @@ const MEET: [here: string[], there: string[], what: Border[]][] = [
   [FIELD, FIELD, [streamers]],
   [HIGH, HIGH, [stones]],
   [HIGH, CUT, [rack]],
-  [HIGH, ['vhillwood'], [logs]],
+  [HIGH, ['vhillwood', 'vplum'], [logs]],
   [['vstilts'], ['vstilts', 'vnets', 'vfloating'], [plank]],
   [[''], HOME, [coop]],
   [[''], [...FIELD, 'vducks'], [stack]],

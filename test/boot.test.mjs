@@ -84,11 +84,11 @@ test('with the switch on, a town of Christmas comes without the village, and bot
   assert.ok(!album.nobody);
   const [ours, theirs] = own.$('sections').children;
   assert.match(ours.textContent, /^Christmas \d+\/54$/);
-  assert.equal(theirs.textContent, 'Tết 1/55');
+  assert.equal(theirs.textContent, 'Tết 1/63');
   assert.ok(binder.list.every((w) => w.name && w.hint));
   theirs.click();
   assert.equal(binder.title, 'Stamps');
-  assert.equal(binder.list.length, 55);
+  assert.equal(binder.list.length, 63);
   assert.deepEqual(
     binder.list.filter((w) => w.pic).map((w) => [w.name, w.pic, w.hint]),
     [['Midnight', 'data:tet', '']],

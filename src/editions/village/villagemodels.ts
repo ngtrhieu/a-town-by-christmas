@@ -490,7 +490,8 @@ export function lanes(b: Builder, town: Town) {
     });
     if (ends) b.cyl(pts.at(-1)![0], -0.02, pts.at(-1)![1], 0.47, 0.4, y + 0.02, 14, '#c89f66', MAT.bare);
   };
-  const planks = (pts: V2[]) => {
+  // every other one is painted red, with a lantern at each corner
+  const planks = (pts: V2[], red: boolean) => {
     const L = line(pts),
       n = Math.max(4, Math.round(L.L / 0.15)),
       at = (s: number, o: number, y: number): V3 => {
@@ -509,7 +510,7 @@ export function lanes(b: Builder, town: Town) {
         0.98 + ((i * 0.37) % 0.08),
         0.05,
         (L.L / n) * 0.9,
-        i % 3 ? '#a9793f' : '#8f6434',
+        red ? (i % 3 ? '#b98a5c' : '#a3744a') : i % 3 ? '#a9793f' : '#8f6434',
         MAT.bare,
         0,
         Math.atan2(d[0], d[1]),
@@ -519,9 +520,20 @@ export function lanes(b: Builder, town: Town) {
     for (const o of [-0.5, 0.5])
       for (let i = 0; i <= posts; i++) {
         const s = (i * L.L) / posts;
-        b.bar(at(s, o, -0.65), at(s, o, 0.34), 0.055, CANE, MAT.bare);
+        b.bar(at(s, o, -0.65), at(s, o, red ? 0.42 : 0.34), red ? 0.075 : 0.055, red ? '#a3241c' : CANE, MAT.bare);
+        if (red && (i === 0 || i === posts)) {
+          const [x, , z] = at(s, o, 0);
+          lamp(b, x, 0.56, z, 1);
+        }
         if (i < posts)
-          for (const y of [0.16, 0.31]) b.bar(at(s, o, y), at(((i + 1) * L.L) / posts, o, y), 0.035, BAMBOO, MAT.bare);
+          for (const y of [0.16, 0.31])
+            b.bar(
+              at(s, o, y),
+              at(((i + 1) * L.L) / posts, o, y),
+              red ? 0.045 : 0.035,
+              red ? '#c8342a' : BAMBOO,
+              MAT.bare,
+            );
       }
   };
   // The road leaves between two clumps of bamboo, and whoever is on it is lost to sight there.
@@ -553,7 +565,7 @@ export function lanes(b: Builder, town: Town) {
             n = sideIn(grid[i].poly, s!);
           return [[m[0] - n[0] * 0.36, m[1] - n[1] * 0.36]];
         };
-      if (wet) planks(pts);
+      if (wet) planks(pts, (cells[i]!.v ?? 0) % 2 > 0);
       else lay([...on(p), ...pts, ...on(q)], y + k * 0.003, [ends(p), ends(q)], q === null);
     });
     for (const s of t.sides) {
@@ -1366,8 +1378,16 @@ const VILLAGE: Record<string, Model> = {
     }
     ctx.top = 0.2;
   },
-  vterrace: (m, ctx) => terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
-  vgolden: (m, ctx) => terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
+  // just planted, or flooded from top to bottom and full of sky
+  vterrace: (m, ctx) =>
+    ctx.v % 2
+      ? terraces(m, ctx, ['#b9d86a', '#cfe08a', '#a9cc5c'], 0.82)
+      : terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
+  // ripe, or half of it in already and the next field green behind it
+  vgolden: (m, ctx) =>
+    ctx.v % 2
+      ? terraces(m, ctx, ['#c98a2e', '#e09a24', '#a8b04a', '#d9a63a'], 0)
+      : terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
   vsteps: uphill((m, ctx) => {
     ledge(m, ctx, 0.9, 0.9);
     stairs(m, ctx, 0.46, 16, 0.38, 1.2);
