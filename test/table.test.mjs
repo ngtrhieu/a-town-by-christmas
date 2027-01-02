@@ -1,24 +1,24 @@
-// What lies on the table, and the lessons about it: src/hold.ts, src/collection.ts, src/pictures.ts, src/lessons.ts and src/ears.ts.
-// And src/game.ts, which all of them start from.
+// What lies on the table, and the lessons about it: src/shared/hold.ts, src/shared/collection.ts, src/shared/pictures.ts, src/shared/lessons.ts and src/shared/ears.ts.
+// And src/shared/game.ts, which all of them start from.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { open, play, fire, page, shelf } from '../tools/fake-page.mjs';
-import { LATEST, Town, dream } from '../src/town.ts';
+import { LATEST, Town, dream } from '../src/shared/town.ts';
 
 shelf.set('atbc.album', JSON.stringify({ igloo: 'data:old', nothing: 'data:unknown' }));
 const { $ } = open(),
   { game, world, gfx, view } = await play();
-const { pick, down, opened, setUpHold } = await import('../src/hold.ts'),
-  { album, dates, binder, found, receive, unpack, openBinder } = await import('../src/collection.ts'),
-  { portrait, print, develop, atNight, front } = await import('../src/pictures.ts'),
-  { coach, lessons, offerCard, cardLessons, setUpLessons } = await import('../src/lessons.ts'),
-  { volume, chatter, ears, setUpEars } = await import('../src/ears.ts'),
-  { whose, left, store } = await import('../src/game.ts'),
-  learned = await import('../src/learned.ts'),
-  { eye } = await import('../src/camera.ts');
+const { pick, down, opened, setUpHold } = await import('../src/shared/hold.ts'),
+  { album, dates, binder, found, receive, unpack, openBinder } = await import('../src/shared/collection.ts'),
+  { portrait, print, develop, atNight, front } = await import('../src/shared/pictures.ts'),
+  { coach, lessons, offerCard, cardLessons, setUpLessons } = await import('../src/shared/lessons.ts'),
+  { volume, chatter, ears, setUpEars } = await import('../src/shared/ears.ts'),
+  { whose, left, store } = await import('../src/shared/game.ts'),
+  learned = await import('../src/shared/learned.ts'),
+  { eye } = await import('../src/shared/camera.ts');
 setUpHold();
 setUpLessons();
 setUpEars();
@@ -38,7 +38,10 @@ test.afterEach(() => coach.stop(false));
 test('every part of the game can be loaded first', async () => {
   // they import each other in circles, which is fine for as long as none of them needs another one while it is being read
   const run = promisify(execFile),
-    parts = readdirSync('src').filter((f) => !['main.ts', 'preview.ts'].includes(f));
+    parts = readdirSync('src', { recursive: true }).filter(
+      (f) => f.endsWith('.ts') && !/(^boot|\/main|^shared\/page|^shared\/preview)\.ts$/.test(f),
+    );
+  assert.ok(parts.length > 50);
   await Promise.all(
     parts.map((f) =>
       run(process.execPath, [

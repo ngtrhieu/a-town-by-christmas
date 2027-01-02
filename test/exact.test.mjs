@@ -1,11 +1,11 @@
-// What a link builds depends on the link and on nothing else. Here in Node: that the arithmetic in src/exact.ts is right, and that
+// What a link builds depends on the link and on nothing else. Here in Node: that the arithmetic in src/shared/exact.ts is right, and that
 // it moved nothing. That Chromium gets the same, to the last bit, is for browser/same.spec.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { atan2, cos, hypot, pow, sin } from '../src/exact.ts';
-import { makeGrid, rng } from '../src/grid.ts';
-import { makeLand } from '../src/land.ts';
+import { atan2, cos, hypot, pow, sin } from '../src/shared/exact.ts';
+import { makeGrid, rng } from '../src/shared/grid.ts';
+import { makeLand } from '../src/shared/land.ts';
 import { SEEDS, TIED } from '../tools/sent.mjs';
 
 test('the exact arithmetic gives what Math gives, but for the last digit or two', () => {

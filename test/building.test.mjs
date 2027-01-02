@@ -1,19 +1,20 @@
-// Building, starting over, and the end of it: src/building.ts, src/towns.ts, src/show.ts and src/loop.ts.
+// Building, starting over, and the end of it: src/shared/building.ts, src/shared/towns.ts, src/shared/show.ts and src/shared/loop.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire, page, shelf } from '../tools/fake-page.mjs';
-import { dream, LATEST, Town } from '../src/town.ts';
-import * as song from '../src/song.ts';
+import { dream, LATEST, Town } from '../src/shared/town.ts';
+import * as song from '../src/shared/song.ts';
 
 const { $ } = open(),
   { game, world, view, gfx } = await play();
-const { build, choose, aim, anything, tip, cursor, HINTS, TWICE, setUpBuilding } = await import('../src/building.ts'),
-  { start, resume, keep, begin, setUpTowns } = await import('../src/towns.ts'),
-  { finish, conduct, marvel, setUpShow } = await import('../src/show.ts'),
-  { step, mark, note, coarser, resize, setUpLoop } = await import('../src/loop.ts'),
-  { read, recall, forget } = await import('../src/keep.ts'),
-  { finished } = await import('../src/learned.ts'),
-  building = await import('../src/building.ts');
+const { build, choose, aim, anything, tip, cursor, HINTS, TWICE, setUpBuilding } =
+    await import('../src/shared/building.ts'),
+  { start, resume, keep, begin, setUpTowns } = await import('../src/shared/towns.ts'),
+  { finish, conduct, marvel, setUpShow } = await import('../src/shared/show.ts'),
+  { step, mark, note, coarser, resize, setUpLoop } = await import('../src/shared/loop.ts'),
+  { read, recall, forget } = await import('../src/shared/keep.ts'),
+  { finished } = await import('../src/shared/learned.ts'),
+  building = await import('../src/shared/building.ts');
 setUpLoop();
 setUpBuilding();
 setUpTowns();

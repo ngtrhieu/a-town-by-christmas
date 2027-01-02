@@ -1,9 +1,9 @@
 // Links, names, and everything the game and its people say.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, dream } from '../src/town.ts';
-import { encode, decode, openLink } from '../src/link.ts';
-import { DEFAULT_WAY, ways } from '../src/words.ts';
+import { Town, WONDERS, dream } from '../src/shared/town.ts';
+import { encode, decode, openLink } from '../src/shared/link.ts';
+import { DEFAULT_WAY, ways } from '../src/shared/words.ts';
 import { DROPPED } from '../tools/dropped.mjs';
 
 test('a town, its name and its message survive the link', () => {
@@ -80,7 +80,7 @@ test('the address on the card is yours to write, and the usual one costs the lin
 });
 
 test('a card written in Chinese survives its link, and breaks its lines where Chinese does', async () => {
-  const { wrap, brush } = await import('../src/card.ts'),
+  const { wrap, brush } = await import('../src/shared/card.ts'),
     town = dream(391, 4),
     card = {
       to: '亲爱的妈妈',
@@ -107,11 +107,11 @@ test('a card written in Chinese survives its link, and breaks its lines where Ch
 });
 
 test('everything is said in three languages, and nothing is translated that is no longer said', async () => {
-  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../src/words.ts'),
+  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../src/shared/words.ts'),
     { readFileSync, readdirSync } = await import('node:fs');
   const code = [
-      ...readdirSync('src')
-        .filter((f) => f !== 'words.ts')
+      ...readdirSync('src', { recursive: true })
+        .filter((f) => f.endsWith('.ts') && f !== 'shared/words.ts')
         .map((f) => `src/${f}`),
       'index.html',
     ]
@@ -138,7 +138,7 @@ test('everything is said in three languages, and nothing is translated that is n
 });
 
 test('the dice speak each language, and what they throw fits on the card and in the link', async () => {
-  const { ideas, canned, LANGS } = await import('../src/words.ts');
+  const { ideas, canned, LANGS } = await import('../src/shared/words.ts');
   for (let seed = 0; seed < 40; seed++) {
     const town = dream(seed, 4),
       sets = Object.keys(LANGS).map((l) => [ideas(town, l), ways(town, l)]);
@@ -159,7 +159,7 @@ test('the dice speak each language, and what they throw fits on the card and in 
 });
 
 test('a link says which language to open in', async () => {
-  const { asked, CODES } = await import('../src/words.ts');
+  const { asked, CODES } = await import('../src/shared/words.ts');
   for (const [l, code] of Object.entries(CODES)) assert.equal(asked(`?lang=${code}`), l);
   assert.equal(asked('?lang=vi'), 'vi');
   assert.equal(asked('?a=1&lang=ZH-hans'), 'zh');
@@ -167,7 +167,7 @@ test('a link says which language to open in', async () => {
 });
 
 test('a town can go by a name of your own, in the link and on the card', async () => {
-  const { tidyName } = await import('../src/link.ts');
+  const { tidyName } = await import('../src/shared/link.ts');
   const town = dream(391, 4),
     born = town.name,
     before = encode(town, {});
@@ -196,9 +196,9 @@ test('a town can go by a name of your own, in the link and on the card', async (
 });
 
 test('everybody has something short to say, in every language', async () => {
-  const { QUIPS, quip } = await import('../src/words.ts'),
+  const { QUIPS, quip } = await import('../src/shared/words.ts'),
     { readFileSync } = await import('node:fs'),
-    life = readFileSync('src/life.ts', 'utf8'),
+    life = readFileSync('src/shared/life.ts', 'utf8'),
     does = Object.keys(QUIPS.en).sort();
   for (const l in QUIPS) {
     assert.deepEqual(Object.keys(QUIPS[l]).sort(), does);
@@ -214,7 +214,7 @@ test('everybody has something short to say, in every language', async () => {
 });
 
 test('what floats up after a build is short, in every language', async () => {
-  const { CHEERS, LANGS, WORDS } = await import('../src/words.ts'),
+  const { CHEERS, LANGS, WORDS } = await import('../src/shared/words.ts'),
     words = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   const long = {
     // the number itself is not counted, nor is punctuation

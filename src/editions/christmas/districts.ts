@@ -1,6 +1,6 @@
 // What grows when two of a kind stand side by side. The oldest stays what it is; the others become what
 // goes with it, so that lamps make a park, carousels a fair and clock towers a town hall square.
-import { MAT, mix, trs } from './mesh.ts';
+import { MAT, mix, trs } from '../../shared/mesh.ts';
 import {
   MODELS,
   inset,
@@ -36,11 +36,11 @@ import {
   SNOW,
   STONE,
   BULBS,
-} from './models.ts';
-import { rng } from './grid.ts';
-import type { Rand, V2 } from './grid.ts';
-import type { Builder, Colour, V3 } from './mesh.ts';
-import type { Model } from './models.ts';
+} from '../../shared/models.ts';
+import { rng } from '../../shared/grid.ts';
+import type { Rand, V2 } from '../../shared/grid.ts';
+import type { Builder, Colour, V3 } from '../../shared/mesh.ts';
+import type { Model } from '../../shared/models.ts';
 
 const ring = (n: number, fn: (c: number, s: number, a: number, i: number) => void, spin = 0) => {
   for (let i = 0; i < n; i++) {

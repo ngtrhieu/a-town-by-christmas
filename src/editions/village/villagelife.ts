@@ -1,7 +1,7 @@
 // Who lives in A Village by Midnight, and what they do at which hour. A prototype: see the pull request it came with.
 // The hours are in village.ts. Here each of the things that go on gets its people, its moves and its sounds.
-import { MAT, trs, mul } from './mesh.ts';
-import { rng } from './grid.ts';
+import { MAT, trs, mul } from '../../shared/mesh.ts';
+import { rng } from '../../shared/grid.ts';
 import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
 import {
   buffalo,
@@ -21,9 +21,9 @@ import './villagescenes.ts';
 import './villagevaried.ts';
 import './villagebeside.ts';
 import type { Goer } from './villagemodels.ts';
-import type { Act, Life, Soul } from './life.ts';
-import type { Town } from './town.ts';
-import type { V2 } from './grid.ts';
+import type { Act, Life, Soul } from '../../shared/life.ts';
+import type { Town } from '../../shared/town.ts';
+import type { V2 } from '../../shared/grid.ts';
 
 const TAU = Math.PI * 2,
   SIZE = 1.17,

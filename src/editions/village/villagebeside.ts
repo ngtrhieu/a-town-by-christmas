@@ -1,10 +1,10 @@
 // What the plots of A Village by Midnight do to each other. A prototype: see the pull request it came with.
 // First what a second or third of the same kind turns into beside the first (TOGETHER in village.ts says which), and then what stands on the border of two
 // plots because of what is on either side of it: washing between two houses, steps from a house down to the pond, a scoop between a pond and a paddy.
-import { MAT, mix, trs } from './mesh.ts';
-import { MODELS, inset, TAU, TRIM, WOOD, DARK, GOLD, STONE } from './models.ts';
-import { rng } from './grid.ts';
-import { WATERLINE } from './land.ts';
+import { MAT, mix, trs } from '../../shared/mesh.ts';
+import { MODELS, inset, TAU, TRIM, WOOD, DARK, GOLD, STONE } from '../../shared/models.ts';
+import { rng } from '../../shared/grid.ts';
+import { WATERLINE } from '../../shared/land.ts';
 import {
   across,
   boat,
@@ -30,9 +30,9 @@ import {
 } from './villagemodels.ts';
 import { bike, stool, thatch } from './villagevaried.ts';
 import { VHOMES } from './village.ts';
-import type { Builder, Colour, V3 } from './mesh.ts';
-import type { Ctx, Model } from './models.ts';
-import type { Rand } from './grid.ts';
+import type { Builder, Colour, V3 } from '../../shared/mesh.ts';
+import type { Ctx, Model } from '../../shared/models.ts';
+import type { Rand } from '../../shared/grid.ts';
 
 const WATER = WATERLINE / 1.17,
   GREEN = '#4c8a3c';

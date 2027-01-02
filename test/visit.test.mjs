@@ -1,12 +1,12 @@
-// One visit after another, as src/main.ts opens them: a link that arrives, one that did not come through, your own town that comes back,
+// One visit after another, as src/shared/page.ts opens them: a link that arrives, one that did not come through, your own town that comes back,
 // and what happens where something is blocked or missing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { visit, knowing, key, begin, finished, putDown } from '../tools/visit.mjs';
 import { fire, page, shelf } from '../tools/fake-page.mjs';
 import { DROPPED } from '../tools/dropped.mjs';
-import { encode } from '../src/link.ts';
-import { dream, LATEST, Town } from '../src/town.ts';
+import { encode } from '../src/shared/link.ts';
+import { dream, LATEST, Town } from '../src/shared/town.ts';
 
 const CARD = { to: 'Mum', from: 'Sam', msg: 'Hello' },
   THEIRS = encode(dream(7, LATEST), CARD),

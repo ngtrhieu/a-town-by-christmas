@@ -5,7 +5,6 @@ import { grounds } from './fun.ts';
 import { rise } from './rail.ts';
 import { MODELS, edge as sideOf, conifer, person, penguin, deer, sleigh } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
-import './districts.ts';
 import { guest, village, welcome } from './guest.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';

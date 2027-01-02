@@ -1,15 +1,15 @@
 // A Village by Midnight is not finished. Players must not meet any of it, whatever they type or open, and whoever tests the game reaches it
-// through one button on a Vercel preview (src/edition.ts). What the village itself is like: test/village.test.mjs.
+// through one button on a Vercel preview (src/shared/trying.ts). What the village itself is like: test/village.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { visit, knowing, key, begin } from '../tools/visit.mjs';
 import { fire, page, shelf } from '../tools/fake-page.mjs';
-import { encode } from '../src/link.ts';
-import { dream, LATEST, VILLAGE } from '../src/town.ts';
-import { VWONDERS } from '../src/village.ts';
-import { invite } from '../src/guest.ts';
+import { encode } from '../src/shared/link.ts';
+import { dream, LATEST, VILLAGE } from '../src/shared/town.ts';
+import { VWONDERS } from '../src/editions/village/village.ts';
+import { invite } from '../src/shared/guest.ts';
 
 await invite(); // for the towns made here; whether a visit asks for it by itself: test/guest.test.mjs
 

@@ -4,14 +4,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Town, WONDERS } from '../src/town.ts';
-import { isUp } from '../src/rail.ts';
-import { encode, decode } from '../src/link.ts';
-import { asked } from '../src/words.ts';
+import { Town, WONDERS } from '../src/shared/town.ts';
+import { isUp } from '../src/shared/rail.ts';
+import { encode, decode } from '../src/shared/link.ts';
+import { asked } from '../src/shared/words.ts';
 import { SENT, opens } from '../tools/sent.mjs';
 
 const digest = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
-const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own); // as src/main.ts opens a gift
+const revive = (g) => new Town(g.seed, g.taps, g.edition, g.called, g.own); // as src/shared/page.ts opens a gift
 
 const BORN = 'Glowbury'; // what the town with a name of its own was called before
 const EVERY =

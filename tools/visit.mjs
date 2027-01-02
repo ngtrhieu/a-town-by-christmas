@@ -1,14 +1,14 @@
-// The whole page, opened as a player opens it: src/main.ts itself, on the stand-in of tools/fake-page.mjs. Every visit gets a
+// The whole page, opened as a player opens it: src/boot.ts itself, and the edition it puts on the page, on the stand-in of tools/fake-page.mjs. Every visit gets a
 // fresh copy of the game, and finds what the one before left in `shelf` (localStorage), so a second visit is a reload.
 // The clock is the test's own: `wait(ms)` moves it, and then comes a frame; until the first `wait` there has been none. Nothing is really drawn, so this says nothing about how anything looks.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { open, page, shelf, sights, fire, nextFrame } from './fake-page.mjs';
-import { encode } from '../src/link.ts';
-import { dream, LATEST } from '../src/town.ts';
+import { encode } from '../src/shared/link.ts';
+import { dream, LATEST } from '../src/shared/town.ts';
 
 // The land and everything on it: it remembers nothing of a visit, and is slow to read and warm up again for every one.
-const SHARED = /\/(grid|land|rail|town|mesh|models|outdoors|districts|fun|life|guest|village\w*)\.ts$/;
+const SHARED = /\/(grid|land|rail|town|mesh|models|outdoors|districts|index|fun|life|guest|village\w*)\.ts$/;
 registerHooks({
   // whatever a visit's copy of a module imports belongs to the same visit
   resolve(name, context, next) {
@@ -39,13 +39,17 @@ export async function visit(t, { hash = '', lang = 'en', before, ...size } = {})
   location.reload = () => location.reloads++;
   before?.();
   const mine = ++visits,
-    part = (name) => import(`../src/${name}.ts?visit=${mine}`);
-  await part('main');
+    load = (path) => import(`../src/${path}.ts?visit=${mine}`),
+    part = (name) => load(`shared/${name}`);
+  await load('boot');
+  const entry = document.head.querySelector('script').src;
+  await load(entry.replace(/^js\/|\.js$/g, '')); // what a browser does with it
   await settled();
   const { game } = await part('game');
   return {
     $,
     game,
+    entry, // which edition it was opened with
     part,
     async wait(ms) {
       t.mock.timers.tick(ms);

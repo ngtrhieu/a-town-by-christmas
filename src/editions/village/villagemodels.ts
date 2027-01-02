@@ -1,6 +1,6 @@
 // What stands in A Village by Midnight. A prototype: see the pull request it came with.
 // Houses with curved tiles, bamboo, peach trees and paddies, out of the same few shapes as the town. Each draws around its own origin, on y = 0.
-import { MAT, mix, trs } from './mesh.ts';
+import { MAT, mix, trs } from '../../shared/mesh.ts';
 import {
   MODELS,
   inset,
@@ -17,16 +17,16 @@ import {
   DARK,
   GOLD,
   STONE,
-} from './models.ts';
-import { along, aside } from './outdoors.ts';
-import { rng } from './grid.ts';
-import { line, sideIn, sideMid, WATERLINE } from './land.ts';
-import { PORTAL } from './rail.ts';
+} from '../../shared/models.ts';
+import { along, aside } from '../../shared/outdoors.ts';
+import { rng } from '../../shared/grid.ts';
+import { line, sideIn, sideMid, WATERLINE } from '../../shared/land.ts';
+import { PORTAL } from '../../shared/rail.ts';
 import { FIELDS } from './village.ts';
-import type { Rand, V2 } from './grid.ts';
-import type { Builder, Colour, V3 } from './mesh.ts';
-import type { Ctx, Model } from './models.ts';
-import type { Town } from './town.ts';
+import type { Rand, V2 } from '../../shared/grid.ts';
+import type { Builder, Colour, V3 } from '../../shared/mesh.ts';
+import type { Ctx, Model } from '../../shared/models.ts';
+import type { Town } from '../../shared/town.ts';
 
 export const TILE = '#a5492f',
   RED = '#c8281e',

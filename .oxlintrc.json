@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "categories": { "correctness": "error" },
-  "jsPlugins": ["./tools/lint-exact.mjs"],
+  "jsPlugins": ["./tools/lint-exact.mjs", "./tools/lint-editions.mjs"],
   "ignorePatterns": ["_site/", "playwright-report/", "test-results/"],
   "rules": {
     // A callback may name what it is given and does not use. For a variable, make sure that it does not draw from a
@@ -17,8 +17,19 @@
   },
   "overrides": [
     {
-      // What a link builds may not depend on the browser, so Math.sin, Math.hypot, ** and the like are refused here: see src/exact.ts.
-      "files": ["src/exact.ts", "src/grid.ts", "src/land.ts", "src/town.ts", "src/rail.ts"],
+      // Each edition keeps to its own folder, and what they share knows none of them: see tools/lint-editions.mjs.
+      "files": ["src/**/*.ts"],
+      "rules": { "editions/apart": "error" }
+    },
+    {
+      // What a link builds may not depend on the browser, so Math.sin, Math.hypot, ** and the like are refused here: see src/shared/exact.ts.
+      "files": [
+        "src/shared/exact.ts",
+        "src/shared/grid.ts",
+        "src/shared/land.ts",
+        "src/shared/town.ts",
+        "src/shared/rail.ts"
+      ],
       "rules": { "town/same": "error" }
     }
   ]

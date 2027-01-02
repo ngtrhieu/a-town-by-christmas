@@ -84,7 +84,7 @@ export const store = {
   },
 };
 
-// The globe itself: main.ts puts it here once, before anything else happens.
+// The globe itself: page.ts puts it here once, before anything else happens.
 export let gfx: Renderer, world: World;
 export function stand(renderer: Renderer, globe: World) {
   gfx = renderer;
@@ -121,7 +121,7 @@ interface Game {
   told: string; // who has said that there are two builds a day
   cheered: CheerMemo;
 }
-let town: Town = undefined!; // main.ts puts one on the stand before the first frame
+let town: Town = undefined!; // page.ts puts one on the stand before the first frame
 // The page, its words and its music are those of whatever edition the town on the stand belongs to.
 export const turned: { then: (() => void) | null } = { then: null }; // what is drawn rather than written, in language.ts
 export function stage(next: Town) {
@@ -142,7 +142,7 @@ export const game: Game = {
     stage(next);
   },
   mat: 0,
-  gift: null, // main.ts opens the link, once it has what a village needs
+  gift: null, // page.ts opens the link, once it has what a village needs
   lost: false,
   sent: null,
   cam: null,
