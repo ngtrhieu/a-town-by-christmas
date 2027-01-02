@@ -52,36 +52,37 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
     vcourt: ['vdinh', 'vgarden', 'vmarket', 'vred', 'station'],
     vdinh: [YARD, 'vbanyan', 'vwrestle', 'vstage', 'vchess'],
     vbanyan: [YARD, ROOTS, 'vwrestle', 'vstage', 'vchess'],
-    vgarden: [YARD, 'vsilk', 'vmarket', 'vred', AROUND],
+    vgarden: ['vwedding', 'vsilk', 'vmarket', 'vred', AROUND],
     vmarket: ['vprints', 'vflowermarket', 'vricepaper', 'vnightmarket', AROUND],
-    vred: ['vprints', 'vscholar', 'vmarket', BRIGHT, AROUND],
+    vred: ['vprints', 'vscholar', 'vmarket', 'vwedding', AROUND],
     vbamboo: ['vteahouse', 'vpeach', 'vbuffalo', 'vneu', 'vavenue'],
     vteahouse: [YARD, 'vgarden', 'vricepaper', 'vbaichoi', 'station'],
     vpeach: ['vgarden', 'vkumquat', 'vflowermarket', 'vbuds', 'vavenue'],
-    vkumquat: ['vgarden', ROOTS, 'vflowermarket', 'vbuds', AROUND],
+    vkumquat: ['vwedding', ROOTS, 'vflowermarket', 'vbuds', AROUND],
     vbuds: ['vscholar', ROOTS, ROOTS, BRIGHT, AROUND],
     vbuffalo: [ROOTS, ROOTS, 'vplough', ROOTS, 'vavenue'],
     vneu: ['vlion', 'vincense', 'vbanhchung', BRIGHT, AROUND],
     vpaddy: ['vducks', 'vlotus', 'vpond', 'vpuppets', 'vcauseway'],
     vpond: ['vkiln', 'vlotus', 'vwell', 'vwish', SINK],
     vducks: ['vkiln', 'vstorks', 'vwell', 'vpuppets', SINK],
-    vlotus: ['vonepillar', 'vstorks', WET, 'vwish', SINK],
-    vpuppets: ['vstage', 'vlotus', WET, 'vwish', SINK],
+    vlotus: ['vonepillar', 'vstorks', 'vturtle', 'vwish', SINK],
+    vpuppets: ['vstage', 'vlotus', 'vturtle', 'vwish', SINK],
     vwish: ['vonepillar', WET, WET, BRIGHT, SINK],
     vwell: ['vteahouse', 'vgarden', WET, 'vwish', AROUND],
     vlantern: ['vpagoda', 'vneu', 'vbanhchung', 'vstars', 'vlightroad'],
     vstars: ['vpagoda', 'vneu', 'vbanhchung', 'vgoat', 'vlightroad'],
-    vgoat: ['vlion', BRIGHT, 'vbanhchung', 'vdragon', AROUND],
+    vgoat: ['vlion', 'vcatchgoat', 'vbanhchung', 'vdragon', AROUND],
     vpagoda: ['vtower', YARD, 'vonepillar', 'vbell', AROUND],
     vbanhchung: ['vkiln', BRIGHT, 'vricepaper', BRIGHT, AROUND],
     rail: ['station', 'vavenue', 'vcauseway', 'vlightroad', 'vgate'],
-    station: [ROADSIDE, ROADSIDE, 'vpho', 'vlightroad', 'vbus'],
-    vavenue: ['station', ROADSIDE, 'vcauseway', 'vlightroad', 'vgate'],
-    vcauseway: ['station', ROADSIDE, ROADSIDE, 'vlightroad', SINK],
-    vlightroad: [ROADSIDE, ROADSIDE, ROADSIDE, BRIGHT, 'vgate'],
+    station: [ROADSIDE, 'vflowerbikes', 'vpho', 'vpho', 'vbus'],
+    vavenue: ['station', 'vflowerbikes', 'vcauseway', 'vlightroad', 'vgate'],
+    vcauseway: ['vpho', 'vflowerbikes', ROADSIDE, 'vlightroad', SINK],
+    vlightroad: ['vpho', 'vflowerbikes', ROADSIDE, BRIGHT, 'vgate'],
     vgate: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
     vpho: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
     vbus: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
+    vflowerbikes: [ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE, ROADSIDE],
     vwrestle: [YARD, YARD, YARD, YARD, AROUND],
     vstage: [YARD, YARD, YARD, YARD, AROUND],
     vchess: [YARD, YARD, YARD, YARD, AROUND],
@@ -96,38 +97,53 @@ export const MIXES: Record<Ground, Record<string, Row>> = {
     vkiln: [YARD, YARD, YARD, YARD, AROUND],
     vtower: [YARD, YARD, YARD, YARD, AROUND],
     vbell: [YARD, YARD, YARD, YARD, AROUND],
+    vwedding: [YARD, YARD, YARD, YARD, AROUND],
+    vcatchgoat: [YARD, YARD, YARD, YARD, AROUND],
     vplough: [ROOTS, ROOTS, ROOTS, ROOTS, AROUND],
     vlion: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
     vdragon: [BRIGHT, BRIGHT, BRIGHT, BRIGHT, AROUND],
     vonepillar: [WET, WET, WET, WET, SINK],
     vstorks: [WET, WET, WET, WET, SINK],
+    vturtle: [WET, WET, WET, WET, SINK],
   },
   peak: {
     '': ['vhillhouse', 'vhillwood', 'vterrace', 'vsteps', CLIMB],
-    vhillhouse: ['vcloud', 'vtea', 'vtea', 'vhilltemple', CLIMB],
-    vhillwood: ['vrong', HILL, 'vterrace', 'vsteps', CLIMB],
-    vterrace: ['vtea', 'vtea', 'vgolden', 'vnemcon', CLIMB],
-    vsteps: ['vhilltemple', HILL, 'vterrace', 'vhilltemple', CLIMB],
-    vgolden: ['vcloud', 'vtea', HILL, 'vnemcon', CLIMB],
-    vtea: ['vcloud', HILL, HILL, HILL, CLIMB],
-    vhilltemple: [HILL, HILL, HILL, HILL, CLIMB],
-    vcloud: [HILL, HILL, HILL, HILL, CLIMB],
-    vrong: [HILL, HILL, HILL, HILL, CLIMB],
-    vnemcon: [HILL, HILL, HILL, HILL, CLIMB],
+    vhillhouse: ['vcloud', 'vtea', 'vstillyard', 'vhilltemple', CLIMB],
+    vhillwood: ['vrong', 'vplum', 'vbuckwheat', 'vgongs', CLIMB],
+    vterrace: ['vhillmarket', 'vtea', 'vgolden', 'vnemcon', CLIMB],
+    vsteps: ['vhilltemple', 'vplum', 'vbuckwheat', 'vskylanterns', CLIMB],
+    vgolden: ['vhillmarket', HILL, 'vstillyard', 'vnemcon', CLIMB],
+    vtea: ['vcloud', 'vplum', 'vbuckwheat', HILL, CLIMB],
+    vbuckwheat: ['vhillmarket', HILL, HILL, 'vnemcon', CLIMB],
+    vplum: ['vcloud', HILL, HILL, 'vskylanterns', CLIMB],
+    vhillmarket: ['vcloud', HILL, 'vstillyard', 'vgongs', CLIMB],
+    vcloud: [HILL, HILL, 'vstillyard', 'vskylanterns', CLIMB],
+    vrong: [HILL, HILL, 'vstillyard', 'vgongs', CLIMB],
+    vhilltemple: [HILL, 'vplum', HILL, 'vskylanterns', CLIMB],
+    vnemcon: [HILL, HILL, HILL, 'vgongs', CLIMB],
+    vstillyard: [HILL, HILL, HILL, 'vgongs', CLIMB],
+    vgongs: [HILL, HILL, HILL, HILL, CLIMB],
+    vskylanterns: [HILL, HILL, HILL, HILL, CLIMB],
   },
   river: {
     '': ['vstilts', 'vbamboobridge', 'vnets', 'vriverlanterns', 'trestle'],
-    vstilts: ['vfloating', 'vbaskets', 'vfloating', 'vdragonboat', SPAN],
-    vbamboobridge: ['vtiledbridge', 'vmonkeybridge', 'vwaterwheel', 'vtiledbridge', SPAN],
-    vnets: ['vfloating', 'vbaskets', 'vfloating', 'vriverlanterns', SPAN],
-    vriverlanterns: ['vdragonboat', RIVER, 'vcarp', 'vdragonboat', SPAN],
-    vfloating: [RIVER, 'vbaskets', RIVER, RIVER, SPAN],
-    vtiledbridge: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vstilts: ['vferry', 'vbaskets', 'vfloating', 'vlampfishing', SPAN],
+    vbamboobridge: ['vtiledbridge', 'vmonkeybridge', 'vwaterwheel', 'vlanternbridge', SPAN],
+    vnets: ['vfloating', 'vbaskets', 'vduckboat', 'vlampfishing', SPAN],
+    vriverlanterns: ['vquanho', 'vflowerboat', 'vcarp', 'vdragonboat', SPAN],
+    vferry: ['vfloating', 'vflowerboat', 'vduckboat', 'vquanho', SPAN],
+    vduckboat: ['vfloating', RIVER, RIVER, 'vlampfishing', SPAN],
+    vbaskets: ['vfloating', RIVER, RIVER, 'vlampfishing', SPAN],
+    vfloating: [RIVER, 'vflowerboat', RIVER, 'vquanho', SPAN],
+    vlampfishing: [RIVER, RIVER, 'vcarp', RIVER, SPAN],
+    vmonkeybridge: ['vtiledbridge', RIVER, 'vwaterwheel', 'vlanternbridge', SPAN],
+    vwaterwheel: ['vtiledbridge', RIVER, RIVER, RIVER, SPAN],
+    vtiledbridge: [RIVER, RIVER, RIVER, 'vlanternbridge', SPAN],
+    vflowerboat: [RIVER, RIVER, RIVER, 'vdragonboat', SPAN],
+    vquanho: [RIVER, RIVER, RIVER, 'vdragonboat', SPAN],
+    vcarp: [RIVER, RIVER, RIVER, 'vdragonboat', SPAN],
     vdragonboat: [RIVER, RIVER, RIVER, 'vrace', SPAN],
-    vmonkeybridge: [RIVER, RIVER, RIVER, RIVER, SPAN],
-    vwaterwheel: [RIVER, RIVER, RIVER, RIVER, SPAN],
-    vbaskets: [RIVER, RIVER, RIVER, RIVER, SPAN],
-    vcarp: [RIVER, RIVER, RIVER, RIVER, SPAN],
+    vlanternbridge: [RIVER, RIVER, RIVER, RIVER, SPAN],
     vrace: [RIVER, RIVER, RIVER, RIVER, SPAN],
     trestle: [TRACK, TRACK, TRACK, TRACK, TRACK],
   },
@@ -137,6 +153,7 @@ export const ROADS = new Set([
   'station',
   'vpho',
   'vbus',
+  'vflowerbikes',
   'vavenue',
   'vcauseway',
   'vlightroad',
@@ -160,11 +177,25 @@ export const VHOMES = [
   'vsilk',
   'vcloud',
   'vrong',
+  'vwedding',
 ];
 // Where somebody gets down who has come home by road.
 export const STOPS = new Set(['station', 'vpho', 'vbus']);
-export const VWATER = ['vpaddy', 'vpond', 'vlotus', 'vducks', 'vpuppets', 'vwish', 'vwell', 'vonepillar', 'vstorks'];
+export const VWATER = [
+  'vpaddy',
+  'vpond',
+  'vlotus',
+  'vducks',
+  'vpuppets',
+  'vwish',
+  'vwell',
+  'vonepillar',
+  'vstorks',
+  'vturtle',
+];
 export const STEPPED = new Set(['vterrace', 'vgolden']);
+// What stands on the hill and has a door to go to. Rice has none, and neither have the woods.
+const stands = (c: Cell | null) => !!c && !STEPPED.has(c.kind) && c.kind !== 'vhillwood';
 // Rice on the hill is cut into it, a patch here and a patch there. This says how far inside its patch a place is, and 0 is anywhere else: on the outside the hill is as
 // it always was. Plots of the same rice next door to each other are one patch.
 export function patches({ grid, cells, land }: Town) {
@@ -268,6 +299,14 @@ const RIDDLES: Record<string, string> = {
   vbaskets: 'Nets in the river, and bamboo to weave. The boats come out round.',
   vcarp: 'Lights on the river, then something from the paddy to let go.',
   vrace: 'Light upon light upon light on the river, until the boats start to race.',
+  vwedding: 'Red doors, and one more lantern. Tonight somebody is getting married.',
+  vcatchgoat: 'Three lanterns make a goat. Give it a tree to hide behind, and try to catch it with your eyes shut.',
+  vflowerbikes: 'Trees beside the road, then more trees, until somebody has to take the flowers home by bicycle.',
+  vplum: 'Tree upon tree on the hill, until the whole slope turns white.',
+  vhillmarket: 'Give the rice on the hill a house, and people walk half the night to come and buy.',
+  vgongs: 'Take a light into the trees on the hill, and wait for the gongs.',
+  vflowerboat: 'Lights on the river, then a tree. The flowers for the New Year come by water.',
+  vquanho: 'Lights on the river, then somebody’s house, and a song goes back and forth across the water.',
   vmidnight: 'Be there when the last hour is over.',
 };
 export const VWONDERS: Wonder[] = about.stamps.map(([id, name]) => ({ id, name, hint: RIDDLES[id] }));
@@ -294,24 +333,44 @@ export const TOGETHER: Record<string, string[]> = {
 
 // How the road lies in each plot. It never has to lead anywhere: it joins the road next door if there is one, turns in at somebody's gate, a market or a
 // field if there is one of those, and otherwise just goes across and peters out in the grass.
-const GATES = new Set([
-  ...VHOMES,
-  'vpagoda',
-  'vwell',
-  'vbanhchung',
-  'vgoat',
-  'vbuffalo',
-  'vpaddy',
-  'vducks',
-  'vflowermarket',
-  'vnightmarket',
-  'vplough',
-  'vbell',
-  'vtower',
+// It never leaves the village: on the edge it bends round instead. At the foot of the hill it turns in, and steps go on up from there, above all to
+// whatever has been built; a road that only passes by gets a turning to it.
+const DOORS = new Set([
+  ...[
+    'vhouse',
+    'vcourt',
+    'vred',
+    'vgarden',
+    'vteahouse',
+    'vmarket',
+    'vdinh',
+    'vbanyan',
+    'vpagoda',
+    'vwell',
+    'vbanhchung',
+  ],
+  ...[
+    'vpuppets',
+    'vgoat',
+    'vcatchgoat',
+    'vstars',
+    'vwedding',
+    'vbaichoi',
+    'vbell',
+    'vchess',
+    'vflowermarket',
+    'vincense',
+  ],
+  ...['vkiln', 'vlion', 'vnightmarket', 'vonepillar', 'vprints', 'vricepaper', 'vscholar', 'vsilk', 'vstage', 'vtower'],
+  ...['vwrestle', 'vducks'],
 ]);
+const GATES = new Set([...DOORS, 'vbuffalo', 'vpaddy', 'vplough']); // Road with nothing beside it but trees or lanterns, and so with room for a turning.
+const PLAIN = new Set(['rail', 'vavenue', 'vlightroad']);
 export function roads(town: Town): Track {
   const { grid, cells, land } = town,
     out: Track = new Map(),
+    all = new Map<number, number[]>(),
+    climbed = new Set<number>(), // one way up to each plot of the hill
     banks = (i: number) => [0, 1, 2, 3].filter((s) => !land.river?.sides.get(i)?.includes(s)),
     open = (i: number, s: number) => land.kind[i] !== 'river' || banks(i).includes(s);
   cells.forEach((c, i) => {
@@ -323,14 +382,40 @@ export function roads(town: Town): Track {
     else {
       const gates = of((j) => GATES.has(cells[j]?.kind ?? '')),
         level = of((j) => !cells[j] && land.kind[j] === 'flat'),
+        // one way up the hill from here is enough, and rather to something than to nothing
+        hill = (s: number) => {
+          const j = near[s];
+          if (j < 0 || land.kind[j] !== 'peak') return 0;
+          if (climbed.has(j) || (j === land.source && !cells[j]) || sides.some((t) => land.kind[near[t]] === 'peak'))
+            return -5;
+          return stands(cells[j]) ? 4 : 3;
+        },
         like = (s: number) =>
+          hill(s) +
           (gates.includes(s) ? 2 : 0) +
           (level.includes(s) ? 1 : 0) +
-          (sides.length && (s - sides[0]) % 2 === 0 ? 1.5 : 0);
+          (sides.length && (s - sides[0]) % 2 === 0 ? 1.5 : 0) -
+          (near[s] < 0 ? 9 : 0);
       while (sides.length < 2)
         sides.push([0, 1, 2, 3].filter((s) => !sides.includes(s)).sort((a, b) => like(b) - like(a) || a - b)[0]);
       sides.sort((a, b) => a - b);
     }
+    for (const s of sides) if (land.kind[near[s]] === 'peak') climbed.add(near[s]);
+    all.set(i, sides);
+  });
+  for (const j of land.peaks) {
+    if (!stands(cells[j])) continue;
+    const by = grid[j].near.flatMap((i) => (all.has(i) && land.kind[i] === 'flat' ? [i] : [])).sort((a, b) => a - b),
+      to = (i: number) => grid[i].near.indexOf(j);
+    if (by.some((i) => all.get(i)!.includes(to(i)))) continue;
+    const i = by.find((i) => all.get(i)!.length === 2 && PLAIN.has(cells[i]!.kind));
+    if (i !== undefined)
+      all.set(
+        i,
+        [...all.get(i)!, to(i)].sort((a, b) => a - b),
+      );
+  }
+  all.forEach((sides, i) => {
     const [a, b, d, e] = sides,
       across = sides.find((s) => sides.includes((s + 2) % 4)) ?? a;
     out.set(i, {
@@ -350,6 +435,102 @@ export function roads(town: Town): Track {
               ],
     });
   });
+  return out;
+}
+// Where the roads go. Every end of one arrives at something: more road, somebody's door, the top of a path up the hill, or else a small place of its own.
+export type Place =
+  | 'altar'
+  | 'well'
+  | 'rest'
+  | 'banyan' // wherever there is nothing else
+  | 'landing' // at the river
+  | 'washing' // at a pond
+  | 'hut'
+  | 'drying' // at a field
+  | 'shrine'
+  | 'lookout'
+  | 'spring'; // up on the hill
+export interface Arrivals {
+  doors: Map<number, { road: number; side: number }>; // which side of a building its door is on, and the road that it looks out on
+  climbs: { road: number; side: number; way: number[]; goal: number; top: Place | null }[]; // over which plots, to which one
+  ends: { road: number; side: number; place: Place }[];
+}
+const known = new WeakMap<Survey, Arrivals>();
+export function arrivals(town: Town): Arrivals {
+  const was = known.get(town.look);
+  if (was) return was;
+  const { grid, cells, land } = town,
+    { track } = town.look,
+    kind = (i: number) => (i < 0 ? '' : (cells[i]?.kind ?? '')),
+    back = (i: number, j: number) => grid[j].near.indexOf(i),
+    banks = (i: number, s: number) => land.kind[i] !== 'river' || track.get(i)!.sides.includes(s),
+    out: Arrivals = { doors: new Map(), climbs: [], ends: [] },
+    water = new Set(VWATER);
+  cells.forEach((c, j) => {
+    if (!c || land.kind[j] !== 'flat' || !DOORS.has(c.kind)) return;
+    const { near } = grid[j];
+    if (water.has(c.kind) && near.some((k) => water.has(kind(k)))) return; // it looks out over the water
+    const by = [0, 1, 2, 3].filter((s) => near[s] >= 0 && track.has(near[s]) && banks(near[s], back(j, near[s]))),
+      side = by.find((s) => track.get(near[s])!.sides.includes(back(j, near[s]))) ?? by[0];
+    if (side !== undefined) out.doors.set(j, { road: near[side], side });
+  });
+  const left: { road: number; side: number; n: number }[] = [],
+    up: typeof left = [],
+    used = new Set<number>();
+  for (const [road, { sides }] of track)
+    sides.forEach((side, n) => {
+      const j = grid[road].near[side];
+      if (j >= 0 && track.get(j)?.sides.includes(back(road, j))) return;
+      if (out.doors.get(j)?.road === road) return;
+      if (j < 0 || land.kind[j] !== 'peak') left.push({ road, side, n });
+      else if (stands(cells[j]) && !used.has(j)) {
+        used.add(j);
+        out.climbs.push({ road, side, way: [], goal: j, top: null });
+      } else up.push({ road, side, n });
+    });
+  for (const { road, side, n } of up) {
+    const j = grid[road].near[side];
+    if (cells[j] || used.has(j) || j === land.source) {
+      left.push({ road, side, n });
+      continue;
+    }
+    // over empty plots to the nearest thing that no other path goes to, but not over the crag or through the spring
+    const from = new Map([[j, -1]]);
+    let goal = -1;
+    for (const [p] of from) {
+      if (goal >= 0) break;
+      if (p === land.peaks[0]) continue;
+      for (const q of grid[p].near) {
+        if (q < 0 || land.kind[q] !== 'peak' || from.has(q) || used.has(q)) continue;
+        if (!stands(cells[q]) && (cells[q] || q === land.source || q === land.peaks[0])) continue;
+        from.set(q, p);
+        if (stands(cells[q])) {
+          goal = q;
+          break;
+        }
+      }
+    }
+    const way: number[] = [];
+    for (let p = goal < 0 ? j : from.get(goal)!; p >= 0; p = from.get(p)!) way.unshift(p);
+    for (const p of [...way, goal]) used.add(p);
+    const tops: Place[] = ['shrine', 'lookout', 'spring'];
+    out.climbs.push({ road, side, way, goal, top: goal < 0 ? tops[(cells[road]!.v ?? 0) % 3] : null });
+  }
+  for (const { road, side, n } of left) {
+    const j = grid[road].near[side],
+      k = (cells[road]!.v ?? 0) * 2 + n;
+    // on the far side of a bridge there is only room where nothing stands
+    if (land.kind[road] === 'river' && j >= 0 && (cells[j] || land.kind[j] !== 'flat')) continue;
+    const some: Place[] = FIELDS.has(kind(j))
+      ? ['hut', 'drying']
+      : water.has(kind(j))
+        ? ['washing']
+        : j >= 0 && land.kind[j] === 'river'
+          ? ['landing']
+          : ['altar', 'well', 'rest', 'banyan'];
+    out.ends.push({ road, side, place: some[k % some.length] });
+  }
+  known.set(town.look, out);
   return out;
 }
 // The longest walk there is along each stretch of road, for whoever is out on it.
@@ -513,6 +694,18 @@ const SOULS: Record<string, number> = {
   vnemcon: 3,
   vbaskets: 3,
   vrace: 8,
+  vwedding: 8,
+  vcatchgoat: 5,
+  vflowerbikes: 2,
+  vhillmarket: 6,
+  vgongs: 6,
+  vstillyard: 2,
+  vskylanterns: 3,
+  vferry: 3,
+  vduckboat: 1,
+  vlampfishing: 2,
+  vflowerboat: 3,
+  vquanho: 5,
 };
 export const population = (town: Town) => town.cells.reduce((s, c) => s + (c ? (SOULS[c.kind] ?? 0) : 0), 0);
 

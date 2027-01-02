@@ -118,6 +118,7 @@ export interface Scene {
   car?(i: number, express: boolean): [key: string, draw: (b: Builder) => void]; // the engine, and then what it pulls
   grounds(town: Town, was: Grounds | null, lanes: V2[]): Grounds; // open plots that are played on
   woods: boolean; // whether the forest creeps in on plots that stay empty
+  aim?(town: Town, plot: number): V2 | null; // what a thing on the hill looks towards, when it is not simply the valley
   runs?(town: Town): V2[][]; // ways down the mountain that have to stay clear
   others?(world: World, town: Town): Actor[]; // who is about and is not a person in the street
   trail?(world: World): void; // what one of them leaves in the air, at every step

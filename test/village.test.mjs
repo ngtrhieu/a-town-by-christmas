@@ -17,6 +17,8 @@ import {
   hourOf,
   call,
   nameOf,
+  why,
+  arrivals,
 } from '../src/editions/village/village.ts';
 import { VHINTS, VILLAGE_VOICE } from '../src/editions/village/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/shared/link.ts';
@@ -25,9 +27,11 @@ import { ways, ideas } from '../src/shared/words.ts';
 import * as song from '../src/shared/song.ts';
 import { MODELS } from '../src/shared/models.ts';
 import { meeting } from '../src/editions/village/villagebeside.ts';
-import '../src/editions/village/villagemodels.ts';
-import { Builder, MAT } from '../src/shared/mesh.ts';
+import { lanes, ledge } from '../src/editions/village/villagemodels.ts';
+import { ways as drawWays } from '../src/editions/village/villageroads.ts';
+import { Builder, MAT, rgb } from '../src/shared/mesh.ts';
 import { rng } from '../src/shared/grid.ts';
+import { sideMid } from '../src/shared/land.ts';
 import { about } from '../src/editions/village/about.ts';
 import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
@@ -149,6 +153,9 @@ const RIDDLES = {
   vdragon: [[LANTERN, LANTERN, LANTERN, LANTERN]],
   vpho: [[ROAD, HOUSE, PADDY]],
   vbus: [[ROAD, HOUSE, ROAD]],
+  vwedding: [[HOUSE, LANTERN, LANTERN]],
+  vcatchgoat: [[LANTERN, LANTERN, LANTERN, TREE]],
+  vflowerbikes: [[ROAD, TREE, TREE]],
   vcross: [[ROAD], [ROAD], [ROAD], [ROAD], [ROAD]],
 };
 test('every riddle leads to its wonder', () => {
@@ -175,6 +182,11 @@ test('every riddle leads to its wonder', () => {
     ['vbaskets', 'river', [PADDY, TREE]],
     ['vcarp', 'river', [LANTERN, PADDY]],
     ['vrace', 'river', [LANTERN, LANTERN, LANTERN]],
+    ['vplum', 'peak', [TREE, TREE]],
+    ['vhillmarket', 'peak', [PADDY, HOUSE]],
+    ['vgongs', 'peak', [TREE, LANTERN]],
+    ['vflowerboat', 'river', [LANTERN, TREE]],
+    ['vquanho', 'river', [LANTERN, HOUSE]],
   ]) {
     const town = village(HILLY),
       at = find(town, land);
@@ -208,14 +220,22 @@ test('every riddle leads to its wonder', () => {
     assert.ok(town.found.has('vbanks'));
     left.delete('vbanks');
   }
-  const done = dream(3, VILLAGE);
-  for (const id of ['vhome', 'vmidnight']) {
-    assert.ok(done.found.has(id), id);
-    left.delete(id);
+  {
+    // a tea stall by the road is where they get down, and only next door to somebody's house
+    const town = village(5),
+      at = find(town, 'flat', (i) => town.grid[i].near.every((j) => j >= 0 && town.land.kind[j] === 'flat'));
+    town.place(at, ROAD);
+    town.place(at, HOUSE);
+    assert.ok(!town.found.has('vhome'));
+    town.place(town.grid[at].near[0], HOUSE);
+    assert.ok(town.found.has('vhome'));
+    left.delete('vhome');
   }
+  assert.ok(dream(3, VILLAGE).found.has('vmidnight'));
+  left.delete('vmidnight');
   assert.deepEqual([...left], []);
   const ids = VWONDERS.map((w) => w.id);
-  assert.equal(new Set(ids).size, 55);
+  assert.equal(new Set(ids).size, 63);
   for (const w of WONDERS) assert.ok(!ids.includes(w.id), `${w.id} is a stamp of Christmas already`);
 });
 
@@ -229,8 +249,86 @@ test('most things can become something else, and one thing seldom comes from man
       if (now && (MIXES.flat[''].includes(now) || ['vhillhouse', 'vhillwood', 'vterrace'].includes(now)))
         assert.ok(row.filter((x) => typeof x === 'string').length >= 3, now);
     }
-  assert.ok(Object.values(made).filter((n) => n > 5).length < 5, JSON.stringify(made));
-  assert.ok(Object.keys(made).length > 70);
+  for (const [x, n] of Object.entries(made)) assert.ok(n <= 5, `${n} things turn into ${x}`);
+  assert.ok(Object.keys(made).length > 85);
+});
+
+// The shortest way to build each thing there is, on each kind of ground.
+const WAYS_TO = Object.entries(MIXES).flatMap(([land, rows]) => {
+  const ways = new Map([['', []]]);
+  for (const [now, mats] of ways)
+    rows[now].forEach((next, mat) => typeof next === 'string' && !ways.has(next) && ways.set(next, [...mats, mat]));
+  return [...ways].map(([now, mats]) => ({ land, now, mats }));
+});
+
+test('every combination can be built, and every refusal says why in all three languages', () => {
+  assert.equal(WAYS_TO.length, Object.values(MIXES).flatMap(Object.keys).length, 'something can never be built');
+  const plots = Object.fromEntries(Object.keys(MIXES).map((land) => [land, find(village(HILLY), land)]));
+  let built = 0,
+    refused = 0;
+  for (const { land, now, mats } of WAYS_TO)
+    MIXES[land][now].forEach((next, mat) => {
+      const town = village(HILLY),
+        at = plots[land],
+        said = `${land}: ${mats}, then ${mat}`;
+      for (const m of mats) assert.ok(town.place(at, m), said);
+      const was = structuredClone(town.cells[at]);
+      assert.equal(was?.kind ?? '', now, said);
+      if (typeof next === 'string') {
+        assert.equal(why(town, at, mat), null, said);
+        assert.ok(town.place(at, mat), said);
+        assert.equal(town.cells[at].kind, next, said);
+        built++;
+      } else {
+        const line = why(town, at, mat);
+        assert.equal(VILLAGE_VOICE.lines[line]?.filter(Boolean).length, 3, said);
+        assert.ok(!town.place(at, mat), said);
+        assert.deepEqual(town.cells[at], was, said);
+        refused++;
+      }
+    });
+  assert.ok(built > 200 && refused > 200, `${built} and ${refused}`);
+});
+
+test('all five can be put down wherever there is room, but for a road up the hill', () => {
+  for (const [land, rows] of Object.entries(MIXES))
+    for (const mat of [HOUSE, TREE, PADDY, LANTERN, ROAD])
+      assert.equal(typeof rows[''][mat], land === 'peak' && mat === ROAD ? 'number' : 'string', `${land} ${mat}`);
+});
+
+test('the second thing built on a plot nearly always makes something new, and the third mostly does', () => {
+  const made = (builds) => {
+    const to = WAYS_TO.filter((w) => w.mats.length === builds).flatMap(({ land, now }) =>
+      // the hill and the river take no road on top of anything
+      MIXES[land][now].filter((_, mat) => land === 'flat' || mat !== ROAD),
+    );
+    return to.filter((x) => typeof x === 'string').length / to.length;
+  };
+  assert.ok(made(1) > 0.9, `second: ${made(1)}`);
+  assert.ok(made(2) > 0.5, `third: ${made(2)}`);
+});
+
+test('what the hints promise is so', () => {
+  const town = village(5),
+    inner = (i) => town.grid[i].near.every((j) => j >= 0 && town.land.kind[j] === 'flat'),
+    at = find(town, 'flat', inner),
+    beside = (mat, times = 1) => {
+      const t = village(5);
+      for (const i of [at, t.grid[at].near[0]]) for (let k = 0; k < times; k++) t.place(i, mat);
+      return [at, t.grid[at].near[0]].map((i) => t.look.looks[i]);
+    };
+  assert.match(VHINTS[14], /two lanterns.*Peach trees and Tết poles do the same/);
+  for (const looks of [beside(LANTERN), beside(TREE, 2)]) assert.notEqual(looks[0], looks[1]);
+  const poles = village(5);
+  for (const i of [at, poles.grid[at].near[0]]) for (const mat of [TREE, LANTERN]) poles.place(i, mat);
+  assert.equal(poles.look.looks[at], 'vneu');
+  assert.notEqual(poles.look.looks[poles.grid[at].near[0]], 'vneu');
+  // "Things turn out differently there": nothing but the road's own bridge starts out as it would on level ground
+  for (const land of ['peak', 'river'])
+    for (const mat of [HOUSE, TREE, PADDY, LANTERN]) assert.notEqual(MIXES[land][''][mat], MIXES.flat[''][mat]);
+  // the lion waits for a communal house
+  assert.ok(!doings(16, ['vhouse', 'vmarket']).has('lion'));
+  assert.ok(doings(16, ['vdinh']).has('lion'));
 });
 
 test('a village comes out of its link as it went in, and no Christmas town does as one', () => {
@@ -421,10 +519,10 @@ test('the village plays Xuân Đã Về: a bar for every hour, two beats each, a
 
 test('the road is a dirt road: carts on it, and nothing about a train in any language', () => {
   const said = JSON.stringify([VILLAGE_VOICE.lines, VILLAGE_VOICE.quips]).replaceAll('"train":', '');
-  assert.doesNotMatch(said, /\btrains?\b|railway|\btàu\b|火车|列车|choo choo/i);
+  assert.doesNotMatch(said, /\btrains?\b|railway|(?<!\p{L})(tàu|ga)(?!\p{L})|火车|列车|choo choo/iu);
   const town = dream(3, VILLAGE);
   for (const l of ['en', 'zh', 'vi'])
-    for (const s of ideas(town, l)) assert.doesNotMatch(s, /\btrains?\b|\btàu\b|火车|列车/i, s);
+    for (const s of ideas(town, l)) assert.doesNotMatch(s, /\btrains?\b|(?<!\p{L})(tàu|ga)(?!\p{L})|火车|列车/iu, s);
 });
 
 test('rice on the hill is cut into it: level fields that never stand out from the slope, with the hill still there around them', () => {
@@ -494,6 +592,182 @@ test('one plot of road is a road already, and it turns towards what is next door
       [x, z] = [u, v];
     }
   }
+});
+
+test('a road on the edge stays in the village', () => {
+  const MIDDLE = rgb('#c4a065');
+  let edges = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const land = village(seed).land.kind,
+      plots = village(seed).grid.flatMap((g, i) => (land[i] === 'flat' && g.near.includes(-1) ? [i] : []));
+    // each of them alone, and then with road all along the edge
+    for (const taps of [...plots.map((i) => [i]), plots]) {
+      const town = village(seed);
+      for (const i of taps) town.place(i, ROAD);
+      for (const [i, { sides, pairs }] of town.look.track) {
+        for (const s of [...sides, ...pairs.flat()])
+          assert.ok(s === null || town.grid[i].near[s] >= 0, `seed ${seed}: the road leaves the village at plot ${i}`);
+        edges++;
+      }
+      // and the strip between the two ruts is not drawn across the edge either
+      const b = new Builder(),
+        strip = [];
+      lanes(b, town);
+      for (let k = 0; k < b.d.length; k += 11)
+        if (MIDDLE.every((c, n) => Math.abs(b.d[k + 6 + n] - c) < 1e-4)) strip.push([b.d[k], b.d[k + 2]]);
+      assert.ok(strip.length);
+      for (const i of taps)
+        town.grid[i].near.forEach((j, s) => {
+          if (j >= 0) return;
+          const [x, z] = sideMid(town.grid[i].poly, s),
+            far = Math.min(...strip.map((p) => Math.hypot(p[0] - x, p[1] - z)));
+          assert.ok(far > 0.25, `seed ${seed}: the road goes over the edge of plot ${i}, ${far}`);
+        });
+    }
+  }
+  assert.ok(edges > 500);
+});
+
+test('a road at the foot of the hill turns up it, and the steps end at the door of whatever is there', () => {
+  let bare = 0,
+    built = 0,
+    far = 0,
+    passing = 0;
+  const up = ({ grid, land, look }, i) =>
+    look.track
+      .get(i)
+      .sides.map((s) => grid[i].near[s])
+      .filter((j) => land.kind[j] === 'peak');
+  const doorstep = (town, j, said) => {
+    const [c] = arrivals(town).climbs.filter((c) => c.goal === j);
+    assert.ok(c, `${said}: no way up to ${j}`);
+    town.land.built = town.land.peaks.filter((p) => town.cells[p]);
+    const b = new Builder(),
+      at = town.grid[j].c,
+      to = town.holiday.scene.aim(town, j),
+      l = Math.hypot(to[0] - at[0], to[1] - at[1]);
+    drawWays(b, town);
+    // the last step is in front of the door, and about as high: a little above it where the path comes round from further up
+    const step = [0, 1].map((k) => at[k] + ((to[k] - at[k]) / l) * 0.92);
+    let gap = 9;
+    for (let k = 0; k < b.d.length; k += 11)
+      if (Math.abs(b.d[k + 1] - town.land.h[j]) < 0.25)
+        gap = Math.min(gap, Math.hypot(b.d[k] - step[0], b.d[k + 2] - step[1]));
+    assert.ok(gap < 0.4, `${said}: the steps end ${gap} from the door of ${j}`);
+  };
+  for (let seed = 1; seed < 40; seed++) {
+    const { grid, land } = village(seed);
+    grid.forEach(({ near }, i) => {
+      const hills = near.filter((j) => land.kind[j] === 'peak' && j !== land.source);
+      if (land.kind[i] !== 'flat' || !hills.length) return;
+      const town = village(seed);
+      town.place(i, ROAD);
+      assert.equal(up(town, i).length, 1, `seed ${seed}: the road at ${i} goes past the hill`);
+      assert.ok(arrivals(town).climbs[0].top, 'nothing at the top of the path');
+      bare++;
+      for (const j of hills) {
+        const next = village(seed);
+        next.place(i, ROAD);
+        next.place(j, HOUSE);
+        assert.deepEqual(up(next, i), [j], `seed ${seed}: the road at ${i} goes past the house at ${j}`);
+        doorstep(next, j, `seed ${seed}, ${i}`);
+        built++;
+      }
+      for (const j of grid[hills[0]].near.filter((j) => land.kind[j] === 'peak' && !near.includes(j))) {
+        if (j === land.source || hills.length > 1 || hills[0] === land.peaks[0]) continue;
+        const next = village(seed);
+        next.place(i, ROAD);
+        next.place(j, HOUSE);
+        doorstep(next, j, `seed ${seed}, ${i}, further up`);
+        far++;
+      }
+      // a road that only passes by gets a turning
+      const through = [0, 1].find((s) => [s, s + 2].every((t) => near[t] >= 0 && land.kind[near[t]] === 'flat'));
+      if (through === undefined) return;
+      const long = village(seed),
+        row = [i, near[through], near[through + 2]];
+      for (const j of row) long.place(j, ROAD);
+      long.place(hills[0], HOUSE);
+      assert.equal(row.filter((k) => up(long, k).includes(hills[0])).length, 1, `seed ${seed}: ways up to ${hills[0]}`);
+      passing++;
+    });
+  }
+  assert.ok(bare > 100 && built > 100 && far > 20 && passing > 20, `${bare}, ${built}, ${far}, ${passing}`);
+});
+
+test('every road is there for something: each end of it arrives at a door, up the hill, or at a small place of its own', () => {
+  const places = new Set();
+  let doors = 0;
+  for (let seed = 1; seed < 90; seed++) {
+    // whole villages with roads all over them, and not only where the dice would put them
+    const town = village(seed),
+      r = rng(seed * 31);
+    for (let k = 0; k < 44; k++)
+      town.place(Math.floor(r() * town.grid.length), r() < 0.35 ? ROAD : Math.floor(r() * 4));
+    const { grid, cells, land } = town,
+      { track } = town.look,
+      to = arrivals(town);
+    for (const [i, { sides }] of track)
+      for (const s of sides) {
+        const j = grid[i].near[s],
+          said = `seed ${seed}: the road at ${i} goes nowhere at side ${s}, towards ${cells[j]?.kind}`;
+        if (track.get(j)?.sides.includes(grid[j].near.indexOf(i))) continue;
+        const here = (e) => e.road === i && e.side === s;
+        const all = [
+          to.doors.get(j)?.road === i,
+          ...to.climbs.filter(here).map((c) => c.goal >= 0 || c.top),
+          ...to.ends.filter(here).map((e) => e.place),
+        ].filter(Boolean);
+        if (!all.length && land.kind[i] === 'river') continue; // a bridge up against what was there already
+        assert.equal(all.length, 1, said);
+      }
+    for (const { place } of to.ends) places.add(place);
+    for (const { top, goal, way } of to.climbs) {
+      if (top) places.add(top);
+      for (const p of way) assert.ok(!cells[p], 'a path through what stands there');
+      if (goal >= 0) assert.ok(cells[goal] && !['vterrace', 'vgolden', 'vhillwood'].includes(cells[goal].kind));
+    }
+    const goals = to.climbs.map((c) => c.goal).filter((g) => g >= 0);
+    assert.equal(new Set(goals).size, goals.length, 'two flights of steps to one door');
+    // a door beside a road looks out on it, and on nothing else
+    for (const [j, { road, side }] of to.doors) {
+      assert.equal(grid[j].near[side], road);
+      assert.deepEqual(
+        [0, 1, 2, 3].filter((s) => town.holiday.scene.side(town, j, s).road),
+        [side],
+      );
+      doors++;
+    }
+    const b = new Builder();
+    town.land.built = land.peaks.filter((p) => cells[p]);
+    drawWays(b, town);
+    assert.ok(b.d.every(Number.isFinite), `seed ${seed}`);
+  }
+  assert.ok(doors > 200, `${doors}`);
+  assert.equal(places.size, 11, [...places].join());
+});
+
+test('the rock under a house on the hill reaches the ground all the way round, however steep it is', () => {
+  for (const steep of [0, 0.5, 1, 2, 3])
+    for (const ry of [0, 0.8, 2.5]) {
+      const b = new Builder(),
+        ground = (x, z) => Math.max(-6, -steep * Math.max(0, Math.hypot(x + 0.4, z) - 0.7));
+      b.at(0, 0, 0, () => ledge(b, { aim: { ry }, ground }, 1.7, 1.45), { ry });
+      const low = new Map();
+      for (let k = 0; k < b.d.length; k += 11) {
+        const [x, y, z] = b.d.slice(k, k + 3),
+          at = Math.round(Math.atan2(z, x) * 20);
+        if (Math.hypot(x, z) > 0.9 && y < (low.get(at)?.[1] ?? 9)) low.set(at, [x, y, z]);
+      }
+      const feet = [...low.values()].filter(([, y]) => y < -0.3);
+      assert.ok(feet.length >= 7, `${feet.length} corners`);
+      for (const [x, y, z] of feet) assert.ok(y < ground(x, z), `steep ${steep}: it hangs ${y - ground(x, z)} clear`);
+    }
+});
+
+test('a sign or a milestone stands by the road only now and then', () => {
+  const plain = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((v) => paint('vroad', v));
+  assert.equal(new Set(plain.map((p) => JSON.stringify([...p]))).size, 3);
 });
 
 test('roads side by side join, whatever their number, and everybody can walk them', () => {
@@ -584,6 +858,39 @@ test('no two kinds of home look alike, and neither do two of the same kind in a 
     vlantern: 4,
   }))
     for (let v = 1; v < n; v++) assert.ok(alike(paint(look, v - 1), paint(look, v)) < 0.9, `${look} ${v - 1} and ${v}`);
+});
+
+test('whatever takes one or two builds never looks like the last one built', () => {
+  const look = { rail: 'vroad', station: 'vstation' },
+    same = [];
+  for (const { now, mats } of WAYS_TO)
+    if ((mats.length === 1 || mats.length === 2) && !['rail', 'trestle'].includes(now))
+      for (let v = 1; v < 4; v++) {
+        const [a, b] = [v - 1, v].map((n) => paint(look[now] ?? now, n));
+        if (alike(a, b) >= 0.9) same.push(`${now} ${v - 1} and ${v}: ${alike(a, b).toFixed(2)}`);
+      }
+  assert.deepEqual(same, []);
+  // what is at the ends of one road is not at the ends of the next
+  const pair = village(5),
+    apart = pair.grid.flatMap(({ near }, i) =>
+      [i, ...near].every((j) => j >= 0 && pair.land.kind[j] === 'flat') ? [i] : [],
+    );
+  for (const i of [apart[0], apart.at(-1)]) pair.place(i, ROAD);
+  assert.equal(new Set(arrivals(pair).ends.map((e) => e.place)).size, 4);
+  // a bridge is drawn with the road, and the second of them is red
+  const town = village(HILLY),
+    red = (t) => {
+      const b = new Builder();
+      lanes(b, t);
+      let n = 0;
+      for (let k = 0; k < b.d.length; k += 11) if (b.d[k + 6] > 3 * b.d[k + 7] && b.d[k + 6] > 0.3) n++;
+      return n;
+    },
+    [one, two] = town.grid.flatMap((_, i) => (town.land.kind[i] === 'river' ? [i] : []));
+  town.place(one, ROAD);
+  assert.equal(red(town), 0);
+  town.place(two, ROAD);
+  assert.ok(red(town) > 100);
 });
 
 test('the next house gets the next look, and keeps it whatever is built afterwards', () => {

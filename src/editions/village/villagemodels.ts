@@ -21,8 +21,7 @@ import {
   aside,
 } from '../../shared/models.ts';
 import { rng } from '../../shared/grid.ts';
-import { line, sideIn, sideMid, WATERLINE } from '../../shared/land.ts';
-import { PORTAL } from '../../shared/rail.ts';
+import { line, WATERLINE } from '../../shared/land.ts';
 import { FIELDS } from './village.ts';
 import type { Rand, V2 } from '../../shared/grid.ts';
 import type { Builder, Colour, V3 } from '../../shared/mesh.ts';
@@ -342,7 +341,9 @@ export function field(
 export function road(m: Builder, ctx: Ctx, bare = true) {
   ctx.top = 0.15;
   if (bare) return;
-  let stone = false;
+  // a sign, a stone or the loudspeakers, and only now and then
+  let stone = ctx.v % 5 !== 2;
+  const which = ((ctx.v - 2) / 5) % 3;
   const { q } = ctx,
     used = (x: number, z: number, room: number) =>
       ctx.track.some((t) => t.some((p) => Math.hypot(p[0] - x, p[1] - z) < room));
@@ -400,7 +401,7 @@ export function road(m: Builder, ctx: Ctx, bare = true) {
             if (left) clump(m, q, 0, 0, 0, 0.34, 3);
           } else if (!kind && left && !stone) {
             stone = true;
-            if (ctx.v % 4 === 1) {
+            if (which === 1) {
               // the loudspeakers, for the news at five and the songs of spring
               m.bar([0, 0, 0], [0, 1.25, 0], 0.045, '#a59a88', MAT.bare);
               for (const e of [-1, 1])
@@ -409,15 +410,7 @@ export function road(m: Builder, ctx: Ctx, bare = true) {
                   ry: e * 0.7,
                 });
               m.box(0, 0.62, 0.03, 0.14, 0.18, 0.06, '#8f9aa2', MAT.metal);
-            } else if (ctx.v % 4 === 2) {
-              // a little house on a post for the spirits of the road
-              m.cyl(0, 0, 0, 0.07, 0.06, 0.42, 7, STONE, MAT.bare);
-              m.box(0, 0.42, 0, 0.3, 0.03, 0.26, '#b3aea4', MAT.bare);
-              m.box(0, 0.45, -0.02, 0.22, 0.18, 0.16, '#d8342a', MAT.bare);
-              m.box(0, 0.46, 0.065, 0.12, 0.13, 0.01, '#ffd68a', MAT.window, 0);
-              roof(m, 0.38, 0.32, 0.63, 0.13, { curl: 0.05, n: 6 });
-              for (let i = -1; i < 2; i++) m.bar([i * 0.03, 0.45, 0.1], [i * 0.05, 0.58, 0.11], 0.009, RED, MAT.bare);
-            } else if (ctx.v % 4 === 3) {
+            } else if (which === 2) {
               // which way, and how far: nobody has painted it for years
               m.bar([0, 0, 0], [0, 0.82, 0], 0.045, WOOD, MAT.bare);
               for (const [y, a, c] of [
@@ -490,7 +483,8 @@ export function lanes(b: Builder, town: Town) {
     });
     if (ends) b.cyl(pts.at(-1)![0], -0.02, pts.at(-1)![1], 0.47, 0.4, y + 0.02, 14, '#c89f66', MAT.bare);
   };
-  const planks = (pts: V2[]) => {
+  // every other one is painted red, with a lantern at each corner
+  const planks = (pts: V2[], red: boolean) => {
     const L = line(pts),
       n = Math.max(4, Math.round(L.L / 0.15)),
       at = (s: number, o: number, y: number): V3 => {
@@ -509,7 +503,7 @@ export function lanes(b: Builder, town: Town) {
         0.98 + ((i * 0.37) % 0.08),
         0.05,
         (L.L / n) * 0.9,
-        i % 3 ? '#a9793f' : '#8f6434',
+        red ? (i % 3 ? '#b98a5c' : '#a3744a') : i % 3 ? '#a9793f' : '#8f6434',
         MAT.bare,
         0,
         Math.atan2(d[0], d[1]),
@@ -519,52 +513,35 @@ export function lanes(b: Builder, town: Town) {
     for (const o of [-0.5, 0.5])
       for (let i = 0; i <= posts; i++) {
         const s = (i * L.L) / posts;
-        b.bar(at(s, o, -0.65), at(s, o, 0.34), 0.055, CANE, MAT.bare);
+        b.bar(at(s, o, -0.65), at(s, o, red ? 0.42 : 0.34), red ? 0.075 : 0.055, red ? '#a3241c' : CANE, MAT.bare);
+        if (red && (i === 0 || i === posts)) {
+          const [x, , z] = at(s, o, 0);
+          lamp(b, x, 0.56, z, 1);
+        }
         if (i < posts)
-          for (const y of [0.16, 0.31]) b.bar(at(s, o, y), at(((i + 1) * L.L) / posts, o, y), 0.035, BAMBOO, MAT.bare);
-      }
-  };
-  // The road leaves between two clumps of bamboo, and whoever is on it is lost to sight there.
-  const leaves = (e: V2, n: V2, r: Rand, y: number) => {
-    for (const s of [-1, 1])
-      for (const [side, back, h] of [
-        [0.72, -0.1, 0.5],
-        [0.58, -0.5, 0.62],
-      ]) {
-        const x = e[0] + n[1] * s * side + n[0] * back,
-          z = e[1] - n[0] * s * side + n[1] * back;
-        clump(b, r, x, z, y, h, 5);
+          for (const y of [0.16, 0.31])
+            b.bar(
+              at(s, o, y),
+              at(((i + 1) * L.L) / posts, o, y),
+              red ? 0.045 : 0.035,
+              red ? '#c8342a' : BAMBOO,
+              MAT.bare,
+            );
       }
   };
   town.look.track.forEach((t, i) => {
     const wet = land.kind[i] === 'river',
       y = cells[i]!.kind === 'vcauseway' ? 0.085 : 0.045,
-      // nothing beyond that side but grass
+      // where no road goes on from it, it narrows: to a door, to the steps up the hill, or into the yard of a small place. See villageroads.ts.
       ends = (s: number | null) => {
         const j = s === null ? -1 : grid[i].near[s];
-        return j >= 0 && !cells[j];
+        return s !== null && !town.look.track.get(j)?.sides.includes(grid[j].near.indexOf(i));
       };
     t.pairs.forEach(([p, q], k) => {
-      const pts = town.curveOf(i, p, q),
-        on = (s: number | null): V2[] => {
-          // a few steps on into the grass
-          if (!ends(s)) return [];
-          const m = sideMid(grid[i].poly, s!),
-            n = sideIn(grid[i].poly, s!);
-          return [[m[0] - n[0] * 0.36, m[1] - n[1] * 0.36]];
-        };
-      if (wet) planks(pts);
-      else lay([...on(p), ...pts, ...on(q)], y + k * 0.003, [ends(p), ends(q)], q === null);
+      const pts = town.curveOf(i, p, q);
+      if (wet) planks(pts, (cells[i]!.v ?? 0) % 2 > 0);
+      else lay(pts, y + k * 0.003, [ends(p), ends(q)], q === null);
     });
-    for (const s of t.sides) {
-      if (grid[i].near[s] >= 0) continue;
-      const m = sideMid(grid[i].poly, s),
-        n = sideIn(grid[i].poly, s),
-        k = PORTAL - Math.hypot(...m),
-        e: V2 = [m[0] - n[0] * k, m[1] - n[1] * k];
-      if (k > 0.05) lay([m, e], y);
-      leaves(e, n, rng(i * 7 + s), 0);
-    }
   });
 }
 // Both sides of the road, every so often.
@@ -680,8 +657,25 @@ export function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = 
     m.box(0, -0.05, 0, Math.min(w, 1.2), 0.095, Math.min(d, 1), col, MAT.bare);
     return;
   }
-  m.at(0, 0, 0, () => m.cyl(0, -1.6, 0, w * 0.98, w * 0.7, 1.5, 7, '#8b857a', MAT.bare), {
-    s: [1, 1, d / w] as unknown as number,
+  // Each corner of the rock goes down until it is in the hill, however steep that is, and never hangs in the air.
+  const [c, k] = [Math.cos(ctx.aim.ry), Math.sin(ctx.aim.ry)],
+    rim = Array.from({ length: 7 }, (_, i): [V3, V3] => {
+      const a = (i / 7) * Math.PI * 2,
+        at = (down: number): V3 => {
+          const r = 0.7 + Math.min(0.28, down * 0.19);
+          return [Math.cos(a) * r * w, -0.1 - down, Math.sin(a) * r * d];
+        };
+      let down = 0.4;
+      for (; down < 9; down += 0.1) {
+        const [x, y, z] = at(down);
+        if (y < ctx.ground(x * c + z * k, z * c - x * k) - 0.25) break;
+      }
+      return [at(0), at(down)];
+    });
+  rim.forEach(([top, foot], i) => {
+    const [next, toe] = rim[(i + 1) % 7];
+    m.quad(top, next, toe, foot, '#8b857a', MAT.bare);
+    m.tri([0, -0.1, 0], next, top, '#8b857a', MAT.bare);
   });
   m.box(0, -0.16, 0, w, 0.19, d, '#9d978a', MAT.bare);
   m.box(0, 0.0, 0, w - 0.08, 0.045, d - 0.08, col, MAT.bare);
@@ -1361,13 +1355,28 @@ const VILLAGE: Record<string, Model> = {
         x = Math.cos(a) * d,
         z = Math.sin(a) * d,
         y = ctx.ground(x, z);
-      if (q() < 0.45) m.ball(x, y, z, 0.14 + q() * 0.12, '#8d8a80', MAT.bare, 0, 7, 0.75);
-      else m.ball(x, y + 0.08, z, 0.17 + q() * 0.1, q() < 0.5 ? '#5d9a44' : LEAF, MAT.bare, 0, 8, 0.8);
+      const clear = ctx.free(x, z, 0.55); // nothing grows on the path
+      if (q() < 0.45) {
+        const size = 0.14 + q() * 0.12;
+        if (clear) m.ball(x, y, z, size, '#8d8a80', MAT.bare, 0, 7, 0.75);
+      } else {
+        const size = 0.17 + q() * 0.1,
+          col = q() < 0.5 ? '#5d9a44' : LEAF;
+        if (clear) m.ball(x, y + 0.08, z, size, col, MAT.bare, 0, 8, 0.8);
+      }
     }
     ctx.top = 0.2;
   },
-  vterrace: (m, ctx) => terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
-  vgolden: (m, ctx) => terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
+  // just planted, or flooded from top to bottom and full of sky
+  vterrace: (m, ctx) =>
+    ctx.v % 2
+      ? terraces(m, ctx, ['#b9d86a', '#cfe08a', '#a9cc5c'], 0.82)
+      : terraces(m, ctx, ['#8cc04c', '#a6cf5c', '#79b044'], 0.34),
+  // ripe, or half of it in already and the next field green behind it
+  vgolden: (m, ctx) =>
+    ctx.v % 2
+      ? terraces(m, ctx, ['#c98a2e', '#e09a24', '#a8b04a', '#d9a63a'], 0)
+      : terraces(m, ctx, ['#f0c040', '#e6ab2e', '#f6d35c', '#d9b840'], 0),
   vsteps: uphill((m, ctx) => {
     ledge(m, ctx, 0.9, 0.9);
     stairs(m, ctx, 0.46, 16, 0.38, 1.2);

@@ -686,6 +686,7 @@ export class World {
           rails,
           high,
           cutInto(i) && cut,
+          scene.aim?.(town, i),
           clear.map((p) => p.map((v) => +v.toFixed(2))),
         ]);
       if (this.plots[i]?.sig === sig) return;
@@ -728,7 +729,9 @@ export class World {
       near = (pts: V2[]) => pts.map((p): V2 => [(p[0] - g.c[0]) / SIZE, (p[1] - g.c[1]) / SIZE]),
       peak = land.kind[i] === 'peak',
       base = peak ? land.h[i] : 0,
-      down = peak ? land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4) : [0, 0],
+      down = peak
+        ? (town.holiday.scene.aim?.(town, i) ?? land.valley(i, { cablecar: 5.6, skilift: 3.6 }[look] ?? 3.4))
+        : [0, 0],
       aim = Math.atan2(down[0] - g.c[0], down[1] - g.c[1]);
     const r = rng(this.town.seed * 131 + i * 977 + (cell ? 7 : 3)),
       b = new Builder();

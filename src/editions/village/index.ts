@@ -1,17 +1,19 @@
 // What A Village by Midnight brings to the game. This is the only file of the village that anything outside its folder may ask for.
 import './villagescenes.ts';
 import './villagevaried.ts';
+import './villagemore.ts';
 import { register } from '../../shared/edition.ts';
 import { rng } from '../../shared/grid.ts';
 import { ANSWER, INDOORS, REACT } from '../../shared/life.ts';
 import { MAT, rgb } from '../../shared/mesh.ts';
 import { DAYS, HOMES, WATER } from '../../shared/town.ts';
 import { about } from './about.ts';
-import { hourOf, patches, RULES, STEPPED, VHOMES, VWATER } from './village.ts';
+import { arrivals, hourOf, patches, RULES, STEPPED, VHOMES, VWATER } from './village.ts';
 import { borders } from './villagebeside.ts';
 import { VANSWER, villageLife, VINDOORS, VREACT } from './villagelife.ts';
 import { hourMood } from './villagelight.ts';
 import { clump, lanes, villager } from './villagemodels.ts';
+import { lookout, paths, ways } from './villageroads.ts';
 import { SPRING_TUNE } from './villagesong.ts';
 import { VHINTS, VILLAGE_VOICE } from './villagewords.ts';
 import type { Clock, Edition, Scene } from '../../shared/edition.ts';
@@ -62,8 +64,17 @@ const scene: Scene = {
     b.ball(0, 0.0, 0.1, 0.2, lit ? '#ff5a34' : '#5a1f1c', lit ? MAT.bulb : MAT.bare, 0, 12, 0.86);
     b.cyl(0, -0.3, 0.1, 0.02, 0.045, 0.12, 6, '#d9a441');
   },
-  tracks: lanes,
-  beside: ({ grid, cells }, i) => grid[i].near.map((j) => !!cells[j]),
+  tracks(b, town) {
+    lanes(b, town);
+    ways(b, town);
+  },
+  // whatever a door, a path or the end of a road depends on
+  beside: ({ grid, cells, land }, i) => [
+    grid[i].near.map((j) => cells[j]?.kind),
+    grid[i].near.some((j) => land.kind[j] === 'peak') && land.peaks.map((j) => cells[j]?.kind),
+  ],
+  aim: lookout,
+  runs: paths,
   grounds: () => ({ play: [], fetch: [], clear: new Set() }),
   woods: false,
   crowd: 2,
@@ -73,7 +84,9 @@ const scene: Scene = {
   side(town, i, s) {
     const j = town.grid[i].near[s],
       k = j < 0 ? null : (town.cells[j]?.kind ?? null);
+    const door = arrivals(town).doors.get(i);
     return {
+      ...(door && { road: door.side === s }), // the door is on the side of the road
       beside: j < 0 ? null : (k ?? (town.land.kind[j] === 'river' ? '~' : '')),
       ground: town.land.kind[i],
       mine: town.cells[i] || !k ? i < j : spare(town, j) === i, // open ground stays mostly open

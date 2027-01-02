@@ -77,18 +77,18 @@ const LINES: Record<string, Three> = {
     '一共五种材料。在建好的东西上再放一样，看看会变成什么。',
     'Có năm thứ để xây. Thử đặt thứ này lên chỗ đã có thứ kia xem.',
   ],
-  'The hill and the river turn everything into something else.': [
-    'The hill and the river turn everything into something else.',
+  'Build on the hill and on the river too. Things turn out differently there.': [
+    'Build on the hill and on the river too. Things turn out differently there.',
     '试试在山坡和河上建造，结果会大不一样。',
     'Thử xây trên đồi và trên sông xem, kết quả sẽ khác hẳn.',
   ],
-  'The hill turns everything into something else.': [
-    'The hill turns everything into something else.',
+  'Build on the hill too. Things turn out differently there.': [
+    'Build on the hill too. Things turn out differently there.',
     '试试在山坡上建造，结果会大不一样。',
     'Thử xây trên đồi xem, kết quả sẽ khác hẳn.',
   ],
-  'The river turns everything into something else.': [
-    'The river turns everything into something else.',
+  'Build on the river too. Things turn out differently there.': [
+    'Build on the river too. Things turn out differently there.',
     '试试在河上建造，结果会大不一样。',
     'Thử xây trên sông xem, kết quả sẽ khác hẳn.',
   ],
@@ -97,10 +97,10 @@ const LINES: Record<string, Three> = {
     '到处都是平地，正好种稻子。',
     'Chỗ nào cũng là đồng bằng, tha hồ cấy lúa.',
   ],
-  'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.': [
-    'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
-    '路铺在哪儿都行，一块也好，十块也好。谁会从路上来，要看旁边有什么。',
-    'Đường làm ở đâu cũng được, một ô hay mười ô đều có người đi. Ai đi qua là tuỳ bên đường có gì.',
+  'A road need not lead anywhere, one plot of it or ten. Who comes along it depends on what is next door.': [
+    'A road need not lead anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
+    '路不用通到哪儿，一块也好，十块也好。谁会从路上来，要看旁边有什么。',
+    'Đường không cần dẫn tới đâu, một ô hay mười ô đều có người đi. Ai đi qua là tuỳ bên đường có gì.',
   ],
   'Put two lanterns side by side, and the second becomes something to go with the first. Peach trees and Tết poles do the same.':
     [
@@ -499,6 +499,46 @@ const LINES: Record<string, Three> = {
     '河上灯加灯，再加灯，直到船都赛了起来。',
     'Đèn thêm đèn rồi lại thêm đèn trên sông, tới khi thuyền bắt đầu đua.',
   ],
+  'Red doors, and one more lantern. Tonight somebody is getting married.': [
+    'Red doors, and one more lantern. Tonight somebody is getting married.',
+    '红门上再添一盏灯笼，今晚有人办喜事。',
+    'Cửa đỏ, thêm một chiếc đèn lồng nữa. Tối nay nhà này có hỷ.',
+  ],
+  'Three lanterns make a goat. Give it a tree to hide behind, and try to catch it with your eyes shut.': [
+    'Three lanterns make a goat. Give it a tree to hide behind, and try to catch it with your eyes shut.',
+    '三盏灯笼变出一只羊。再种棵树给它躲，蒙上眼睛去捉吧。',
+    'Ba đèn lồng thành con dê. Trồng thêm cái cây cho nó nấp, rồi bịt mắt đi bắt.',
+  ],
+  'Trees beside the road, then more trees, until somebody has to take the flowers home by bicycle.': [
+    'Trees beside the road, then more trees, until somebody has to take the flowers home by bicycle.',
+    '路边种树，再种树，花多得要用单车往家里驮。',
+    'Trồng cây ven đường, rồi trồng thêm nữa, tới khi phải chở hoa về bằng xe đạp.',
+  ],
+  'Tree upon tree on the hill, until the whole slope turns white.': [
+    'Tree upon tree on the hill, until the whole slope turns white.',
+    '山坡上树加树，直到整面坡都开成白色。',
+    'Cây thêm cây trên đồi, tới khi cả sườn đồi trắng xoá.',
+  ],
+  'Give the rice on the hill a house, and people walk half the night to come and buy.': [
+    'Give the rice on the hill a house, and people walk half the night to come and buy.',
+    '山坡上的田边盖一座房子，大家走半夜山路也要来赶集。',
+    'Ruộng trên đồi, thêm một mái nhà, người ta đi bộ nửa đêm để kịp phiên chợ.',
+  ],
+  'Take a light into the trees on the hill, and wait for the gongs.': [
+    'Take a light into the trees on the hill, and wait for the gongs.',
+    '把灯火带进山坡上的树林，等着锣声响起。',
+    'Mang ánh lửa vào rừng trên đồi, rồi đợi tiếng cồng chiêng.',
+  ],
+  'Lights on the river, then a tree. The flowers for the New Year come by water.': [
+    'Lights on the river, then a tree. The flowers for the New Year come by water.',
+    '河上点灯，再来一棵树。过年的花都是坐船来的。',
+    'Thả đèn trên sông, rồi thêm một cái cây. Hoa Tết về bằng đường sông.',
+  ],
+  'Lights on the river, then somebody’s house, and a song goes back and forth across the water.': [
+    'Lights on the river, then somebody’s house, and a song goes back and forth across the water.',
+    '河上点灯，再添一户人家，歌声就在水上一来一往。',
+    'Thả đèn trên sông, thêm một mái nhà, câu hát cứ thế đưa qua đưa lại.',
+  ],
   'Be there when the last hour is over.': [
     'Be there when the last hour is over.',
     '最后一个小时结束时，别走开。',
@@ -639,7 +679,7 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
 const HOLDS: Record<string, string[]> = {
   train: ['vhome'],
   fire: ['vbanhchung'],
-  market: ['vmarket', 'vfloating', 'vflowermarket', 'vnightmarket'],
+  market: ['vmarket', 'vfloating', 'vflowermarket', 'vnightmarket', 'vhillmarket'],
   peach: ['vbuds'],
   lion: ['vdinh', 'vwater'],
   puppets: ['vpuppets'],
@@ -687,7 +727,7 @@ const CHEERS: Record<Lang, string[]> = {
     'Thơm mùi thịt kho quá!',
     'Con dê sắp tới nơi.',
     'Thêm chút đỏ nữa đi.',
-    'Họ hàng còn ba ga nữa.',
+    'Họ hàng còn ba cây số.',
     'Quét nay, mai kiêng nha.',
     'Nồi bánh vẫn sôi đều.',
   ],
@@ -818,12 +858,12 @@ export const VHINTS: Record<number, string | ((land: Town['land']) => string)> =
   3: ({ peaks, river }) =>
     peaks.length
       ? river
-        ? 'The hill and the river turn everything into something else.'
-        : 'The hill turns everything into something else.'
+        ? 'Build on the hill and on the river too. Things turn out differently there.'
+        : 'Build on the hill too. Things turn out differently there.'
       : river
-        ? 'The river turns everything into something else.'
+        ? 'Build on the river too. Things turn out differently there.'
         : 'Level fields from side to side. Plenty of room for rice.',
-  5: 'A road works anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
+  5: 'A road need not lead anywhere, one plot of it or ten. Who comes along it depends on what is next door.',
   8: 'Pinch or scroll to lean in. You can hear them.',
   11: 'Tap your material again to empty your hand, then touch things.',
   14: 'Put two lanterns side by side, and the second becomes something to go with the first. Peach trees and Tết poles do the same.',

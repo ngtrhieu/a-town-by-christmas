@@ -2,7 +2,8 @@
 // The hours are in village.ts. Here each of the things that go on gets its people, its moves and its sounds.
 import { MAT, trs, mul } from '../../shared/mesh.ts';
 import { rng } from '../../shared/grid.ts';
-import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
+import { line, sideMid } from '../../shared/land.ts';
+import { arrivals, doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
 import {
   buffalo,
   stork,
@@ -19,6 +20,7 @@ import {
 } from './villagemodels.ts';
 import './villagescenes.ts';
 import './villagevaried.ts';
+import './villagemore.ts';
 import './villagebeside.ts';
 import type { Goer } from './villagemodels.ts';
 import type { Act, Life, Soul } from '../../shared/life.ts';
@@ -113,6 +115,22 @@ export const VREACT: Record<string, [how: string, sound: string, fx: string]> = 
   vbaskets: ['wave', 'creak', 'splash'],
   vcarp: ['none', 'splash', 'splash'],
   vrace: ['wave', 'drum', 'splash'],
+  vwedding: ['hop', 'laugh', 'stars'],
+  vcatchgoat: ['none', 'goat', 'stars'],
+  vturtle: ['hop', 'splash', 'splash'],
+  vflowerbikes: ['lean', 'jingle', 'stars'],
+  vplum: ['lean', 'rustle', 'stars'],
+  vbuckwheat: ['lean', 'rustle', 'snow'],
+  vhillmarket: ['hop', 'chatter', 'stars'],
+  vgongs: ['none', 'gong', 'spark'],
+  vstillyard: ['hop', 'glass', 'smoke'],
+  vskylanterns: ['none', 'chime', 'stars'],
+  vferry: ['wave', 'creak', 'splash'],
+  vduckboat: ['none', 'quack', 'splash'],
+  vlampfishing: ['wave', 'creak', 'splash'],
+  vlanternbridge: ['wave', 'chime', 'stars'],
+  vflowerboat: ['wave', 'chatter', 'splash'],
+  vquanho: ['wave', 'laugh', 'splash'],
   vcourt: ['hop', 'door', 'smoke'],
   vstars: ['wave', 'chime', 'stars'],
   vscarecrow: ['wave', 'rustle', 'splash'],
@@ -157,13 +175,27 @@ export const VINDOORS: Record<string, string[]> = {
     'vteahouse',
     'vcloud',
     'vrong',
+    'vwedding',
   ],
-  market: ['market', 'stalls', 'treelot', 'arcade', 'vmarket', 'vfloating', 'vflowermarket', 'vnightmarket', 'vpho'],
-  fire: ['bonfire', 'tents', 'cookout', 'vbanhchung'],
+  market: [
+    'market',
+    'stalls',
+    'treelot',
+    'arcade',
+    'vmarket',
+    'vfloating',
+    'vflowermarket',
+    'vnightmarket',
+    'vpho',
+    'vhillmarket',
+    'vflowerboat',
+    'vflowerbikes',
+  ],
+  fire: ['bonfire', 'tents', 'cookout', 'vbanhchung', 'vgongs'],
   swing: ['vswing', 'vpots'],
   show: ['vpuppets'],
   temple: ['vpagoda', 'vhilltemple', 'vtower', 'vbell', 'vonepillar'],
-  games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon'],
+  games: ['vstage', 'vwrestle', 'vchess', 'vbaichoi', 'vnemcon', 'vcatchgoat'],
   craft: [
     'vprints',
     'vscholar',
@@ -175,6 +207,7 @@ export const VINDOORS: Record<string, string[]> = {
     'vbasketry',
     'vweaving',
     'vwrapping',
+    'vstillyard',
   ],
 };
 export const VANSWER: Record<string, string> = {
@@ -443,7 +476,18 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
   // ---------- on the road ----------
   // Who is out on a stretch of road depends on what is next door to it: rice comes home from a field, flowers and fruit go to a market, and somebody with a
   // house there is coming home to it. They go to the end of the road and back, so one plot of it is enough.
-  for (const { cells: way, pts } of walks(town)) {
+  // nobody walks through the well at the end of it, or into the steps
+  const { ends, climbs } = arrivals(town),
+    stops = [...ends, ...climbs].map(({ road, side }) => sideMid(grid[road].poly, side)),
+    short = (pts: V2[]) => {
+      const L = line(pts),
+        stop = (p: V2) => (stops.some((s) => Math.hypot(s[0] - p[0], s[1] - p[1]) < 0.05) ? 0.62 : 0),
+        [from, to] = [stop(pts[0]), L.L - stop(pts.at(-1)!)];
+      return [...Array(21)].map((_, k) => L.at(from + ((to - from) * k) / 20));
+    };
+  for (const { cells: way, pts: whole } of walks(town)) {
+    const pts = short(whole);
+
     const { at: where, length, run } = stroll(pts),
       beside = new Set(way.flatMap((i) => near(i).map(kind))),
       some_ = (kinds: Iterable<string>) => [...kinds].some((k) => beside.has(k)),

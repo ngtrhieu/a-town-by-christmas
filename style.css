@@ -2137,6 +2137,9 @@ body[data-coach]:not(.gift) #cue {
 }
 /* Hours to midnight take more words than builds left, so there the count makes room for the other tab. */
 @media (max-width: 760px) {
+  body[data-edition='village'] #desk {
+    grid-template-columns: auto 1fr auto; /* each tab as wide as its words, so the two never reach past the tray */
+  }
   body[data-edition='village'] #togo {
     grid-area: 1 / 1 / auto / 3;
     margin: 0 auto -1px 12px;
