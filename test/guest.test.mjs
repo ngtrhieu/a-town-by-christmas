@@ -7,10 +7,13 @@ import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { visit, begin, key, knowing, putDown } from '../tools/visit.mjs';
 import { shelf } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { encode } from '../src/shared/link.ts';
-import { dream, LATEST, VILLAGE } from '../src/shared/town.ts';
+import { dream, LATEST } from '../src/shared/town.ts';
+import { about } from '../src/editions/village/about.ts';
 import { invite } from '../src/shared/guest.ts';
 
+const VILLAGE = about.rules;
 const FILES = readdirSync('src/editions/village').filter((f) => f.startsWith('village')),
   CARD = { to: 'Lan', from: 'Mai', msg: 'Hello!' };
 const asked = new Set();

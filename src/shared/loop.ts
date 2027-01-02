@@ -1,6 +1,4 @@
 // The loop: one frame after another, and a town that is saved before the page goes away.
-import { DAYS } from './town.ts';
-import { village } from './guest.ts';
 import { keeping } from './keep.ts';
 import * as song from './song.ts';
 import { visit } from './learned.ts';
@@ -43,9 +41,7 @@ export function step(dt: number) {
       ? 1
       : game.state === 'finale' || game.state === 'card'
         ? 1
-        : game.town.village
-          ? village().rules.hourOf(game.town) / 24
-          : (game.town.day / DAYS) ** 0.9;
+        : game.town.holiday.clock.light(game.town);
   if (game.state === 'title' && !still && !fingers.size) view.yaw += dt * 0.07;
   if (game.state === 'finale' && !still && !fingers.size) view.yaw += dt * 0.09;
   if (game.state === 'replay' && !fingers.size) view.yaw += dt * 0.12;

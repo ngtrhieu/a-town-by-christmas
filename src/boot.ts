@@ -12,8 +12,8 @@ const FILES: Record<string, string[]> = JSON.parse('{}');
 const letter = new RegExp(`[#&]([${EDITIONS.map((e) => e.letters).join('')}])=`).exec(location.hash)?.[1],
   { id } = trying() ? (EDITIONS.find((e) => letter && e.letters.includes(letter)) ?? village) : christmas;
 
-// While the village is being tried, every page asks for it (shared/guest.ts).
-for (const href of new Set([...(FILES[id] ?? []), ...((trying() && FILES.village) || [])])) {
+// While the village is being tried, every page asks for both (shared/guest.ts).
+for (const href of new Set(trying() ? Object.values(FILES).flat() : FILES[id])) {
   const link = document.createElement('link');
   link.rel = 'modulepreload';
   link.href = href;

@@ -125,10 +125,10 @@ let town: Town = undefined!; // page.ts puts one on the stand before the first f
 // The page, its words and its music are those of whatever edition the town on the stand belongs to.
 export const turned: { then: (() => void) | null } = { then: null }; // what is drawn rather than written, in language.ts
 export function stage(next: Town) {
-  const { id } = editionOf(next);
+  const { id, tune, voice } = editionOf(next);
   document.body.dataset.edition = id;
-  song.tune(id);
-  if (!voiced(id === 'village')) return;
+  song.tune(tune);
+  if (!voiced(voice)) return;
   speak(lang);
   turned.then?.();
 }
@@ -142,7 +142,7 @@ export const game: Game = {
     stage(next);
   },
   mat: 0,
-  gift: null, // page.ts opens the link, once it has what a village needs
+  gift: null, // page.ts opens the link, once every edition it needs is here
   lost: false,
   sent: null,
   cam: null,

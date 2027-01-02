@@ -3,11 +3,11 @@ import { Renderer } from './render.ts';
 import { Photographer } from './photo.ts';
 import { World } from './world.ts';
 import { Town, dream } from './town.ts';
-import { front as opens, trying } from './edition.ts';
+import { trying } from './trying.ts';
 import { invite } from './guest.ts';
 import { openLink, newer } from './link.ts';
 import { setUpOffline, renew } from './offline.ts';
-import { recall as comeback } from './keep.ts';
+import { front as opens, recall as comeback } from './keep.ts';
 import { brush } from './card.ts';
 import { say, put, gather, speak, lang, missed, fetchFont } from './words.ts';
 import * as song from './song.ts';
@@ -94,7 +94,7 @@ if (game.gift) {
   document.body.classList.add('gift');
 } else if (game.lost) {
   // bare snow and an empty plate: any town at all would look like the one that was sent
-  game.town = new Town(Math.floor(Math.random() * 65536), [], opens().rules);
+  game.town = new Town(Math.floor(Math.random() * 65536), [], opens().latest);
   document.body.classList.add('lost');
   const broken = 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.';
   if (trying() && newer(location.hash)) {
@@ -104,7 +104,7 @@ if (game.gift) {
   put($('begin'), 'Build your own town');
   $('begin').className = 'primary';
 } else if (own) game.town = own.town;
-else game.town = dream(Math.floor(Math.random() * 65536), opens().rules); // never the same one twice
+else game.town = dream(Math.floor(Math.random() * 65536), opens().latest); // never the same one twice
 world.show(game.town, { pop: false });
 if (game.lost) world.name('');
 world.dusk = 1;

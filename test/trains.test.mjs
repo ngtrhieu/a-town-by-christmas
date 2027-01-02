@@ -1,6 +1,7 @@
 // Where track goes, and the train on it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { Town, dream, LATEST } from '../src/shared/town.ts';
 import { encode, decode } from '../src/shared/link.ts';
 import { H, L, T, plots, lay } from '../tools/towns.mjs';

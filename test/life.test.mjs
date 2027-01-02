@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import '../src/shared/words.ts'; // before any test puts up a `document`: it would take that for a real page, and look for its address
 import { Town, DAYS, dream, LATEST } from '../src/shared/town.ts';
 import '../src/editions/christmas/index.ts'; // what its towns are built of
-import { BARS, CUTS, cutAfter, plan } from '../src/shared/song.ts';
+import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
+import { BARS, CUTS, cutAfter, plan, tune } from '../src/shared/song.ts';
+
+tune(CAROL_TUNE);
 import { H, T, ALL, plots } from '../tools/towns.mjs';
 
 test('a page can open on any town, run it, shake it and touch everything', async () => {

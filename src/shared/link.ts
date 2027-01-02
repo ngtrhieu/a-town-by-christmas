@@ -3,8 +3,9 @@
 // Those of the first three editions (t=, w= and v=) are no longer read, so their letters are not to be used again.
 // A name somebody wrote themselves comes after it, as n=.
 import { DEFAULT_WAY } from './words.ts';
-import { trying } from './edition.ts';
-import { DAYS, RAIL, NAMES, VILLAGE, Town } from './town.ts';
+import { EDITIONS, editionOf } from './edition.ts';
+import { trying } from './trying.ts';
+import { DAYS, RAIL, Town } from './town.ts';
 import type { Tap } from './town.ts';
 
 // What somebody writes on the postcard. `pic`: which picture is on the front. `way`: the address, when it is not the usual one.
@@ -26,7 +27,7 @@ export interface Gift {
 }
 
 export const LIMIT = { to: 40, from: 40, msg: 280, way: 60, name: 20 };
-const LETTERS: Record<string, number> = { x: 4, y: 5, z: VILLAGE }; // which rules each belongs to
+const letters = () => Object.assign({}, ...EDITIONS.map((e) => e.letters)) as Record<string, number>; // which rules each belongs to
 const TAPS = DAYS * 2,
   SIZE = 4 + (TAPS * 10) / 8;
 const tidy = (v: unknown, k: keyof typeof LIMIT) =>
@@ -62,11 +63,13 @@ export function encode(town: Town, card: Card) {
         bytes[4 + (at >> 3)] |= 1 << (at & 7);
       }
   });
-  return `#${Object.keys(LETTERS).find((l) => LETTERS[l] === town.edition) ?? 'x'}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
+  const ours = Object.entries(editionOf(town).letters).find(([, rules]) => rules === town.edition)![0];
+  return `#${ours}=${pack(bytes)}${town.own ? `&n=${pack(new TextEncoder().encode(tidyName(town.own)))}` : ''}&m=${m}`;
 }
 
 export function decode(hash: string): Gift | null {
-  const t = /[#&]([xyz])=([\w-]+)/.exec(hash),
+  const ruled = letters(),
+    t = new RegExp(`[#&]([${Object.keys(ruled).join('')}])=([\\w-]+)`).exec(hash),
     m = /[#&]m=([\w-]+)/.exec(hash),
     n = /[#&]n=([\w-]+)/.exec(hash);
   if (!t) return null;
@@ -102,9 +105,9 @@ export function decode(hash: string): Gift | null {
       /* then it goes by the name it was born with */
     }
     return {
-      edition: LETTERS[t[1]],
+      edition: ruled[t[1]],
       seed: bytes[0] * 256 + bytes[1],
-      called: LETTERS[t[1]] === VILLAGE ? bytes[2] * 256 + bytes[3] : (bytes[2] * 256 + bytes[3]) % NAMES, // a village's number says its language too
+      called: (bytes[2] * 256 + bytes[3]) % editionOf({ edition: ruled[t[1]] }).rules.names,
       own,
       taps,
       card,
@@ -117,10 +120,10 @@ export function decode(hash: string): Gift | null {
 // and did not come through (nothing else is ever put there, so whatever cannot be read was a town), and neither if nobody sent anything.
 // A letter nobody here has heard of belongs to an edition that came out after this copy of the game did.
 export const newer = (hash: string) => /^#[a-su]=[\w-]{40,}/.test(hash) && !/^#[mnvwxyz]=/.test(hash);
-// A village that came by post is such a letter too, for everybody who cannot try one.
+// The letter of an edition that is not released is one too, for everybody who is not trying it.
 export function openLink(hash: string): { gift: Gift | null; lost: boolean } {
   const g = decode(hash);
-  if (g && (g.edition !== VILLAGE || trying()) && new Town(g.seed, g.taps, g.edition, g.called, g.own).done)
+  if (g && (editionOf(g).released || trying()) && new Town(g.seed, g.taps, g.edition, g.called, g.own).done)
     return { gift: g, lost: false };
   return { gift: null, lost: hash.length > 1 };
 }

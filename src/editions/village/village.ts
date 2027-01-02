@@ -1,6 +1,9 @@
 // The rules of the second edition, A Village by Midnight. A prototype: see the pull request it came with.
 // The same five places in your hand hold other things: a house, a tree, a paddy, a lantern and a road.
 import type { Survey, Thing, Town, Cell, Wonder } from '../../shared/town.ts';
+import { hypot } from '../../shared/exact.ts';
+import { RAIL } from '../../shared/town.ts';
+import type { Rules, Sketch } from '../../shared/edition.ts';
 import type { Ground } from '../../shared/land.ts';
 import { line } from '../../shared/land.ts';
 import type { V2 } from '../../shared/grid.ts';
@@ -600,3 +603,43 @@ export function syllables(called: number): string[] {
   return [a[n % a.length], b[Math.floor(n / a.length)]];
 }
 export const nameOf = (called: number) => syllables(called).join((NAMES[Math.floor(called / 1000)] ?? NAMES[0])[2]);
+
+// For a village nobody planned.
+function plan({ land }: Town, { grid, line, halt, todo }: Sketch) {
+  // a communal house with its banyan and its water in the middle, and a fire next to somebody's house
+  const spare = grid
+      .map((_, i) => i)
+      .filter((i) => land.kind[i] === 'flat' && !line.includes(i))
+      .sort((p, q) => hypot(...grid[p].c) - hypot(...grid[q].c)),
+    beside = (i: number, not: number[] = []) => grid[i].near.find((j) => spare.includes(j) && !not.includes(j)),
+    a = spare.find((i) => grid[i].near.filter((j) => spare.includes(j)).length > 1) ?? spare[0],
+    b = beside(a) ?? spare[1],
+    c = beside(a, [b]) ?? spare[2],
+    gate = line.find((i) => i !== halt && land.kind[i] === 'flat'),
+    home = beside(halt, [a, b, c]); // somebody to come home to, next door to where the cart stops
+  line.push(a, b, c);
+  todo.unshift([a, 0], [a, 0], [a, 0], [a, 1], [b, 2], [c, 3], [c, 2]);
+  if (gate !== undefined) todo.push([gate, RAIL]);
+  if (home !== undefined) {
+    line.push(home);
+    todo.push([home, 0]);
+  }
+  return { start: 2, every: 2 };
+}
+export const RULES: Rules = {
+  wonders: VWONDERS,
+  after,
+  why,
+  survey,
+  population,
+  numbered: true, // the next house never looks like the last
+  names: 65536, // the number says the language too
+  call,
+  recall(x, was, lang) {
+    const next = call(x % 1, lang);
+    return next === was ? call((x + 0.3) % 1, lang) : next;
+  },
+  syllables,
+  nameOf,
+  plan,
+};

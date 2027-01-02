@@ -1,7 +1,6 @@
 // Whose town is on the stand: a new one, or your own as you left it.
 import { Town } from './town.ts';
-import { front, editionOf } from './edition.ts';
-import { save, recall as comeback, forget, keeping } from './keep.ts';
+import { front, save, recall as comeback, forget, keeping } from './keep.ts';
 import { put, canned, ways, LANGS } from './words.ts';
 import * as song from './song.ts';
 import { $, play, world, game } from './game.ts';
@@ -52,7 +51,7 @@ function lay(next: Town) {
 }
 export function start(seed = Math.floor(Math.random() * 65536)) {
   forget();
-  lay(new Town(seed, [], front().rules));
+  lay(new Town(seed, [], front().latest));
   shake(1.8, true);
   go('shaken');
   setTimeout(() => {
@@ -78,7 +77,7 @@ export function resume({ town: mine, card, written }: Own) {
   world.show(game.town, { pop: false });
   lettering();
   if (game.town.done) {
-    if (album[editionOf(mine).finale]) {
+    if (album[mine.holiday.finale]) {
       perform();
       print();
       finish(true);

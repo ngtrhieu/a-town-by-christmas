@@ -1,6 +1,7 @@
 // Your own town, kept on the device from one visit to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { save, recall, forget, keeping, read } from '../src/shared/keep.ts';
 import { encode } from '../src/shared/link.ts';
 import { Town, dream, LATEST } from '../src/shared/town.ts';

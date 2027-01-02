@@ -8,7 +8,6 @@ import { line, sideMid, sideIn, WATERLINE, type Land, type Line, type River } fr
 import { HOMES, type Group, type Town } from './town.ts';
 import { rng, type Rand, type V2 } from './grid.ts';
 import { playground, fetch, porter } from './fun.ts';
-import { village, welcome } from './guest.ts';
 import type { Mesh } from './render.ts';
 import type { World } from './world.ts';
 
@@ -285,7 +284,7 @@ export const REACT: Record<string, [how: string, sound: string, fx: string]> = {
   yard: ['none', 'laugh', 'snow'],
   empty: ['none', 'thup', 'snow'],
 };
-const ANSWER: Record<string, string> = {
+export const ANSWER: Record<string, string> = {
   fox: 'yip',
   squirrel: 'chitter',
   rabbit: 'thup',
@@ -301,10 +300,14 @@ const ANSWER: Record<string, string> = {
   team: 'jingle',
   lantern: 'chime',
 };
-welcome(({ life }) => {
-  Object.assign(REACT, life.VREACT);
-  Object.assign(ANSWER, life.VANSWER);
-});
+export const INDOORS: Record<string, string[]> = {
+  home: ['house', 'townhall', 'hotel', 'lodge', 'keeper', 'treehouse', 'igloo', 'hut', 'houseboat', 'watermill'],
+  market: ['market', 'stalls', 'treelot', 'arcade'],
+  ride: ['carousel', 'ferris', 'helter', 'swings'],
+  bath: ['spring', 'spa', 'bathhouse'],
+  fire: ['bonfire', 'tents', 'cookout'],
+  school: ['school', 'library'],
+}; // where to knock
 
 // Where people ski: from as high as they can get, past the door, and out on to the level.
 export const RUNS: Record<string, number> = { lodge: 3.4, hotel: 3.4, skilift: 4.4, cablecar: 6.4 };
@@ -364,9 +367,7 @@ export class Life {
     this.fell = -99;
   }
   who(k: number) {
-    if (this.w.town.village)
-      return this.w.stock('v' + (k % 14), (b) => village().models.villager(b, rng((k % 14) * 31 + 5)));
-    return this.w.stock('p' + (k % 9), (b) => person(b, rng((k % 9) * 31 + 5)));
+    return this.w.stock(...this.w.town.holiday.scene.folk(k));
   }
   y(x: number, z: number) {
     return this.w.town.land.at(x, z);
@@ -414,8 +415,9 @@ export class Life {
     const all = grid.map((_, i) => i),
       where = (...kinds: string[]) => all.filter((i) => kinds.includes(kind(i))),
       open = all.filter((i) => looks[i] === 'edge' || looks[i] === 'street');
-    if (town.village) {
-      village().life.villageLife(this, town, add);
+    const { populate } = town.holiday;
+    if (populate) {
+      populate(this, town, add);
       this.arrivals(town, lines, add);
       for (const [key, act] of this.acts) if (!want.has(key)) act.gone?.();
       this.acts = want;

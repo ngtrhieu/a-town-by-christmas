@@ -1,12 +1,10 @@
 // Turns a town into something alive: meshes, light, weather, people, a train.
 import { signed, SIGN } from './words.ts';
 import { Builder, MAT, rgb, trs, mul } from './mesh.ts';
-import { grounds } from './fun.ts';
 import { rise } from './rail.ts';
-import { MODELS, edge as sideOf, conifer, person, penguin, deer, sleigh } from './models.ts';
-import { doorstep, tracks } from './outdoors.ts';
-import { guest, village, welcome } from './guest.ts';
-import { Life, REACT, RUNS, piste } from './life.ts';
+import { MODELS, edge as sideOf, person, penguin, deer, sleigh } from './models.ts';
+import { doorstep } from './outdoors.ts';
+import { ANSWER, INDOORS, Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
 import { rng } from './grid.ts';
@@ -144,221 +142,11 @@ interface Sky {
   fall: number;
 }
 type Drawn = { mesh: Mesh };
-type Moods = Light & Record<string, number & number[]>; // to go through every colour alike
 
 const TAU = Math.PI * 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const scale = (hex: string, k: number) => rgb(hex).map((v) => v * k);
 
-// The light over twenty-four days: a pale first morning, a gold week, a red one, then the night.
-const MOODS = (
-  [
-    {
-      t: 0.0,
-      skyT: ['#5f9fcb', 0.85],
-      skyB: ['#f3dccb', 0.72],
-      sun: [-0.62, 0.62, 0.62],
-      sunCol: ['#ffe6c4', 0.92],
-      ambS: ['#a3c4ea', 0.44],
-      ambG: ['#b9b4c0', 0.32],
-      roomT: ['#a9cfc3', 0.62],
-      roomB: ['#f1dcc2', 0.7],
-      night: 0,
-    },
-    {
-      t: 0.36,
-      skyT: ['#4f98cc', 0.85],
-      skyB: ['#ffdfae', 0.75],
-      sun: [-0.7, 0.55, 0.55],
-      sunCol: ['#ffcf88', 1.05],
-      ambS: ['#9fc0e8', 0.42],
-      ambG: ['#c4ab98', 0.32],
-      roomT: ['#e9cf9f', 0.7],
-      roomB: ['#f6dcb4', 0.78],
-      night: 0.04,
-    },
-    {
-      t: 0.62,
-      skyT: ['#5d6fae', 0.9],
-      skyB: ['#ff9566', 0.8],
-      sun: [-0.86, 0.34, 0.38],
-      sunCol: ['#ff8a4a', 1.25],
-      ambS: ['#8f8ccb', 0.42],
-      ambG: ['#b57f80', 0.32],
-      roomT: ['#8d4a4f', 0.6],
-      roomB: ['#c4705a', 0.62],
-      night: 0.42,
-    },
-    {
-      t: 0.82,
-      skyT: ['#27336f', 0.8],
-      skyB: ['#c07a98', 0.7],
-      sun: [-0.7, 0.5, 0.5],
-      sunCol: ['#9a86d8', 0.75],
-      ambS: ['#6f78c0', 0.42],
-      ambG: ['#6f5a80', 0.3],
-      roomT: ['#2c4f4a', 0.62],
-      roomB: ['#5a4340', 0.5],
-      night: 0.8,
-    },
-    {
-      t: 1.0,
-      skyT: ['#0a1440', 0.8],
-      skyB: ['#33589c', 0.62],
-      sun: [-0.55, 0.62, 0.55],
-      sunCol: ['#a6c4ff', 0.62],
-      ambS: ['#5f80c8', 0.36],
-      ambG: ['#3a4470', 0.26],
-      roomT: ['#17493f', 0.75],
-      roomB: ['#123a33', 0.62],
-      night: 1,
-    },
-  ] as Record<string, number | (string | number)[]>[]
-).map((m) =>
-  Object.fromEntries(
-    Object.entries(m).map(([k, v]) => [
-      k,
-      Array.isArray(v) && typeof v[0] === 'string' ? scale(...(v as [string, number])) : v,
-    ]),
-  ),
-) as unknown as Light[];
-
-// The village's day is a whole one, from one in the morning to midnight, and `t` is the hour of it.
-const colours = (m: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(m).map(([k, v]) => [
-      k,
-      Array.isArray(v) && typeof v[0] === 'string' ? rgb(v[0]).map((x) => x * (v[1] as number)) : v,
-    ]),
-  ) as unknown as Moods;
-const HOURS: Moods[] = [
-  {
-    t: 1,
-    skyT: ['#1c2c66', 0.85],
-    skyB: ['#4a6fa8', 0.62],
-    sun: [0.5, 0.66, 0.5],
-    sunCol: ['#b4cdfa', 0.78],
-    ambS: ['#6f8fd0', 0.44],
-    ambG: ['#4a5478', 0.32],
-    roomT: ['#4a2a2c', 0.6],
-    roomB: ['#3a2226', 0.6],
-    night: 0.86,
-  },
-  {
-    t: 4.6,
-    skyT: ['#2b3f80', 0.85],
-    skyB: ['#7a86b4', 0.66],
-    sun: [0.6, 0.55, 0.5],
-    sunCol: ['#b0bff0', 0.74],
-    ambS: ['#7f95cf', 0.46],
-    ambG: ['#585a78', 0.32],
-    roomT: ['#5c3434', 0.62],
-    roomB: ['#4c2e30', 0.6],
-    night: 0.7,
-  },
-  {
-    t: 6.4,
-    skyT: ['#7fa3cf', 0.85],
-    skyB: ['#ffc49a', 0.78],
-    sun: [0.82, 0.36, 0.44],
-    sunCol: ['#ffc088', 1.05],
-    ambS: ['#a9b9dc', 0.44],
-    ambG: ['#a08c78', 0.32],
-    roomT: ['#c98f76', 0.64],
-    roomB: ['#e8bd98', 0.66],
-    night: 0.18,
-  },
-  {
-    t: 9,
-    skyT: ['#5fa6d3', 0.88],
-    skyB: ['#e8efdc', 0.76],
-    sun: [0.5, 0.74, 0.46],
-    sunCol: ['#fff0cc', 1.02],
-    ambS: ['#a9cbe6', 0.44],
-    ambG: ['#a9ad84', 0.34],
-    roomT: ['#e0b98a', 0.66],
-    roomB: ['#f2dcb6', 0.72],
-    night: 0,
-  },
-  {
-    t: 15,
-    skyT: ['#579fcf', 0.87],
-    skyB: ['#f7e4b8', 0.76],
-    sun: [-0.45, 0.76, 0.48],
-    sunCol: ['#ffe2a6', 1.08],
-    ambS: ['#a6c6e4', 0.43],
-    ambG: ['#b0a57c', 0.33],
-    roomT: ['#e2b27c', 0.68],
-    roomB: ['#f4d6a6', 0.74],
-    night: 0,
-  },
-  {
-    t: 17.6,
-    skyT: ['#6b6aa8', 0.9],
-    skyB: ['#ff8a58', 0.82],
-    sun: [-0.86, 0.33, 0.4],
-    sunCol: ['#ff7f48', 1.25],
-    ambS: ['#a08cc0', 0.42],
-    ambG: ['#b07a6a', 0.33],
-    roomT: ['#9a3f38', 0.62],
-    roomB: ['#cf6a4c', 0.64],
-    night: 0.34,
-  },
-  {
-    t: 19.4,
-    skyT: ['#2c2f6c', 0.82],
-    skyB: ['#b06a80', 0.68],
-    sun: [-0.66, 0.52, 0.5],
-    sunCol: ['#8f84cf', 0.7],
-    ambS: ['#6c76bc', 0.42],
-    ambG: ['#6c5668', 0.3],
-    roomT: ['#5a2428', 0.62],
-    roomB: ['#6a3330', 0.54],
-    night: 0.82,
-  },
-  {
-    t: 24,
-    skyT: ['#0a1236', 0.8],
-    skyB: ['#33508c', 0.6],
-    sun: [-0.5, 0.64, 0.55],
-    sunCol: ['#9dbcf6', 0.56],
-    ambS: ['#5a78be', 0.35],
-    ambG: ['#43425e', 0.27],
-    roomT: ['#54191c', 0.66],
-    roomB: ['#3c1418', 0.62],
-    night: 1,
-  },
-].map(colours);
-export const hourMood = (hour: number): Light => blend(HOURS, hour);
-export function mood(t: number): Light {
-  return blend(MOODS as unknown as Moods[], t);
-}
-function blend(MOODS: Moods[], t: number): Light {
-  let i = 0;
-  while (i < MOODS.length - 2 && t > MOODS[i + 1].t) i++;
-  const a = MOODS[i] as Moods,
-    b = MOODS[i + 1] as Moods,
-    f = clamp((t - a.t) / (b.t - a.t)),
-    out: Moods = {} as Moods;
-  for (const k in a)
-    out[k] = (Array.isArray(a[k]) ? a[k].map((v, j) => v + (b[k][j] - v) * f) : a[k] + (b[k] - a[k]) * f) as number &
-      number[];
-  return out;
-}
-
-const INDOORS: Record<string, string[]> = {
-  home: ['house', 'townhall', 'hotel', 'lodge', 'keeper', 'treehouse', 'igloo', 'hut', 'houseboat', 'watermill'],
-  market: ['market', 'stalls', 'treelot', 'arcade'],
-  ride: ['carousel', 'ferris', 'helter', 'swings'],
-  bath: ['spring', 'spa', 'bathhouse'],
-  fire: ['bonfire', 'tents', 'cookout'],
-  school: ['school', 'library'],
-}; // where to knock
-welcome(({ life }) => Object.assign(INDOORS, life.VINDOORS));
-// Steps of rice, on a hill in the village.
-const stepped = (town: Town, i: number) => !!town.village && village().rules.STEPPED.has(town.cells[i]?.kind as string);
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
-const PETALS = ['#ffb3c6', '#ffd257', '#ff8fae'].map((c) => rgb(c));
 const FLAKES = 3400,
   DRIFT = 420;
 
@@ -396,8 +184,6 @@ function pencil(c: CanvasRenderingContext2D, x: number, y: number, size: number)
   }
   c.restore();
 }
-// At midnight the whole sky goes off, whatever the village has built.
-const midnight = (town: Town | undefined): V2 | null => (town?.village && town.done ? [0, 0] : null);
 // What a ski run had better not go through on its way out of the mountain.
 function obstacles({ cells, land, look: { track }, grid }: Town): V3[] {
   const out: V3[] = [];
@@ -437,7 +223,7 @@ export class World {
   declare meshes: Record<string, Mesh>;
   declare plaqueText: string | null;
   declare sealed: boolean;
-  declare bulbs: number; // how many are lit on the stand
+  declare bulbs: string; // how many are lit on the stand
   declare glowing: number; // the northern lights
   declare levelled: string;
   declare trackKey: string | null;
@@ -492,15 +278,11 @@ export class World {
     this.table = new Table(this);
     this.weather();
     this.base();
-    this.bulbs = -1;
+    this.bulbs = '';
     this.glowing = 0;
     this.meshes = {};
     this.plaqueText = null;
     this.sealed = true; // whether the name is past changing
-  }
-  // Whether the page is dark behind its words at that hour of the village's day.
-  darkAt(hour: number) {
-    return hourMood(hour).night > 0.3;
   }
   make(fn: (b: Builder) => void) {
     const b = new Builder();
@@ -511,8 +293,9 @@ export class World {
   // ---------- scenery ----------
   terrain(town: Town) {
     const { land, scale: K } = town,
-      patch = town.village ? village().rules.patches(town) : null,
-      // under rice on the hill the ground makes way, for the cut is drawn with the rice
+      { scene } = town.holiday,
+      patch = scene.patches?.(town),
+      // the ground makes way for what is cut into it, which is drawn with its own
       at = (x: number, z: number) => land.at(x, z) - (patch ? 0.4 * Math.min(1, patch(x, z) / 0.3) : 0);
     // the ground, shaped once for every new globe
     this.gfx.free(this.ground?.mesh);
@@ -578,21 +361,7 @@ export class World {
           const big = r(),
             tint = r();
           if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue;
-          if (town.village) {
-            village().models.clump(
-              b,
-              r,
-              Math.cos(a) * d,
-              Math.sin(a) * d,
-              y(d, a) - 0.04,
-              full ? 0.42 + big * tint * 0.3 : 0.62 + big * tint * 0.5,
-            );
-            continue;
-          }
-          conifer(b, r, Math.cos(a) * d, Math.sin(a) * d, full ? 0.24 + big * tint * 0.3 : 0.42 + big * tint * 0.8, {
-            y: y(d, a) - 0.04,
-            tint: 0.3,
-          });
+          scene.rim(b, r, Math.cos(a) * d, Math.sin(a) * d, y(d, a) - 0.04, full, big * tint);
         }
       }),
     };
@@ -770,8 +539,8 @@ export class World {
   }
   // Twenty-four little lamps around the stand, one for each day used.
   lamps(day: number) {
-    const red = this.town?.village ?? false,
-      key = red ? 100 + day : day;
+    const { id, scene } = this.town.holiday,
+      key = id + day;
     if (key === this.bulbs) return;
     this.bulbs = key;
     this.gfx.free(this.days?.mesh);
@@ -803,23 +572,7 @@ export class World {
                   ),
                 { rx: Math.PI / 2 - 0.35 },
               );
-              if (red) {
-                // a little lantern for every hour
-                b.cyl(0, -0.03, 0.1, 0.09, 0.09, 0.06, 10, '#d9a441', MAT.metal);
-                b.ball(0, 0.0, 0.1, 0.2, i < day ? '#ff5a34' : '#5a1f1c', i < day ? MAT.bulb : MAT.bare, 0, 12, 0.86);
-                b.cyl(0, -0.3, 0.1, 0.02, 0.045, 0.12, 6, '#d9a441');
-                return;
-              }
-              b.ball(
-                0,
-                0,
-                0.07,
-                0.19,
-                i < day ? (i % 2 ? '#ffc766' : '#ff7a4a') : '#4a2024',
-                i < day ? MAT.bulb : MAT.bare,
-                0,
-                12,
-              );
+              scene.bulb(b, i < day, i);
             },
             { ry: a },
           );
@@ -875,10 +628,12 @@ export class World {
   show(town: Town, { pop = true } = {}) {
     const fresh = this.town !== town;
     this.town = town;
-    // steps of rice follow the hill as it is, and everything else up there stands on level ground
-    town.land.built = town.land.peaks.filter((i) => town.cells[i] && !stepped(town, i));
+    const { scene } = town.holiday,
+      cutInto = (i: number) => !!scene.cut?.(town.cells[i]?.kind);
+    // what is cut into the hill follows it as it is, and everything else up there stands on level ground
+    town.land.built = town.land.peaks.filter((i) => town.cells[i] && !cutInto(i));
     town.land.avoid = obstacles(town);
-    const cut = town.land.peaks.filter((i) => stepped(town, i)).map((i) => i + town.cells[i]!.kind),
+    const cut = town.land.peaks.filter(cutInto).map((i) => i + town.cells[i]!.kind),
       levelled = town.land.built.join() + '|' + cut;
     // `tuck` keeps what flies inside the glass
     if (fresh) {
@@ -911,13 +666,7 @@ export class World {
                 return [0, 1].map((v) => c[v] + ((p[v] - c[v]) * k) / 11) as V2;
               }),
         );
-    this.grounds = town.village
-      ? { play: [], fetch: [], clear: new Set() }
-      : grounds(town, fresh ? null : this.grounds, runs.flat());
-    const spare = (j: number) => {
-      const free = town.grid[j].near.filter((n) => n >= 0 && !town.cells[n] && land.kind[n] === 'flat');
-      return free[town.since[j] % free.length];
-    };
+    this.grounds = scene.grounds(town, fresh ? null : this.grounds, runs.flat());
     town.grid.forEach((g, i) => {
       const cell = town.cells[i],
         sides = g.near.map((j, s): Side => {
@@ -928,18 +677,12 @@ export class World {
             wall: cell?.kind === 'house' && k === 'house' ? town.cells[j]!.n : 0,
             water: WATER.has(k!) && WATER.has(cell?.kind!),
             road: j >= 0 && !k && land.kind[j] === 'flat',
-            ...(town.village && {
-              beside: j < 0 ? null : (k ?? (land.kind[j] === 'river' ? '~' : '')),
-              ground: land.kind[i],
-              // open ground stays mostly open: what a plot leaves lying about goes to one of its neighbours only
-              mine: cell || !k ? i < j : spare(j) === i,
-              turn: i + j + (s % 2),
-            }),
+            ...scene.side?.(town, i, s),
           };
         });
       const look = this.grounds.clear.has(i)
         ? 'yard'
-        : looks[i] === 'empty' && !town.village && town.day > 5 + ((i * 7 + town.seed) % 15)
+        : looks[i] === 'empty' && scene.woods && town.day > 5 + ((i * 7 + town.seed) % 15)
           ? 'woods'
           : looks[i]; // the forest creeps in
       const rails = track.get(i)?.pairs,
@@ -953,7 +696,7 @@ export class World {
           sides,
           rails,
           high,
-          stepped(town, i) && cut,
+          cutInto(i) && cut,
           clear.map((p) => p.map((v) => +v.toFixed(2))),
         ]);
       if (this.plots[i]?.sig === sig) return;
@@ -970,18 +713,16 @@ export class World {
         town.cells[i]!.rail,
         t.high,
         doorstep(town, i),
-        town.village && town.grid[i].near.map((j) => !!town.cells[j]),
+        scene.joined && town.grid[i].near.map((j) => !!town.cells[j]),
       ]),
     );
     if (key !== this.trackKey) {
       this.trackKey = key;
       this.gfx.free(this.track?.mesh);
-      this.track = track.size
-        ? { mesh: this.make((b) => (town.village ? village().models.lanes(b, town) : tracks(b, town))) }
-        : null;
+      this.track = track.size ? { mesh: this.make((b) => scene.tracks(b, town)) } : null;
     }
     this.populate(town);
-    this.lamps(town.village ? Math.floor(village().rules.hourOf(town)) : Math.floor(town.day));
+    this.lamps(town.holiday.clock.lamps(town));
     this.name(town.name);
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
@@ -1025,7 +766,8 @@ export class World {
       poke: -9,
       boost: 0,
     } as unknown as Standing;
-    const patch = town.village ? village().rules.patches(town) : () => 0;
+    const { scene } = town.holiday,
+      patch = scene.patches?.(town) ?? (() => 0);
     const ctx: Ctx = {
       r,
       q: rng(this.town.seed * 389 + i * 7919 + 17),
@@ -1057,7 +799,7 @@ export class World {
     };
     plot.facing = sideOf(ctx.poly, ctx.front).ry;
     MODELS[look](b, ctx);
-    if (town.village) village().beside.borders(b, ctx, cell?.kind ?? (land.kind[i] === 'flat' ? '' : '-'), i);
+    scene.borders?.(b, ctx, cell?.kind ?? (land.kind[i] === 'flat' ? '' : '-'), i);
     if (ctx.halt)
       plot.halt = {
         ...ctx.halt,
@@ -1160,13 +902,14 @@ export class World {
   populate(town: Town) {
     const { looks, rinks, forests, homes, wonders } = town.look,
       grid = town.grid,
+      { scene } = town.holiday,
       keep = (kind: string) => this.actors.filter((a) => a.kind === kind);
     const list: Actor[] = [],
       r = rng(town.seed + 77);
     const roads = grid.map((_, i) => ['street', 'market', 'edge', 'vstreet', 'vedge', 'vmarket'].includes(looks[i])),
       gy = (x: number, z: number) => town.land.at(x, z);
     const walkers = (keep('walker') as Walker[]).filter((a) => roads[a.at] || roads[a.to]);
-    const want = Math.min(26, Math.round(homes.length * (town.village ? 2 : 1.7)));
+    const want = Math.min(26, Math.round(homes.length * scene.crowd));
     const doorsteps = homes.map((h) => grid[h].near.filter((j) => j >= 0 && roads[j])).filter((d) => d.length); // houses that open onto a street
     while (doorsteps.length && walkers.length < want) {
       const k = walkers.length,
@@ -1176,9 +919,7 @@ export class World {
         kind: 'walker',
         does: 'walk',
         folk: true,
-        mesh: town.village
-          ? this.stock('v' + (k % 14), (b) => village().models.villager(b, rng((k % 14) * 31 + 5)))
-          : this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))),
+        mesh: this.stock(...scene.folk(k)),
         at,
         to: at,
         f: 1,
@@ -1237,7 +978,7 @@ export class World {
           },
         });
     });
-    if (!town.village)
+    if (scene.deer)
       forests.forEach((g) => {
         let n = 0;
         g.forEach((i) =>
@@ -1500,9 +1241,9 @@ export class World {
       this.meteors.length = 0;
       s.star = s.snow = 9;
     }
-    const warm = this.town?.village;
-    if (warm) s.lights = s.snow = 99; // no northern lights so far south, and no snow
-    if ((warm ? this.light?.night > 0.6 : this.dusk > 0.5) && (s.star -= dt) < 0) {
+    const { scene } = this.town.holiday;
+    if (!scene.flurries) s.lights = s.snow = 99; // neither northern lights nor snow
+    if (scene.starry(this.light, this.dusk) && (s.star -= dt) < 0) {
       if (!s.more && R() < 0.14) s.more = 5 + Math.floor(R() * 4);
       if (s.more) s.more--;
       s.star = s.more ? 0.25 + R() * 0.5 : 16 + R() * 28;
@@ -1838,7 +1579,7 @@ export class World {
           life: 1.3,
           max: 1.3,
           size: 0.09 + R() * 0.16,
-          col: this.town.village ? [1, 0.72, 0.5] : [0.9, 0.93, 1],
+          col: this.town.holiday.scene.dust,
           a: 0.7,
           drag: 1,
         });
@@ -1909,30 +1650,7 @@ export class World {
     const q = o.map((v) => v / this.k);
     let best: [number, Actor] | null = null;
     for (const a of this.everyone()) {
-      if (
-        !a.last ||
-        !(
-          a.folk ||
-          [
-            'train',
-            'dog',
-            'deer',
-            'penguin',
-            'fox',
-            'rabbit',
-            'robin',
-            'squirrel',
-            'owl',
-            'swan',
-            'fish',
-            'sleigh',
-            'team',
-            'lantern',
-            ...(guest?.life.BEASTS ?? []),
-          ].includes(a.kind)
-        )
-      )
-        continue;
+      if (!a.last || !(a.folk || a.kind in ANSWER)) continue;
       const c = [a.last[0], a.last[1] + (a.kind === 'train' ? 0.45 : 0.22), a.last[2]],
         v = c.map((n, i) => n - q[i]),
         t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2],
@@ -1948,7 +1666,7 @@ export class World {
     this.dusk += (light - this.dusk) * (1 - Math.exp(-dt * 1.6));
     this.skies(dt);
     this.aurora += (this.glowing - this.aurora) * (1 - Math.exp(-dt * 0.6));
-    this.light = this.town?.village ? hourMood(this.dusk * 24) : mood(this.dusk);
+    this.light = this.town.holiday.scene.light(this.dusk);
     this.blow(dt);
     this.life.update(dt);
     for (const p of this.plots) {
@@ -2050,7 +1768,10 @@ export class World {
         });
       }
     this.soar(dt);
-    if ((this.fireAt ??= midnight(this.town)) && (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0) {
+    if (
+      (this.fireAt ??= this.town.holiday.scene.fireworks?.(this.town) ?? null) &&
+      (this.nextFire = (this.nextFire ?? 0.8) - dt) < 0
+    ) {
       this.nextFire = 0.9 + Math.random() * 1.6;
       const c = [
         [5, 1.2, 0.6],
@@ -2251,11 +1972,11 @@ export class World {
       } else add(s.x * K, s.y * K, s.z * K, s.size * K, s.col![0] * k, s.col![1] * k, s.col![2] * k, 0);
     }
     const { p, s, up } = this.f,
-      petals = this.town?.village ? PETALS.map((c) => c.map((v, k) => v * white[k])) : null;
+      { scene } = this.town.holiday,
+      petals = scene.petals?.map((c) => c.map((v, k) => v * white[k]));
     for (let i = 0; i < FLAKES; i++)
       if (up[i]) {
-        // petals in the village: peach from the north, apricot from the south
-        const c = petals ? petals[i % 3] : white;
+        const c = petals ? petals[i % petals.length] : white;
         add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i] * (petals ? 0.85 : 1), c[0], c[1], c[2], 0.92);
       }
     const room = trs(0, 0, 0, yaw),
@@ -2271,8 +1992,8 @@ export class World {
       ],
       light: L,
       time: t,
-      snow: this.town?.village ? 0 : this.settled,
-      field: this.town?.village ? 1 : 0,
+      snow: scene.field ? 0 : this.settled,
+      field: scene.field ? 1 : 0,
       aurora: this.aurora,
       hue: this.hue,
       fade: this.fade,

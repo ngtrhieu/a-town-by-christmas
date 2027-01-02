@@ -14,8 +14,8 @@ import type { Step } from './coach.ts';
 
 export const coach = new Coach($('coach'));
 export const learn = (what: Taught) => Object.assign(game.taught, what);
-// Building and the postcard are lessons of their own in the village.
-export const taught = (what: 'build' | 'postcard'): Tutorial => (game.town.village ? `${what}.village` : what);
+// Building and the postcard are lessons of their own in another edition.
+export const taught = (what: 'build' | 'postcard'): Tutorial => game.town.holiday.lessons[what];
 const touch = matchMedia('(pointer: coarse)').matches;
 export function lessons() {
   const known = { look: game.taught.look || knows('camera'), build: game.taught.build || knows(taught('build')) },
