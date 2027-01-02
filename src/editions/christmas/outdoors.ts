@@ -1,54 +1,51 @@
 // What grows on the mountain, on the river and beside the track; and the track itself.
-import { MAT, mix, trs } from './mesh.ts';
 import {
-  MODELS,
+  doorAt,
+  ROOFS,
+  gable,
+  eaveBulbs,
   conifer,
   person,
+  chimney,
   garland,
-  edge,
+  BULBS,
+  lampPost,
+  WALLS,
+  present,
+  lampStone,
+} from './models.ts';
+import { rng } from '../../shared/grid.ts';
+import { line, WATERLINE, sideMid, sideIn } from '../../shared/land.ts';
+import { mix, MAT, trs } from '../../shared/mesh.ts';
+import {
+  along,
+  spare,
+  TAU,
+  SNOW,
   V,
   mid,
-  pick,
   windowAt,
-  doorAt,
-  eaveBulbs,
-  gable,
-  chimney,
-  lampPost,
-  lampStone,
-  bench,
-  present,
-  TAU,
   TRIM,
-  WOOD,
-  DARK,
-  GOLD,
-  RED,
-  GREEN,
-  SNOW,
   STONE,
-  WALLS,
-  ROOFS,
-  BULBS,
-} from './models.ts';
-import { line, sideMid, sideIn, WATERLINE } from './land.ts';
-import { PORTAL, rise, isUp } from './rail.ts';
-import { rng } from './grid.ts';
-import { HOMES } from './town.ts';
-import type { Rand, V2 } from './grid.ts';
-import type { Builder, Colour, V3 } from './mesh.ts';
-import type { Ctx } from './models.ts';
-import type { Town } from './town.ts';
+  GREEN,
+  WOOD,
+  pick,
+  RED,
+  GOLD,
+  DARK,
+  aside,
+  bench,
+  siding,
+  MODELS,
+  edge,
+} from '../../shared/models.ts';
+import { rise, isUp, PORTAL } from '../../shared/rail.ts';
+import { HOMES } from '../../shared/town.ts';
+import type { V2, Rand } from '../../shared/grid.ts';
+import type { V3, Builder, Colour } from '../../shared/mesh.ts';
+import type { Spot, Ctx } from '../../shared/models.ts';
+import type { Town } from '../../shared/town.ts';
 
-// A place on a track or a stream: where it is, which way it runs there, and the way round to face along it.
-interface Spot {
-  x: number;
-  z: number;
-  d: V2;
-  ry: number;
-  t: number;
-  pts: V2[];
-}
 // Who lives next door to a plot of track, for the arches to dress up for.
 interface Neighbours {
   home?: number;
@@ -66,53 +63,6 @@ interface Arches {
 }
 
 const ROCK = '#6f6a72';
-export const along = (pts: V2[], t: number): Spot => {
-  const L = line(pts),
-    p = L.at(L.L * t),
-    d = L.dir(Math.min(L.L - 0.05, Math.max(0.05, L.L * t)), 0.05);
-  return { x: p[0], z: p[1], d, ry: Math.atan2(d[0], d[1]), t, pts };
-};
-// Room beside a track or a stream: the roomier side, facing it.
-// How far a spot is from every line through the plot but the first.
-const spare = (ctx: Ctx, x: number, z: number, skip = 0) =>
-  Math.min(9, ...ctx.track.filter((_, k) => k !== skip).flatMap((t) => t.map((p) => Math.hypot(p[0] - x, p[1] - z))));
-// Beside the track where lines meet: across from the line that joins, or in a corner of a crossing.
-export function siding(ctx: Ctx, off: number) {
-  if (ctx.track.length < 2) return { ...aside(ctx, ctx.track[0], off), k: 1 };
-  if (ctx.track.length > 2) {
-    const c = along(ctx.track[0], 0.5),
-      [a, b] = [1, -1].map((s) => ({ x: c.x + c.d[1] * off * s, z: c.z - c.d[0] * off * s })),
-      q = spare(ctx, a.x, a.z) > spare(ctx, b.x, b.z) ? a : b;
-    return { ...q, ry: Math.atan2(c.x - q.x, c.z - q.z), c, k: 0.9 };
-  }
-  let best = null as { x: number; z: number; v: number } | null;
-  const [A] = ctx.track;
-  for (const p of ctx.poly)
-    for (const f of [0.5, 0.56, 0.62]) {
-      const x = p[0] * f,
-        z = p[1] * f,
-        da = spare(ctx, x, z, 1),
-        db = spare(ctx, x, z, 0),
-        rim = Math.min(
-          ...[0, 1, 2, 3].map((i) => {
-            const e = edge(ctx.poly, i);
-            return e.n[0] * (e.m[0] - x) + e.n[1] * (e.m[1] - z);
-          }),
-        ),
-        v = Math.min(da, db, rim + 0.3);
-      if (!best || v > best.v) best = { x, z, v };
-    }
-  const near = A.reduce((m, p) =>
-    Math.hypot(p[0] - best!.x, p[1] - best!.z) < Math.hypot(m[0] - best!.x, m[1] - best!.z) ? p : m,
-  );
-  return {
-    x: best!.x,
-    z: best!.z,
-    ry: Math.atan2(near[0] - best!.x, near[1] - best!.z),
-    c: { x: near[0], z: near[1] },
-    k: 0.55,
-  };
-}
 // Where arches can stand over the track with neither foot on another line.
 function spans(ctx: Ctx, ts: number[], foot: number) {
   if (ctx.track.length < 2) return ts.map((t: number) => along(ctx.track[0], t));
@@ -125,19 +75,6 @@ function spans(ctx: Ctx, ts: number[], foot: number) {
     }
   });
   return out;
-}
-export function aside(ctx: Ctx, pts: V2[], off: number, t = 0.5) {
-  const c = along(pts, t),
-    room = (x: number, z: number) =>
-      Math.min(
-        ...[0, 1, 2, 3].map((i) => {
-          const e = edge(ctx.poly, i);
-          return e.n[0] * (e.m[0] - x) + e.n[1] * (e.m[1] - z);
-        }),
-      );
-  const [a, b] = [1, -1].map((s) => ({ x: c.x + c.d[1] * off * s, z: c.z - c.d[0] * off * s, s })),
-    best = room(a.x, a.z) > room(b.x, b.z) ? a : b;
-  return { x: best.x, z: best.z, ry: Math.atan2(c.x - best.x, c.z - best.z), c };
 }
 function rock(m: Builder, r: Rand, x: number, z: number, R: number, h: number, y = 0) {
   const n = 7,

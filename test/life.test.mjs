@@ -90,7 +90,7 @@ test('whoever joins the song stops at the end of a phrase', () => {
 });
 
 test('presents go from one front door to another, along open plots', async () => {
-  const { errand } = await import('../src/shared/fun.ts');
+  const { errand } = await import('../src/editions/christmas/fun.ts');
   let found = 0;
   for (let seed = 1; seed < 40; seed++) {
     const town = dream(seed * 13, LATEST),
@@ -112,7 +112,7 @@ test('presents go from one front door to another, along open plots', async () =>
 });
 
 test('playgrounds and dogs keep to empty level ground, and stay where they are while the town grows', async () => {
-  const { grounds } = await import('../src/shared/fun.ts');
+  const { grounds } = await import('../src/editions/christmas/fun.ts');
   let moved = 0,
     kept = 0,
     some = 0;

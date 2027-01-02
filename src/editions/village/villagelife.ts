@@ -187,6 +187,8 @@ export const VANSWER: Record<string, string> = {
   oxcart: 'moo',
   bicycle: 'jingle',
   goer: 'hello',
+  dog: 'woof',
+  lantern: 'chime',
 };
 
 export function villageLife(life: Life, town: Town, add: (key: string, make: () => Act) => void) {
