@@ -25,7 +25,7 @@ npm run typecheck  # the types (a second)
 npm run lint       # likely mistakes, with oxlint (a second)
 npm run format     # lays the code out, with Prettier
 npm test           # the rules, the land, the railway, the links, the song and each part of the game (half a minute)
-npm run check      # builds _site/: every file the page loads is there, and every module loads
+npm run check      # builds _site/: every file the page loads is there, every module loads, and no edition leads to another
 
 npx playwright install chromium   # once, before the two browser tests; not needed when CHROME_PATH names a Chrome already installed
 
@@ -43,7 +43,7 @@ Run the rest yourself before you push: the types, and the four tests. If one can
 
 - **A unit test, in `test/`, proves that something works and keeps it from breaking.** Every feature and every fix gets one. `tools/fake-page.mjs` tries one part of the game on its own, and `tools/visit.mjs` opens the whole page, one visit after another: a reload, a link that arrives, storage that is blocked.
 - **The browser test, in `e2e/`, makes sure that a player can still get from one end of the game to the other.** It is one journey: build a town, come back to it, finish it, sign it, send it, and open it somewhere else. It must not be used to prove a single feature: change it only when the journey itself changes.
-- **`browser/` asks Chromium what the unit tests ask Node**, and only what a browser could answer differently: whether a link opens the same town there.
+- **`browser/` asks Chromium what the unit tests ask Node**, and only what a browser could answer differently: whether a link opens the same town there, and which files a page really downloads.
 - What only a real browser can show, such as how something looks or whether words fit on a small phone, is looked at on the Vercel preview.
 
 ## What must not break
@@ -55,7 +55,7 @@ Run the rest yourself before you push: the types, and the four tests. If one can
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.
-- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in the rules of its edition (`src/editions/christmas/rules.ts`). Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
+- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in its edition's `about.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
 
 ## Tutorials
 
@@ -68,7 +68,7 @@ A Vercel preview has a "Test" tab at the left edge of the screen that clears the
 The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/shared/trying.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
 
 - Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or in the village's own `Edition` (`src/editions/village/index.ts`), which is only asked once there is a village on the stand. With the switch off, the game must be exactly what it was.
-- Players who only see Christmas must not download the village. Its files (`src/editions/village/`) are fetched by `invite()` in `src/shared/guest.ts`, and no other part may import one, not even for its types. The village puts itself on the list in `src/shared/edition.ts` when it arrives, and whatever it adds to a table of `shared/` it adds from its own `index.ts`. `test/guest.test.mjs` fails if one is loaded for Christmas.
+- Players who only see Christmas must not download the village. `src/boot.ts` picks the edition before anything of it is fetched, and puts that one on the page and no other. All that a page knows about the editions it does not play is in their `about.ts`. `npm run check` fails if anything one edition loads leads into another's folder, and `test/boot.test.mjs` and `browser/editions.spec.mjs` if anything is asked for.
 - Never add another way in: no address, no setting, no link. `test/trying.test.mjs` and `npm run check` fail if the published page has one.
 - Its links (`z=`) are not yet sent by players, so its rules may still change. That ends on the day it is launched.
 
@@ -79,9 +79,10 @@ The second edition is in `main`, and no player may meet any of it yet. `trying()
 
 ## Three languages
 
-English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `src/shared/words.ts`.
+English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three: in `src/shared/words.ts` if every edition says it, and otherwise in the words of the edition that does (`src/editions/christmas/words.ts`, `src/editions/village/villagewords.ts`).
 
 - What the game says is looked up by its English text: add it to both `ZH` and `VI`. `npm test` catches most missing lines, not all.
+- Nothing about Christmas goes into `src/shared/words.ts`, except what `index.html` says. An edition's own words go before the shared ones, by the same English text.
 - What people say, and the messages and addresses the dice throw, are written afresh in each language rather than translated. Write something a native speaker would say.
 
 ## TypeScript, and no libraries
@@ -97,7 +98,9 @@ The game is written in TypeScript, in `src/`. `npm run build` checks the types, 
 
 README.md says what each file in `src/` is for. `page.ts` only opens the page; put a change in the part it belongs to.
 
-- **Each edition keeps to its own folder.** `src/shared/` imports only from `shared/`; a file in `src/editions/<id>/` only from `shared/` and its own folder; `src/boot.ts` only from `shared/` and each edition's `about.ts`; and `about.ts` imports nothing. `npm run lint` refuses anything else (`tools/lint-editions.mjs`), types too. `src/shared/guest.ts` has the only two exceptions, and they go with it when [#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57) is done: don't add another.
+- **Each edition keeps to its own folder.** `src/shared/` imports only from `shared/`; a file in `src/editions/<id>/` only from `shared/` and its own folder; `src/boot.ts` only from `shared/` and each edition's `about.ts`; and `about.ts` imports nothing. `npm run lint` refuses anything else (`tools/lint-editions.mjs`), types too.
+- **One page, one edition.** An edition is never swapped for another on an open page: the page opens again, with a link of the other one or with its name after the address (`#christmas`, `#village`), which opens your own town of that edition. `src/shared/about.ts` does this, and knows what every `about.ts` says: ask it, and not `Edition`, for whatever may concern an edition that is not on the page.
+- **Another edition is a folder and a line in `src/boot.ts`**, and nothing in `shared/` or the other editions changes for it. `tools/third/` is the smallest one there can be: `npm run check` builds it beside the others in a copy of the game, and `test/third.test.mjs` opens it.
 
 - **Shared code never asks which edition it is playing.** What differs between editions is a field or a hook of `Edition`, in `src/shared/edition.ts`, asked of the town: `town.holiday.clock.date(town)`. Each edition answers it in its own `index.ts`. So no `if` about Christmas or the village in `shared/`: add a field to `Edition`, and an answer to every edition. What a plot looks like, what a tap does there and what an animal answers are tables in `shared/` (`MODELS`, `REACT`, `INDOORS`, `ANSWER`) that know no edition: each edition adds its own, and borrows none of another's (`test/apart.test.mjs`). `test/edition.test.mjs` plays an edition that `shared/` has never heard of.
 - What more than one part changes is in `game`, in `src/shared/game.ts`. What only one part changes stays in that part.

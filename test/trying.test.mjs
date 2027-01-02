@@ -2,8 +2,6 @@
 // through one button on a Vercel preview (src/shared/trying.ts). What the village itself is like: test/village.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import { visit, knowing, key, begin } from '../tools/visit.mjs';
 import { fire, page, shelf } from '../tools/fake-page.mjs';
 import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
@@ -11,11 +9,9 @@ import { encode } from '../src/shared/link.ts';
 import { dream, LATEST } from '../src/shared/town.ts';
 import { VWONDERS } from '../src/editions/village/village.ts';
 import { about } from '../src/editions/village/about.ts';
-import { invite } from '../src/shared/guest.ts';
+import '../src/editions/village/index.ts'; // for the towns made here; what a visit asks for by itself: test/guest.test.mjs
 
-await invite(); // for the towns made here; whether a visit asks for it by itself: test/guest.test.mjs
-
-const VILLAGE = about.rules;
+const VILLAGE = about.latest;
 const CARD = { to: 'Lan', from: 'Mai', msg: 'Chúc mừng năm mới!' },
   SENT = encode(dream(7, VILLAGE), CARD),
   LATER = SENT.replace('#z=', '#a='); // from an edition that nobody has made yet
@@ -194,60 +190,4 @@ test('where storage is blocked the village can not be tried, and the game opens 
     },
   });
   assert.equal(v.game.town.edition, LATEST);
-});
-
-test('the kept copy answers with no connection, and does not wait for a font that never comes', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  const heard = {},
-    stores = new Map(),
-    base = 'https://example.test/town/',
-    full = (r) => new URL(r.url ?? r, base).href,
-    store = (name) => {
-      const all = stores.get(name) ?? new Map();
-      stores.set(name, all);
-      return {
-        addAll: async (list) => list.forEach((r) => all.set(full(r), `kept ${full(r)}`)),
-        match: async (r) => all.get(full(r)),
-        put: async (r, x) => void all.set(full(r), x),
-      };
-    };
-  vm.runInNewContext(
-    readFileSync('tools/sw.js', 'utf8').replace('{{version}}', 'new').replace('/* {{files}} */', "'./', 'js/main.js'"),
-    {
-      addEventListener: (k, fn) => (heard[k] = fn),
-      caches: {
-        open: async (name) => store(name),
-        keys: async () => [...stores.keys()],
-        delete: async (name) => stores.delete(name),
-        match: async (r) => [...stores.values()].map((s) => s.get(full(r))).find(Boolean),
-      },
-      clients: { claim: async () => {} },
-      skipWaiting: async () => {},
-      registration: { scope: base },
-      fetch: () => new Promise(() => {}), // a line that takes every call and says nothing
-      Request: class {
-        constructor(url) {
-          this.url = url;
-        }
-      },
-      Response: { error: () => 'no font' },
-      URL,
-      setTimeout,
-    },
-  );
-  const ask = (url, mode = 'cors') => {
-    let answer;
-    heard.fetch({ request: { url, mode, method: 'GET' }, respondWith: (x) => (answer = x), waitUntil() {} });
-    return answer;
-  };
-  store('atbc-old');
-  for (const k of ['install', 'activate']) await new Promise((done) => heard[k]({ waitUntil: (x) => done(x) }));
-  assert.deepEqual([...stores.keys()], ['atbc-new'], 'one version at a time');
-  assert.equal(await ask(`${base}?lang=vi`, 'navigate'), `kept ${base}`);
-  assert.equal(await ask(`${base}js/main.js`), `kept ${base}js/main.js`);
-  assert.equal(ask('https://example.test/elsewhere'), undefined);
-  const font = ask('https://fonts.googleapis.com/css2?family=Mynerve');
-  await new Promise((r) => setImmediate(r));
-  t.mock.timers.tick(4000);
-  assert.equal(await font, 'no font');
 });

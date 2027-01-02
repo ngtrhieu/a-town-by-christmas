@@ -1,5 +1,68 @@
-// What has to be known about Christmas before any of its files are fetched. It imports nothing.
+// What has to be known about Christmas on every page, even on one that plays another edition and never fetches the rest of it: whose a link is, what
+// is kept under which name, and the stamps in its half of the binder. It imports nothing, and index.ts takes all of it from here. See shared/about.ts.
 export const about = {
   id: 'christmas',
-  letters: 'xy', // what its links start with
-};
+  title: ['Christmas', '圣诞', 'Giáng sinh'], // on its half of the binder
+  letters: { 'x': 4, 'y': 5 }, // what its links start with, and the number of the rules each stands for
+  latest: 5, // the rules that a new one is made with
+  released: true, // until it is, only whoever is trying it (shared/trying.ts) may meet it
+  slot: '', // what comes after the names of what is kept on this device: never to be changed
+  postmark: { year: '2026', hour: '' },
+  // Its stamps, in the order of the binder. Never rename or remove an id: a stamp somebody has collected is kept under it.
+  stamps: [
+    ['clocktower', 'The Clock Tower', '钟楼', 'Tháp đồng hồ'],
+    ['fir', 'The Old Fir', '老冷杉', 'Cây thông cổ thụ'],
+    ['xmastree', 'The Christmas Tree', '圣诞树', 'Cây thông Noel'],
+    ['chapel', 'The Chapel', '小教堂', 'Nhà nguyện'],
+    ['glasshouse', 'The Winter Garden', '冬日花房', 'Nhà kính mùa đông'],
+    ['igloo', 'The Igloo', '冰屋', 'Lều tuyết'],
+    ['treehouse', 'The Treehouse', '树屋', 'Nhà trên cây'],
+    ['snowman', 'The Snowman', '雪人', 'Người tuyết'],
+    ['hut', 'The Fishing Hut', '冰钓小屋', 'Chòi câu cá'],
+    ['ship', 'The Frozen Ship', '冰封的船', 'Con tàu mắc kẹt'],
+    ['castle', 'The Ice Palace', '冰宫', 'Lâu đài băng'],
+    ['aurora', 'The Northern Lights', '北极光', 'Cực quang'],
+    ['balloon', 'The Flying House', '飞屋', 'Ngôi nhà bay'],
+    ['bonfire', 'The Bonfire', '篝火', 'Lửa trại'],
+    ['spring', 'The Hot Spring', '温泉', 'Suối nước nóng'],
+    ['carousel', 'The Carousel', '旋转木马', 'Vòng quay ngựa gỗ'],
+    ['lighthouse', 'The Lighthouse', '灯塔', 'Ngọn hải đăng'],
+    ['penguins', 'The Penguins', '企鹅', 'Chim cánh cụt'],
+    ['skaters', 'The Skating Rink', '溜冰场', 'Sân trượt băng'],
+    ['reindeer', 'The Reindeer', '驯鹿', 'Tuần lộc'],
+    ['market', 'The Christmas Market', '圣诞集市', 'Chợ Giáng sinh'],
+    ['railway', 'The Railway', '铁路', 'Đường sắt'],
+    ['fireworks', 'The Fireworks', '烟花', 'Pháo hoa'],
+    ['sleigh', 'The Sleigh', '圣诞雪橇', 'Xe tuần lộc của ông già Noel'],
+    ['lodge', 'The Ski Lodge', '滑雪小屋', 'Nhà nghỉ trượt tuyết'],
+    ['hotel', 'The Grand Hotel', '大饭店', 'Khách sạn trên núi'],
+    ['observatory', 'The Observatory', '天文台', 'Đài thiên văn'],
+    ['yeti', 'The Yeti', '雪怪', 'Người tuyết Yeti'],
+    ['skilift', 'The Ski Lift', '登山缆椅', 'Ghế cáp lên núi'],
+    ['cablecar', 'The Cable Car', '缆车', 'Cáp treo'],
+    ['toboggan', 'The Toboggan Run', '雪橇滑道', 'Máng trượt tuyết'],
+    ['skijump', 'The Ski Jump', '跳台滑雪', 'Dốc nhảy trượt tuyết'],
+    ['ark', 'The Ark', '方舟', 'Con tàu Noah'],
+    ['watermill', 'The Watermill', '水车磨坊', 'Cối xay nước'],
+    ['coveredbridge', 'The Covered Bridge', '廊桥', 'Cầu có mái che'],
+    ['ponte', 'The Bridge of Houses', '桥上人家', 'Cầu có nhà ở'],
+    ['houseboat', 'The Houseboat', '船屋', 'Nhà thuyền'],
+    ['canal', 'The Skating Canal', '溜冰河道', 'Kênh trượt băng'],
+    ['lanterns', 'The River of Lanterns', '河灯', 'Sông hoa đăng'],
+    ['swanboat', 'The Swan Boat', '天鹅船', 'Thuyền thiên nga'],
+    ['station', 'The Station', '火车站', 'Nhà ga'],
+    ['lightarch', 'The Tunnel of Lights', '灯光隧道', 'Đường hầm ánh sáng'],
+    ['icearch', 'The Ice Arch', '冰拱门', 'Cổng băng'],
+    ['tunnel', 'The Mountain Tunnel', '山间隧道', 'Hầm xuyên núi'],
+    ['trestle', 'The Railway Bridge', '铁路桥', 'Cầu đường sắt'],
+    ['crossing', 'The Crossing', '铁轨交叉口', 'Ngã tư đường ray'],
+    ['roundtrip', 'The Round Trip', '环游一圈', 'Chuyến tàu vòng quanh'],
+    ['viaduct', 'The Viaduct', '高架铁路', 'Cầu cạn'],
+    ['arcade', 'The Shops Under the Arches', '桥洞小店', 'Tiệm dưới gầm cầu'],
+    ['highstation', 'The Station in the Sky', '空中车站', 'Nhà ga trên cao'],
+    ['treetops', 'The Treetop Line', '树梢线', 'Chuyến tàu trên ngọn cây'],
+    ['icefall', 'The Frozen Falls', '冰瀑布', 'Thác băng'],
+    ['flyover', 'The Flyover', '立体交叉', 'Cầu vượt'],
+    ['express', 'The Christmas Express', '圣诞特快', 'Tàu tốc hành Giáng sinh'],
+  ],
+} as const;

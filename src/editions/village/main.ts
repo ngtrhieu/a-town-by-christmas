@@ -1,3 +1,3 @@
-// Opens the page with A Village by Midnight: boot.ts puts this on it. It does not import what the village brings (index.ts), because the page asks for
-// that itself (shared/guest.ts): then it can say so when the village does not get here.
+// Opens the page with A Village by Midnight: boot.ts puts this on it. What the village brings comes first, and then the page that shows it.
+import './index.ts';
 import '../../shared/page.ts';

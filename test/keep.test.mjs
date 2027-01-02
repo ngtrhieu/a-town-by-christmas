@@ -6,7 +6,7 @@ import { save, recall, forget, keeping, read } from '../src/shared/keep.ts';
 import { encode } from '../src/shared/link.ts';
 import { Town, dream, LATEST } from '../src/shared/town.ts';
 import { DROPPED } from '../tools/dropped.mjs';
-import { DEFAULT_WAY } from '../src/shared/words.ts';
+import { DEFAULT_WAY } from '../src/editions/christmas/words.ts';
 
 const shelf = new Map();
 const works = {

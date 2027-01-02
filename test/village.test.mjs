@@ -31,11 +31,10 @@ import { about } from '../src/editions/village/about.ts';
 import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
 import { SPRING_TUNE } from '../src/editions/village/villagesong.ts';
-import { invite } from '../src/shared/guest.ts';
 
-await invite();
+await import('../src/editions/village/index.ts');
 
-const VILLAGE = about.rules;
+const VILLAGE = about.latest;
 
 const [HOUSE, TREE, PADDY, LANTERN, ROAD] = [0, 1, 2, 3, 4],
   village = (seed, taps = []) => new Town(seed, taps, VILLAGE, 0),

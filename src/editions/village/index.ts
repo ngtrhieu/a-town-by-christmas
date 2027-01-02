@@ -86,14 +86,8 @@ const scene: Scene = {
 };
 
 export const VILLAGE: Edition = {
-  id: about.id,
-  title: 'Tết',
-  letters: { z: about.rules },
-  latest: about.rules,
-  released: false,
-  slot: '.village',
+  ...about,
   finale: 'vmidnight',
-  postmark: { year: '2027', hour: '00:00' },
   way: '',
   rules: RULES,
   voice: VILLAGE_VOICE,

@@ -1,5 +1,6 @@
 // Playing with no connection (#44). The build writes sw.js, which keeps a copy of everything the page loads; this file asks the browser to use it.
 // It is tried together with the village (trying.ts): no build but a Vercel preview has an sw.js, and there is none while working on the game.
+import { here } from './about.ts';
 import { trying } from './trying.ts';
 
 const copies = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
@@ -11,8 +12,8 @@ export function setUpOffline() {
     navigator.serviceWorker
       .register('sw.js', { updateViaCache: 'none' })
       .then((r) => {
-        r.active?.postMessage(fonts());
-        navigator.serviceWorker.ready.then((r) => r.active?.postMessage(fonts()));
+        r.active?.postMessage(opened());
+        navigator.serviceWorker.ready.then((r) => r.active?.postMessage(opened()));
       })
       .catch(() => {});
   if (document.readyState === 'complete') go();
@@ -27,8 +28,9 @@ async function clear() {
     /* then there was none */
   }
 }
-// The fonts the page has already loaded, so that the first visit is enough.
-const fonts = () => ({
+// What the page has already loaded, so that the first visit is enough: its edition, which is not kept until somebody opens it, and its fonts.
+const opened = () => ({
+  edition: here().id,
   keep: performance
     .getEntriesByType('resource')
     .map((e) => e.name)

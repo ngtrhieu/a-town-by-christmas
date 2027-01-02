@@ -1,10 +1,9 @@
-// What Christmas brings to the game. Its words are still in shared/words.ts, and come here next (#57).
+// What Christmas brings to the game.
 import './districts.ts';
-import { DEFAULT_WAY } from '../../shared/words.ts';
 import { register } from '../../shared/edition.ts';
 import { rng } from '../../shared/grid.ts';
 import { MAT } from '../../shared/mesh.ts';
-import { DAYS, LATEST } from '../../shared/town.ts';
+import { DAYS } from '../../shared/town.ts';
 import { about } from './about.ts';
 import { CAROL_TUNE } from './carol.ts';
 import { grounds } from './fun.ts';
@@ -13,8 +12,10 @@ import { car, populate, runs } from './life.ts';
 import { mood } from './light.ts';
 import { conifer, person } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
+import { PHOTOS } from './photos.ts';
 import { RULES } from './rules.ts';
 import { others, trail } from './wild.ts';
+import { CHRISTMAS_VOICE, DEFAULT_WAY } from './words.ts';
 import type { Clock, Edition, Scene } from '../../shared/edition.ts';
 
 const clock: Clock = {
@@ -54,23 +55,18 @@ const scene: Scene = {
 };
 
 export const CHRISTMAS: Edition = {
-  id: about.id,
-  title: 'Christmas',
-  letters: { x: 4, y: LATEST },
-  latest: LATEST,
-  released: true,
-  slot: '',
+  ...about,
   finale: 'sleigh',
-  postmark: { year: '2026', hour: '' },
   way: DEFAULT_WAY,
   rules: RULES,
-  voice: null,
+  voice: CHRISTMAS_VOICE,
   hints: HINTS,
   lessons: { build: 'build', postcard: 'postcard' },
   clock,
   tune: CAROL_TUNE,
   card: { snow: true, back: '#1f5a50', rays: '#2a6d5f', flecks: '255,255,255', edge: '#7d1f1e', word: '#b8362b' },
   scene,
+  photos: PHOTOS,
   populate,
 };
 register(CHRISTMAS);

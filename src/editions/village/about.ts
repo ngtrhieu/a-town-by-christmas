@@ -1,6 +1,69 @@
-// What has to be known about A Village by Midnight before any of its files are fetched. It imports nothing.
+// What has to be known about A Village by Midnight on every page, even on one that plays another edition and never fetches the rest of it. It imports
+// nothing, and index.ts takes all of it from here. See shared/about.ts.
 export const about = {
   id: 'village',
-  rules: 6, // the edition number its towns are made with
-  letters: 'z', // what its links start with
-};
+  title: ['Tết', '新年', 'Tết'], // on its half of the binder
+  letters: { 'z': 6 }, // what its links start with, and the number of the rules each stands for
+  latest: 6, // the rules that a new one is made with
+  released: false, // until it is, only whoever is trying it (shared/trying.ts) may meet it
+  slot: '.village', // what comes after the names of what is kept on this device: never to be changed
+  postmark: { year: '2027', hour: '00:00' },
+  // Its stamps, in the order of the binder. Never rename or remove an id: a stamp somebody has collected is kept under it.
+  stamps: [
+    ['vdinh', 'The Communal House', '祠堂', 'Đình làng'],
+    ['vwater', 'Banyan, Water and Yard', '榕树、水塘、晒谷场', 'Cây đa, giếng nước, sân đình'],
+    ['vmarket', 'The Tết Market', '年货市集', 'Chợ Tết'],
+    ['vpagoda', 'The Pagoda', '寺庙', 'Ngôi chùa'],
+    ['vred', 'Red Doors', '红门春联', 'Cửa đỏ câu đối'],
+    ['vhedge', 'Village in Bamboo', '竹林环村', 'Lũy tre làng'],
+    ['vrice', 'Rice Bowl', '鱼米之乡', 'Vựa lúa'],
+    ['vbuffalo', 'The Buffalo Boy', '牧童与水牛', 'Chú bé chăn trâu'],
+    ['vbuds', 'Lucky Buds', '枝头红包', 'Cành đào lì xì'],
+    ['vkumquat', 'The Kumquat Tree', '金桔树', 'Cây quất'],
+    ['vneu', 'The Tết Pole', '年竿', 'Cây nêu'],
+    ['vbanhchung', 'The Bánh Chưng Fire', '守夜煮年粽', 'Nồi bánh chưng'],
+    ['vfeast', 'Year-End Meal', '年夜饭', 'Mâm cơm tất niên'],
+    ['vgoat', 'Year of the Goat Lantern', '羊年花灯', 'Đèn lồng năm Mùi'],
+    ['vlotus', 'The Lotus Pond', '荷花塘', 'Đầm sen'],
+    ['vpuppets', 'The Water Puppets', '水上木偶戏', 'Múa rối nước'],
+    ['vwish', 'Wishing Lights', '许愿灯', 'Hoa đăng'],
+    ['vhome', 'Coming Home', '回家过年', 'Về quê ăn Tết'],
+    ['vgate', 'The Village Gate', '村口牌坊', 'Cổng làng'],
+    ['vgolden', 'The Golden Steps', '金色梯田', 'Ruộng bậc thang'],
+    ['vhilltemple', 'The Temple on the Hill', '山上小庙', 'Đền trên đồi'],
+    ['vtiledbridge', 'The Tiled Bridge', '瓦顶廊桥', 'Cầu ngói'],
+    ['vfloating', 'The Floating Market', '水上集市', 'Chợ nổi'],
+    ['vstage', 'The Chèo Stage', '嘲剧戏台', 'Sân khấu chèo'],
+    ['vwrestle', 'The Wrestling Ring', '摔跤场', 'Sới vật'],
+    ['vchess', 'Human Chess', '真人象棋', 'Cờ người'],
+    ['vscholar', 'The Calligrapher', '写春联的先生', 'Ông đồ'],
+    ['vprints', 'The Print Workshop', '年画作坊', 'Xưởng tranh Đông Hồ'],
+    ['vsilk', 'The Silk Yard', '晒绸院', 'Sân phơi lụa'],
+    ['vflowermarket', 'The Flower Market', '年花市场', 'Chợ hoa Tết'],
+    ['vnightmarket', 'The Night Market', '夜市', 'Chợ đêm'],
+    ['vricepaper', 'The Rice Paper Racks', '晒米纸', 'Sân phơi bánh tráng'],
+    ['vbaichoi', 'The Bài Chòi Huts', '牌棚对歌', 'Chòi bài chòi'],
+    ['vincense', 'The Incense Yard', '晒香场', 'Sân phơi nhang'],
+    ['vplough', 'The First Furrow', '开春第一犁', 'Lễ tịch điền'],
+    ['vkiln', 'The Pottery Kiln', '陶窑', 'Lò gốm'],
+    ['vonepillar', 'The One Pillar Pagoda', '独柱寺', 'Chùa Một Cột'],
+    ['vstorks', 'Stork Island', '白鹭岛', 'Đảo cò'],
+    ['vtower', 'The Seven-Storey Tower', '七层宝塔', 'Tháp bảy tầng'],
+    ['vbell', 'The Bell Tower', '钟楼', 'Gác chuông'],
+    ['vlion', 'The Lion on the Poles', '梅花桩舞狮', 'Lân lên mai hoa thung'],
+    ['vdragon', 'The Dragon Dance', '舞龙', 'Múa rồng'],
+    ['vpho', 'The Phở Stall', '路边河粉摊', 'Quán phở'],
+    ['vbus', 'The Last Bus Home', '回家的末班车', 'Chuyến xe cuối về quê'],
+    ['vcross', 'The Crossroads', '十字路口', 'Ngã tư đường làng'],
+    ['vbanks', 'Two Banks', '两岸人家', 'Đôi bờ'],
+    ['vcloud', 'The Village in the Clouds', '云上人家', 'Bản trên mây'],
+    ['vrong', 'The Rông House', '高脚大屋', 'Nhà rông'],
+    ['vnemcon', 'The Ném Còn Pole', '抛绣球', 'Ném còn'],
+    ['vwaterwheel', 'The Bamboo Waterwheel', '竹水车', 'Cọn nước'],
+    ['vmonkeybridge', 'The Monkey Bridge', '独竹桥', 'Cầu khỉ'],
+    ['vbaskets', 'The Basket Boats', '圆箩船', 'Thuyền thúng'],
+    ['vcarp', 'The Kitchen Gods’ Carp', '灶神的鲤鱼', 'Cá chép ông Táo'],
+    ['vrace', 'The Boat Race', '龙舟赛', 'Đua thuyền'],
+    ['vmidnight', 'Midnight', '午夜', 'Giao thừa'],
+  ],
+} as const;

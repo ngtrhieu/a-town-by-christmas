@@ -1,6 +1,7 @@
 // Whose town is on the stand: a new one, or your own as you left it.
 import { Town } from './town.ts';
-import { front, save, recall as comeback, forget, keeping } from './keep.ts';
+import { save, recall as comeback, forget, keeping } from './keep.ts';
+import { address, front, here, home, reopen } from './about.ts';
 import { put, canned, ways, LANGS } from './words.ts';
 import * as song from './song.ts';
 import { $, play, world, game } from './game.ts';
@@ -35,7 +36,7 @@ function lay(next: Town) {
   game.posted = '';
   $('tocard').hidden = true;
   put($('fresh'), 'Build another town');
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', address(here()));
   if (game.held) down();
   (document.activeElement as HTMLElement | null)?.blur?.();
   game.taught = {};
@@ -51,7 +52,7 @@ function lay(next: Town) {
 }
 export function start(seed = Math.floor(Math.random() * 65536)) {
   forget();
-  lay(new Town(seed, [], front().latest));
+  lay(new Town(seed, [], here().latest));
   shake(1.8, true);
   go('shaken');
   setTimeout(() => {
@@ -95,6 +96,9 @@ export const keep = () => !game.gift && save(game.town, game.message, !!game.dea
 export function begin() {
   // building goes on where you left off, if there is anywhere
   song.wake();
+  // from a town that was sent, back to your own or on to a new one, whichever edition that is in
+  const next = game.gift || game.lost ? (home() ?? front()) : here();
+  if (next !== here()) return reopen(next);
   const own = comeback();
   if (own) resume(own);
   else start();

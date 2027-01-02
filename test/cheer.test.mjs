@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cheer, READ, LINGER } from '../src/shared/cheer.ts';
-import { CHEERS } from '../src/shared/words.ts';
+import { CHRISTMAS_VOICE } from '../src/editions/christmas/words.ts';
+
+const { cheers: CHEERS } = CHRISTMAS_VOICE;
 
 const dice = (seed) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
