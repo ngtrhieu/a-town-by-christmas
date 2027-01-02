@@ -27,8 +27,9 @@ import * as song from '../src/shared/song.ts';
 import { MODELS } from '../src/shared/models.ts';
 import { meeting } from '../src/editions/village/villagebeside.ts';
 import { lanes } from '../src/editions/village/villagemodels.ts';
-import { Builder, MAT } from '../src/shared/mesh.ts';
+import { Builder, MAT, rgb } from '../src/shared/mesh.ts';
 import { rng } from '../src/shared/grid.ts';
+import { sideMid } from '../src/shared/land.ts';
 import { about } from '../src/editions/village/about.ts';
 import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
@@ -589,6 +590,103 @@ test('one plot of road is a road already, and it turns towards what is next door
       [x, z] = [u, v];
     }
   }
+});
+
+test('a road on the edge stays in the village', () => {
+  const MIDDLE = rgb('#c4a065');
+  let edges = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const land = village(seed).land.kind,
+      plots = village(seed).grid.flatMap((g, i) => (land[i] === 'flat' && g.near.includes(-1) ? [i] : []));
+    // each of them alone, and then with road all along the edge
+    for (const taps of [...plots.map((i) => [i]), plots]) {
+      const town = village(seed);
+      for (const i of taps) town.place(i, ROAD);
+      for (const [i, { sides, pairs }] of town.look.track) {
+        for (const s of [...sides, ...pairs.flat()])
+          assert.ok(s === null || town.grid[i].near[s] >= 0, `seed ${seed}: the road leaves the village at plot ${i}`);
+        edges++;
+      }
+      // and the strip between the two ruts is not drawn across the edge either
+      const b = new Builder(),
+        strip = [];
+      lanes(b, town);
+      for (let k = 0; k < b.d.length; k += 11)
+        if (MIDDLE.every((c, n) => Math.abs(b.d[k + 6 + n] - c) < 1e-4)) strip.push([b.d[k], b.d[k + 2]]);
+      assert.ok(strip.length);
+      for (const i of taps)
+        town.grid[i].near.forEach((j, s) => {
+          if (j >= 0) return;
+          const [x, z] = sideMid(town.grid[i].poly, s),
+            far = Math.min(...strip.map((p) => Math.hypot(p[0] - x, p[1] - z)));
+          assert.ok(far > 0.25, `seed ${seed}: the road goes over the edge of plot ${i}, ${far}`);
+        });
+    }
+  }
+  assert.ok(edges > 500);
+});
+
+test('a road at the foot of the hill turns up it, and to whatever has been built there', () => {
+  let bare = 0,
+    built = 0,
+    passing = 0;
+  const up = ({ grid, land, look }, i) =>
+    look.track
+      .get(i)
+      .sides.map((s) => grid[i].near[s])
+      .filter((j) => land.kind[j] === 'peak');
+  // how high the road and what goes on from it reach
+  const top = (town) => {
+    const b = new Builder();
+    lanes(b, town);
+    let y = 0;
+    for (let k = 1; k < b.d.length; k += 11) y = Math.max(y, b.d[k]);
+    return y;
+  };
+  for (let seed = 1; seed < 40; seed++) {
+    const { grid, land } = village(seed);
+    grid.forEach(({ near }, i) => {
+      const hills = near.filter((j) => land.kind[j] === 'peak');
+      if (land.kind[i] !== 'flat' || !hills.length) return;
+      const town = village(seed);
+      town.place(i, ROAD);
+      assert.equal(up(town, i).length, 1, `seed ${seed}: the road at ${i} goes past the hill`);
+      bare++;
+      for (const j of hills) {
+        const next = village(seed);
+        next.place(i, ROAD);
+        next.place(j, HOUSE);
+        next.land.built = [j];
+        assert.deepEqual(up(next, i), [j], `seed ${seed}: the road at ${i} goes past the house at ${j}`);
+        assert.ok(top(next) > land.h[j], `seed ${seed}: the stairs from ${i} stop below the house at ${j}`);
+        built++;
+      }
+      // over a bare slope to a house further up, which has nothing to do with the road
+      for (const j of land.peaks.filter((j) => !near.includes(j) && grid[j].near.some((k) => hills.includes(k)))) {
+        const far = village(seed);
+        far.place(i, ROAD);
+        far.place(j, HOUSE);
+        far.land.built = [j];
+        const b = new Builder(),
+          [x, z] = grid[j].c;
+        lanes(b, far);
+        let gap = 9;
+        for (let k = 0; k < b.d.length; k += 11) gap = Math.min(gap, Math.hypot(b.d[k] - x, b.d[k + 2] - z));
+        if (up(far, i).some((h) => grid[h].near.includes(j)))
+          assert.ok(gap < 0.9, `seed ${seed}: the path from ${i} ends ${gap} from the house at ${j}`);
+      }
+      // a road that only passes by gets a turning
+      const ways = [0, 1].find((s) => [s, s + 2].every((t) => near[t] >= 0 && land.kind[near[t]] === 'flat'));
+      if (ways === undefined) return;
+      const long = village(seed);
+      for (const j of [i, near[ways], near[ways + 2]]) long.place(j, ROAD);
+      long.place(hills[0], HOUSE);
+      const reached = [i, near[ways], near[ways + 2]].filter((k) => up(long, k).includes(hills[0]));
+      assert.equal(reached.length, 1, `seed ${seed}: ${reached.length} ways from the road up to ${hills[0]}`);
+      passing++;
+    });
+  }
+  assert.ok(bare > 100 && built > 100 && passing > 20, `${bare}, ${built}, ${passing}`);
 });
 
 test('roads side by side join, whatever their number, and everybody can walk them', () => {

@@ -331,6 +331,8 @@ export const TOGETHER: Record<string, string[]> = {
 
 // How the road lies in each plot. It never has to lead anywhere: it joins the road next door if there is one, turns in at somebody's gate, a market or a
 // field if there is one of those, and otherwise just goes across and peters out in the grass.
+// It never leaves the village: on the edge it bends round instead. At the foot of the hill it turns in, and steps go on up from there, above all to
+// whatever has been built; a road that only passes by gets a turning to it.
 const GATES = new Set([
   ...VHOMES,
   'vpagoda',
@@ -346,9 +348,12 @@ const GATES = new Set([
   'vbell',
   'vtower',
 ]);
+// Road with nothing beside it but trees or lanterns, and so with room for a turning.
+const PLAIN = new Set(['rail', 'vavenue', 'vlightroad']);
 export function roads(town: Town): Track {
   const { grid, cells, land } = town,
     out: Track = new Map(),
+    all = new Map<number, number[]>(),
     banks = (i: number) => [0, 1, 2, 3].filter((s) => !land.river?.sides.get(i)?.includes(s)),
     open = (i: number, s: number) => land.kind[i] !== 'river' || banks(i).includes(s);
   cells.forEach((c, i) => {
@@ -360,14 +365,38 @@ export function roads(town: Town): Track {
     else {
       const gates = of((j) => GATES.has(cells[j]?.kind ?? '')),
         level = of((j) => !cells[j] && land.kind[j] === 'flat'),
+        // one way up the hill is enough, and rather to something than to nothing
+        hill = (s: number) =>
+          near[s] < 0 || land.kind[near[s]] !== 'peak' || sides.some((t) => land.kind[near[t]] === 'peak')
+            ? 0
+            : cells[near[s]]
+              ? 4
+              : 3,
         like = (s: number) =>
-          (gates.includes(s) ? 2 : 0) +
+          hill(s) +
+          (gates.includes(s) && !hill(s) ? 2 : 0) +
           (level.includes(s) ? 1 : 0) +
-          (sides.length && (s - sides[0]) % 2 === 0 ? 1.5 : 0);
+          (sides.length && (s - sides[0]) % 2 === 0 ? 1.5 : 0) -
+          (near[s] < 0 ? 9 : 0);
       while (sides.length < 2)
         sides.push([0, 1, 2, 3].filter((s) => !sides.includes(s)).sort((a, b) => like(b) - like(a) || a - b)[0]);
       sides.sort((a, b) => a - b);
     }
+    all.set(i, sides);
+  });
+  for (const j of land.peaks) {
+    if (!cells[j]) continue;
+    const by = grid[j].near.flatMap((i) => (all.has(i) && land.kind[i] === 'flat' ? [i] : [])).sort((a, b) => a - b),
+      to = (i: number) => grid[i].near.indexOf(j);
+    if (by.some((i) => all.get(i)!.includes(to(i)))) continue;
+    const i = by.find((i) => all.get(i)!.length === 2 && PLAIN.has(cells[i]!.kind));
+    if (i !== undefined)
+      all.set(
+        i,
+        [...all.get(i)!, to(i)].sort((a, b) => a - b),
+      );
+  }
+  all.forEach((sides, i) => {
     const [a, b, d, e] = sides,
       across = sides.find((s) => sides.includes((s + 2) % 4)) ?? a;
     out.set(i, {

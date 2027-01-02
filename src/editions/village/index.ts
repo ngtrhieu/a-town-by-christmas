@@ -64,7 +64,12 @@ const scene: Scene = {
     b.cyl(0, -0.3, 0.1, 0.02, 0.045, 0.12, 6, '#d9a441');
   },
   tracks: lanes,
-  beside: ({ grid, cells }, i) => grid[i].near.map((j) => !!cells[j]),
+  beside({ grid, cells, land }, i) {
+    // at the foot of the hill, whatever stands anywhere on it: that is where the path goes
+    const on = (j: number) => (STEPPED.has(cells[j]?.kind ?? '') ? 'cut' : !!cells[j]),
+      { near } = grid[i];
+    return [near.map(on), near.some((j) => land.kind[j] === 'peak') && land.peaks.map(on)];
+  },
   grounds: () => ({ play: [], fetch: [], clear: new Set() }),
   woods: false,
   crowd: 2,

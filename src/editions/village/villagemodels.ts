@@ -22,8 +22,7 @@ import {
 } from '../../shared/models.ts';
 import { rng } from '../../shared/grid.ts';
 import { line, sideIn, sideMid, WATERLINE } from '../../shared/land.ts';
-import { PORTAL } from '../../shared/rail.ts';
-import { FIELDS } from './village.ts';
+import { FIELDS, STEPPED } from './village.ts';
 import type { Rand, V2 } from '../../shared/grid.ts';
 import type { Builder, Colour, V3 } from '../../shared/mesh.ts';
 import type { Ctx, Model } from '../../shared/models.ts';
@@ -536,17 +535,78 @@ export function lanes(b: Builder, town: Town) {
             );
       }
   };
-  // The road leaves between two clumps of bamboo, and whoever is on it is lost to sight there.
-  const leaves = (e: V2, n: V2, r: Rand, y: number) => {
-    for (const s of [-1, 1])
-      for (const [side, back, h] of [
-        [0.72, -0.1, 0.5],
-        [0.58, -0.5, 0.62],
-      ]) {
-        const x = e[0] + n[1] * s * side + n[0] * back,
-          z = e[1] - n[0] * s * side + n[1] * back;
-        clump(b, r, x, z, y, h, 5);
+  // Up the hill from the end of the road: stairs to the door of whatever stands there, and otherwise a rocky path, over the
+  // bare slope to the nearest thing that stands further up, or only some of the way if there is nothing.
+  const climb = (i: number, s: number) => {
+    const j = grid[i].near[s],
+      m = sideMid(grid[i].poly, s),
+      n = sideIn(grid[i].poly, s),
+      c = grid[j].c,
+      stands = (p: number) => cells[p] && !STEPPED.has(cells[p]!.kind),
+      door = stands(j),
+      // through empty plots only
+      from = new Map([[j, -1]]);
+    let goal = door ? j : -1;
+    if (!cells[j])
+      for (const [p] of from) {
+        if (goal >= 0) break;
+        for (const q of grid[p].near) {
+          if (q < 0 || land.kind[q] !== 'peak' || from.has(q) || (cells[q] && !stands(q))) continue;
+          from.set(q, p);
+          if (stands(q)) {
+            goal = q;
+            break;
+          }
+        }
       }
+    const way: V2[] = [];
+    for (let p = goal; p >= 0; p = from.get(p)!) way.unshift(grid[p].c);
+    const end = way.pop() ?? c,
+      last = way.at(-1) ?? m,
+      far = Math.hypot(end[0] - last[0], end[1] - last[1]),
+      go = goal >= 0 ? Math.max(0.15, (far - 0.72) / far) : 0.62,
+      L = line([
+        [m[0] + n[0] * 0.5, m[1] + n[1] * 0.5],
+        m,
+        ...way,
+        [last[0] + (end[0] - last[0]) * go, last[1] + (end[1] - last[1]) * go],
+      ]),
+      steps = Math.max(5, Math.round(L.L / 0.1));
+    for (let k = 0; k < steps; k++) {
+      const at = ((k + 0.5) * L.L) / steps,
+        p = L.at(at),
+        d = L.dir(Math.max(0.04, Math.min(L.L - 0.04, at)), 0.04),
+        ground = land.at(...p);
+      if (!door) {
+        // one stone to the left, one to the right
+        const o = (k % 2 ? 0.13 : -0.13) + 0.05 * Math.sin(k * 2.3 + i);
+        b.cyl(
+          p[0] + d[1] * o,
+          land.at(p[0] + d[1] * o, p[1] - d[0] * o) - 0.1,
+          p[1] - d[0] * o,
+          0.19 + 0.035 * Math.sin(k * 1.7),
+          0.15,
+          0.16,
+          7,
+          k % 3 ? '#99948a' : '#b0aa9c',
+          MAT.bare,
+        );
+        continue;
+      }
+      const y = Math.max(ground + 0.05, 0.05 + (land.h[j] * k) / (steps - 1));
+      b.box(
+        p[0],
+        ground - 0.15,
+        p[1],
+        0.52 + (k % 3) * 0.03,
+        y - ground + 0.15,
+        L.L / steps + 0.03,
+        k % 2 ? '#aaa59a' : '#99948a',
+        MAT.bare,
+        0,
+        Math.atan2(d[0], d[1]),
+      );
+    }
   };
   town.look.track.forEach((t, i) => {
     const wet = land.kind[i] === 'river',
@@ -554,13 +614,13 @@ export function lanes(b: Builder, town: Town) {
       // nothing beyond that side but grass
       ends = (s: number | null) => {
         const j = s === null ? -1 : grid[i].near[s];
-        return j >= 0 && !cells[j];
+        return j >= 0 && (!cells[j] || land.kind[j] === 'peak');
       };
     t.pairs.forEach(([p, q], k) => {
       const pts = town.curveOf(i, p, q),
         on = (s: number | null): V2[] => {
           // a few steps on into the grass
-          if (!ends(s)) return [];
+          if (!ends(s) || land.kind[grid[i].near[s!]] === 'peak') return [];
           const m = sideMid(grid[i].poly, s!),
             n = sideIn(grid[i].poly, s!);
           return [[m[0] - n[0] * 0.36, m[1] - n[1] * 0.36]];
@@ -568,15 +628,7 @@ export function lanes(b: Builder, town: Town) {
       if (wet) planks(pts, (cells[i]!.v ?? 0) % 2 > 0);
       else lay([...on(p), ...pts, ...on(q)], y + k * 0.003, [ends(p), ends(q)], q === null);
     });
-    for (const s of t.sides) {
-      if (grid[i].near[s] >= 0) continue;
-      const m = sideMid(grid[i].poly, s),
-        n = sideIn(grid[i].poly, s),
-        k = PORTAL - Math.hypot(...m),
-        e: V2 = [m[0] - n[0] * k, m[1] - n[1] * k];
-      if (k > 0.05) lay([m, e], y);
-      leaves(e, n, rng(i * 7 + s), 0);
-    }
+    if (!wet) for (const s of t.sides) if (land.kind[grid[i].near[s]] === 'peak') climb(i, s);
   });
 }
 // Both sides of the road, every so often.
