@@ -2,7 +2,8 @@
 // The hours are in village.ts. Here each of the things that go on gets its people, its moves and its sounds.
 import { MAT, trs, mul } from '../../shared/mesh.ts';
 import { rng } from '../../shared/grid.ts';
-import { doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
+import { line, sideMid } from '../../shared/land.ts';
+import { arrivals, doings, fieldsOf, hourOf, stroll, walks, FIELDS, STOPS, VHOMES } from './village.ts';
 import {
   buffalo,
   stork,
@@ -475,7 +476,18 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
   // ---------- on the road ----------
   // Who is out on a stretch of road depends on what is next door to it: rice comes home from a field, flowers and fruit go to a market, and somebody with a
   // house there is coming home to it. They go to the end of the road and back, so one plot of it is enough.
-  for (const { cells: way, pts } of walks(town)) {
+  // nobody walks through the well at the end of it, or into the steps
+  const { ends, climbs } = arrivals(town),
+    stops = [...ends, ...climbs].map(({ road, side }) => sideMid(grid[road].poly, side)),
+    short = (pts: V2[]) => {
+      const L = line(pts),
+        stop = (p: V2) => (stops.some((s) => Math.hypot(s[0] - p[0], s[1] - p[1]) < 0.05) ? 0.62 : 0),
+        [from, to] = [stop(pts[0]), L.L - stop(pts.at(-1)!)];
+      return [...Array(21)].map((_, k) => L.at(from + ((to - from) * k) / 20));
+    };
+  for (const { cells: way, pts: whole } of walks(town)) {
+    const pts = short(whole);
+
     const { at: where, length, run } = stroll(pts),
       beside = new Set(way.flatMap((i) => near(i).map(kind))),
       some_ = (kinds: Iterable<string>) => [...kinds].some((k) => beside.has(k)),

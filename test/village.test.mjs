@@ -18,6 +18,7 @@ import {
   call,
   nameOf,
   why,
+  arrivals,
 } from '../src/editions/village/village.ts';
 import { VHINTS, VILLAGE_VOICE } from '../src/editions/village/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/shared/link.ts';
@@ -27,6 +28,7 @@ import * as song from '../src/shared/song.ts';
 import { MODELS } from '../src/shared/models.ts';
 import { meeting } from '../src/editions/village/villagebeside.ts';
 import { lanes } from '../src/editions/village/villagemodels.ts';
+import { ways as drawWays } from '../src/editions/village/villageroads.ts';
 import { Builder, MAT, rgb } from '../src/shared/mesh.ts';
 import { rng } from '../src/shared/grid.ts';
 import { sideMid } from '../src/shared/land.ts';
@@ -626,67 +628,128 @@ test('a road on the edge stays in the village', () => {
   assert.ok(edges > 500);
 });
 
-test('a road at the foot of the hill turns up it, and to whatever has been built there', () => {
+test('a road at the foot of the hill turns up it, and the steps end at the door of whatever is there', () => {
   let bare = 0,
     built = 0,
+    far = 0,
     passing = 0;
   const up = ({ grid, land, look }, i) =>
     look.track
       .get(i)
       .sides.map((s) => grid[i].near[s])
       .filter((j) => land.kind[j] === 'peak');
-  // how high the road and what goes on from it reach
-  const top = (town) => {
-    const b = new Builder();
-    lanes(b, town);
-    let y = 0;
-    for (let k = 1; k < b.d.length; k += 11) y = Math.max(y, b.d[k]);
-    return y;
+  const doorstep = (town, j, said) => {
+    const [c] = arrivals(town).climbs.filter((c) => c.goal === j);
+    assert.ok(c, `${said}: no way up to ${j}`);
+    town.land.built = town.land.peaks.filter((p) => town.cells[p]);
+    const b = new Builder(),
+      at = town.grid[j].c,
+      to = town.holiday.scene.aim(town, j),
+      l = Math.hypot(to[0] - at[0], to[1] - at[1]);
+    drawWays(b, town);
+    // the last step is in front of the door, and about as high: a little above it where the path comes round from further up
+    const step = [0, 1].map((k) => at[k] + ((to[k] - at[k]) / l) * 0.92);
+    let gap = 9;
+    for (let k = 0; k < b.d.length; k += 11)
+      if (Math.abs(b.d[k + 1] - town.land.h[j]) < 0.25)
+        gap = Math.min(gap, Math.hypot(b.d[k] - step[0], b.d[k + 2] - step[1]));
+    assert.ok(gap < 0.4, `${said}: the steps end ${gap} from the door of ${j}`);
   };
   for (let seed = 1; seed < 40; seed++) {
     const { grid, land } = village(seed);
     grid.forEach(({ near }, i) => {
-      const hills = near.filter((j) => land.kind[j] === 'peak');
+      const hills = near.filter((j) => land.kind[j] === 'peak' && j !== land.source);
       if (land.kind[i] !== 'flat' || !hills.length) return;
       const town = village(seed);
       town.place(i, ROAD);
       assert.equal(up(town, i).length, 1, `seed ${seed}: the road at ${i} goes past the hill`);
+      assert.ok(arrivals(town).climbs[0].top, 'nothing at the top of the path');
       bare++;
       for (const j of hills) {
         const next = village(seed);
         next.place(i, ROAD);
         next.place(j, HOUSE);
-        next.land.built = [j];
         assert.deepEqual(up(next, i), [j], `seed ${seed}: the road at ${i} goes past the house at ${j}`);
-        assert.ok(top(next) > land.h[j], `seed ${seed}: the stairs from ${i} stop below the house at ${j}`);
+        doorstep(next, j, `seed ${seed}, ${i}`);
         built++;
       }
-      // over a bare slope to a house further up, which has nothing to do with the road
-      for (const j of land.peaks.filter((j) => !near.includes(j) && grid[j].near.some((k) => hills.includes(k)))) {
-        const far = village(seed);
-        far.place(i, ROAD);
-        far.place(j, HOUSE);
-        far.land.built = [j];
-        const b = new Builder(),
-          [x, z] = grid[j].c;
-        lanes(b, far);
-        let gap = 9;
-        for (let k = 0; k < b.d.length; k += 11) gap = Math.min(gap, Math.hypot(b.d[k] - x, b.d[k + 2] - z));
-        if (up(far, i).some((h) => grid[h].near.includes(j)))
-          assert.ok(gap < 0.9, `seed ${seed}: the path from ${i} ends ${gap} from the house at ${j}`);
+      for (const j of grid[hills[0]].near.filter((j) => land.kind[j] === 'peak' && !near.includes(j))) {
+        if (j === land.source || hills.length > 1 || hills[0] === land.peaks[0]) continue;
+        const next = village(seed);
+        next.place(i, ROAD);
+        next.place(j, HOUSE);
+        doorstep(next, j, `seed ${seed}, ${i}, further up`);
+        far++;
       }
       // a road that only passes by gets a turning
-      const ways = [0, 1].find((s) => [s, s + 2].every((t) => near[t] >= 0 && land.kind[near[t]] === 'flat'));
-      if (ways === undefined) return;
-      const long = village(seed);
-      for (const j of [i, near[ways], near[ways + 2]]) long.place(j, ROAD);
+      const through = [0, 1].find((s) => [s, s + 2].every((t) => near[t] >= 0 && land.kind[near[t]] === 'flat'));
+      if (through === undefined) return;
+      const long = village(seed),
+        row = [i, near[through], near[through + 2]];
+      for (const j of row) long.place(j, ROAD);
       long.place(hills[0], HOUSE);
-      const reached = [i, near[ways], near[ways + 2]].filter((k) => up(long, k).includes(hills[0]));
-      assert.equal(reached.length, 1, `seed ${seed}: ${reached.length} ways from the road up to ${hills[0]}`);
+      assert.equal(row.filter((k) => up(long, k).includes(hills[0])).length, 1, `seed ${seed}: ways up to ${hills[0]}`);
       passing++;
     });
   }
-  assert.ok(bare > 100 && built > 100 && passing > 20, `${bare}, ${built}, ${passing}`);
+  assert.ok(bare > 100 && built > 100 && far > 20 && passing > 20, `${bare}, ${built}, ${far}, ${passing}`);
+});
+
+test('every road is there for something: each end of it arrives at a door, up the hill, or at a small place of its own', () => {
+  const places = new Set();
+  let doors = 0;
+  for (let seed = 1; seed < 90; seed++) {
+    // whole villages with roads all over them, and not only where the dice would put them
+    const town = village(seed),
+      r = rng(seed * 31);
+    for (let k = 0; k < 44; k++)
+      town.place(Math.floor(r() * town.grid.length), r() < 0.35 ? ROAD : Math.floor(r() * 4));
+    const { grid, cells, land } = town,
+      { track } = town.look,
+      to = arrivals(town);
+    for (const [i, { sides }] of track)
+      for (const s of sides) {
+        const j = grid[i].near[s],
+          said = `seed ${seed}: the road at ${i} goes nowhere at side ${s}, towards ${cells[j]?.kind}`;
+        if (track.get(j)?.sides.includes(grid[j].near.indexOf(i))) continue;
+        const here = (e) => e.road === i && e.side === s;
+        const all = [
+          to.doors.get(j)?.road === i,
+          ...to.climbs.filter(here).map((c) => c.goal >= 0 || c.top),
+          ...to.ends.filter(here).map((e) => e.place),
+        ].filter(Boolean);
+        if (!all.length && land.kind[i] === 'river') continue; // a bridge up against what was there already
+        assert.equal(all.length, 1, said);
+      }
+    for (const { place } of to.ends) places.add(place);
+    for (const { top, goal, way } of to.climbs) {
+      if (top) places.add(top);
+      for (const p of way) assert.ok(!cells[p], 'a path through what stands there');
+      if (goal >= 0) assert.ok(cells[goal] && !['vterrace', 'vgolden', 'vhillwood'].includes(cells[goal].kind));
+    }
+    const goals = to.climbs.map((c) => c.goal).filter((g) => g >= 0);
+    assert.equal(new Set(goals).size, goals.length, 'two flights of steps to one door');
+    // a door beside a road looks out on it, and on nothing else
+    for (const [j, { road, side }] of to.doors) {
+      assert.equal(grid[j].near[side], road);
+      assert.deepEqual(
+        [0, 1, 2, 3].filter((s) => town.holiday.scene.side(town, j, s).road),
+        [side],
+      );
+      doors++;
+    }
+    const b = new Builder();
+    town.land.built = land.peaks.filter((p) => cells[p]);
+    drawWays(b, town);
+    assert.ok(b.d.every(Number.isFinite), `seed ${seed}`);
+  }
+  assert.ok(doors > 200, `${doors}`);
+  assert.equal(places.size, 11, [...places].join());
+});
+
+test('a sign or a milestone stands by the road only now and then', () => {
+  const plain = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((v) => paint('vroad', v));
+  assert.equal(new Set(plain.map((p) => JSON.stringify([...p]))).size, 3);
 });
 
 test('roads side by side join, whatever their number, and everybody can walk them', () => {
@@ -783,12 +846,19 @@ test('whatever takes one or two builds never looks like the last one built', () 
   const look = { rail: 'vroad', station: 'vstation' },
     same = [];
   for (const { now, mats } of WAYS_TO)
-    if ((mats.length === 1 || mats.length === 2) && now !== 'trestle')
+    if ((mats.length === 1 || mats.length === 2) && !['rail', 'trestle'].includes(now))
       for (let v = 1; v < 4; v++) {
         const [a, b] = [v - 1, v].map((n) => paint(look[now] ?? now, n));
         if (alike(a, b) >= 0.9) same.push(`${now} ${v - 1} and ${v}: ${alike(a, b).toFixed(2)}`);
       }
   assert.deepEqual(same, []);
+  // what is at the ends of one road is not at the ends of the next
+  const pair = village(5),
+    apart = pair.grid.flatMap(({ near }, i) =>
+      [i, ...near].every((j) => j >= 0 && pair.land.kind[j] === 'flat') ? [i] : [],
+    );
+  for (const i of [apart[0], apart.at(-1)]) pair.place(i, ROAD);
+  assert.equal(new Set(arrivals(pair).ends.map((e) => e.place)).size, 4);
   // a bridge is drawn with the road, and the second of them is red
   const town = village(HILLY),
     red = (t) => {
