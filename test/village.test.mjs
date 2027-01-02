@@ -27,7 +27,7 @@ import { ways, ideas } from '../src/shared/words.ts';
 import * as song from '../src/shared/song.ts';
 import { MODELS } from '../src/shared/models.ts';
 import { meeting } from '../src/editions/village/villagebeside.ts';
-import { lanes } from '../src/editions/village/villagemodels.ts';
+import { lanes, ledge } from '../src/editions/village/villagemodels.ts';
 import { ways as drawWays } from '../src/editions/village/villageroads.ts';
 import { Builder, MAT, rgb } from '../src/shared/mesh.ts';
 import { rng } from '../src/shared/grid.ts';
@@ -745,6 +745,24 @@ test('every road is there for something: each end of it arrives at a door, up th
   }
   assert.ok(doors > 200, `${doors}`);
   assert.equal(places.size, 11, [...places].join());
+});
+
+test('the rock under a house on the hill reaches the ground all the way round, however steep it is', () => {
+  for (const steep of [0, 0.5, 1, 2, 3])
+    for (const ry of [0, 0.8, 2.5]) {
+      const b = new Builder(),
+        ground = (x, z) => Math.max(-6, -steep * Math.max(0, Math.hypot(x + 0.4, z) - 0.7));
+      b.at(0, 0, 0, () => ledge(b, { aim: { ry }, ground }, 1.7, 1.45), { ry });
+      const low = new Map();
+      for (let k = 0; k < b.d.length; k += 11) {
+        const [x, y, z] = b.d.slice(k, k + 3),
+          at = Math.round(Math.atan2(z, x) * 20);
+        if (Math.hypot(x, z) > 0.9 && y < (low.get(at)?.[1] ?? 9)) low.set(at, [x, y, z]);
+      }
+      const feet = [...low.values()].filter(([, y]) => y < -0.3);
+      assert.ok(feet.length >= 7, `${feet.length} corners`);
+      for (const [x, y, z] of feet) assert.ok(y < ground(x, z), `steep ${steep}: it hangs ${y - ground(x, z)} clear`);
+    }
 });
 
 test('a sign or a milestone stands by the road only now and then', () => {

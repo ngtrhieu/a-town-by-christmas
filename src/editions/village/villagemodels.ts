@@ -657,8 +657,25 @@ export function ledge(m: Builder, ctx: Ctx, w: number, d: number, col: Colour = 
     m.box(0, -0.05, 0, Math.min(w, 1.2), 0.095, Math.min(d, 1), col, MAT.bare);
     return;
   }
-  m.at(0, 0, 0, () => m.cyl(0, -1.6, 0, w * 0.98, w * 0.7, 1.5, 7, '#8b857a', MAT.bare), {
-    s: [1, 1, d / w] as unknown as number,
+  // Each corner of the rock goes down until it is in the hill, however steep that is, and never hangs in the air.
+  const [c, k] = [Math.cos(ctx.aim.ry), Math.sin(ctx.aim.ry)],
+    rim = Array.from({ length: 7 }, (_, i): [V3, V3] => {
+      const a = (i / 7) * Math.PI * 2,
+        at = (down: number): V3 => {
+          const r = 0.7 + Math.min(0.28, down * 0.19);
+          return [Math.cos(a) * r * w, -0.1 - down, Math.sin(a) * r * d];
+        };
+      let down = 0.4;
+      for (; down < 9; down += 0.1) {
+        const [x, y, z] = at(down);
+        if (y < ctx.ground(x * c + z * k, z * c - x * k) - 0.25) break;
+      }
+      return [at(0), at(down)];
+    });
+  rim.forEach(([top, foot], i) => {
+    const [next, toe] = rim[(i + 1) % 7];
+    m.quad(top, next, toe, foot, '#8b857a', MAT.bare);
+    m.tri([0, -0.1, 0], next, top, '#8b857a', MAT.bare);
   });
   m.box(0, -0.16, 0, w, 0.19, d, '#9d978a', MAT.bare);
   m.box(0, 0.0, 0, w - 0.08, 0.045, d - 0.08, col, MAT.bare);
