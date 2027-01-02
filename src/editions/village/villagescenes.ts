@@ -1,8 +1,7 @@
 // The rest of what stands in A Village by Midnight: what a second or third thing on the same plot turns into. A prototype: see the pull request it came with.
 // Made from the pieces in villagemodels.ts. Each draws around its own origin, on y = 0, with its front towards +z.
 import { MAT, mix, trs } from '../../shared/mesh.ts';
-import { MODELS, inset, mid, TAU, TRIM, WOOD, DARK, GOLD, STONE } from '../../shared/models.ts';
-import { siding } from '../../shared/outdoors.ts';
+import { MODELS, inset, mid, TAU, TRIM, WOOD, DARK, GOLD, STONE, siding } from '../../shared/models.ts';
 import { rng } from '../../shared/grid.ts';
 import { WATERLINE } from '../../shared/land.ts';
 import {

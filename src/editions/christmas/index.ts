@@ -1,19 +1,20 @@
-// What Christmas brings to the game. Part of it is still in shared/, mixed with what every edition needs: its words in words.ts, who is about in life.ts,
-// and most of what its towns are built of. They come here in the next step of #57.
+// What Christmas brings to the game. Its words are still in shared/words.ts, and come here next (#57).
 import './districts.ts';
 import { DEFAULT_WAY } from '../../shared/words.ts';
 import { register } from '../../shared/edition.ts';
-import { grounds } from '../../shared/fun.ts';
 import { rng } from '../../shared/grid.ts';
 import { MAT } from '../../shared/mesh.ts';
-import { conifer, person } from '../../shared/models.ts';
-import { tracks } from '../../shared/outdoors.ts';
 import { DAYS, LATEST } from '../../shared/town.ts';
 import { about } from './about.ts';
 import { CAROL_TUNE } from './carol.ts';
+import { grounds } from './fun.ts';
 import { HINTS } from './hints.ts';
+import { car, populate, runs } from './life.ts';
 import { mood } from './light.ts';
+import { conifer, person } from './models.ts';
+import { doorstep, tracks } from './outdoors.ts';
 import { RULES } from './rules.ts';
+import { others, trail } from './wild.ts';
 import type { Clock, Edition, Scene } from '../../shared/edition.ts';
 
 const clock: Clock = {
@@ -41,10 +42,13 @@ const scene: Scene = {
     b.ball(0, 0, 0.07, 0.19, lit ? (i % 2 ? '#ffc766' : '#ff7a4a') : '#4a2024', lit ? MAT.bulb : MAT.bare, 0, 12);
   },
   tracks,
-  joined: false,
+  beside: doorstep,
+  car,
+  runs,
+  others,
+  trail,
   grounds,
   woods: true,
-  deer: true,
   crowd: 1.7,
   folk: (k) => [`p${k % 9}`, (b) => person(b, rng((k % 9) * 31 + 5))],
 };
@@ -67,5 +71,6 @@ export const CHRISTMAS: Edition = {
   tune: CAROL_TUNE,
   card: { snow: true, back: '#1f5a50', rays: '#2a6d5f', flecks: '255,255,255', edge: '#7d1f1e', word: '#b8362b' },
   scene,
+  populate,
 };
 register(CHRISTMAS);

@@ -1,8 +1,7 @@
 // What an edition of the game is made of. Everything that differs between Christmas and another holiday is asked of this, and nothing in shared/ knows
 // which one it is talking to: each edition fills it in, in its own index.ts, and puts itself on the list with `register`.
-import type { Grounds } from './fun.ts';
 import type { Grid, Rand, V2 } from './grid.ts';
-import type { Life, Act } from './life.ts';
+import type { Act, Actor, Life } from './life.ts';
 import type { Tutorial } from './learned.ts';
 import type { Builder } from './mesh.ts';
 import type { Ctx, Side } from './models.ts';
@@ -10,8 +9,15 @@ import type { Light } from './render.ts';
 import type { Tune } from './song.ts';
 import type { Survey, Tap, Thing, Town, Wonder } from './town.ts';
 import type { Lang, Vars, Voice } from './words.ts';
+import type { World } from './world.ts';
 
 export type Line = [key: string, vars: Vars]; // something to say, and what fills its blanks
+// Open plots that are played on.
+export interface Grounds {
+  play: V2[];
+  fetch: V2[];
+  clear: Set<number>;
+} // a plot and the side the house is on, two plots, and which plots to clear
 export type Hints = Record<number, string | ((land: Town['land']) => string)>; // by how many builds there are
 
 export interface Edition {
@@ -32,7 +38,8 @@ export interface Edition {
   tune: Tune;
   card: CardLook;
   scene: Scene;
-  populate?: (life: Life, town: Town, add: (key: string, make: () => Act) => void) => void; // who is about, instead of those in life.ts
+  // Who is about: each of them by a name that stays the same for as long as it has the same thing to do. `roads` is where people walk: what is taken is not.
+  populate(life: Life, town: Town, add: (key: string, make: () => Act) => void, roads: boolean[]): void;
 }
 
 // What is built of what, and what comes of it. What a link opens depends on this, so see "Links already sent" in AGENTS.md.
@@ -89,10 +96,13 @@ export interface Scene {
   rim(b: Builder, r: Rand, x: number, z: number, y: number, full: boolean, size: number): void; // what grows around the edge
   bulb(b: Builder, lit: boolean, i: number): void; // on the stand
   tracks(b: Builder, town: Town): void;
-  joined: boolean; // whether the track looks different when something is built next to it
+  beside(town: Town, plot: number): unknown; // what the track there looks different for: when it changes, all of it is laid again
+  car?(i: number, express: boolean): [key: string, draw: (b: Builder) => void]; // the engine, and then what it pulls
   grounds(town: Town, was: Grounds | null, lanes: V2[]): Grounds; // open plots that are played on
   woods: boolean; // whether the forest creeps in on plots that stay empty
-  deer: boolean; // in a large enough forest
+  runs?(town: Town): V2[][]; // ways down the mountain that have to stay clear
+  others?(world: World, town: Town): Actor[]; // who is about and is not a person in the street
+  trail?(world: World): void; // what one of them leaves in the air, at every step
   crowd: number; // people in the street for every home
   folk(k: number): [key: string, draw: (b: Builder) => void];
   patches?(town: Town): (x: number, z: number) => number; // where the ground makes way for what is cut into it, and how far

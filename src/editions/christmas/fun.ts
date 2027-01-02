@@ -1,11 +1,16 @@
 // More to do about town: a playground, a dog that brings the ball back, and presents on their way
 // from door to door. Each is an activity for life.ts: a cast, and a `tick` that moves it.
-import { MAT, trs, mul, type Builder, type Mat4x3, type V3 } from './mesh.ts';
-import { person, present, TRIM, WOOD, DARK, GOLD, RED, GREEN } from './models.ts';
-import { line, sideMid, sideIn, type Line } from './land.ts';
-import { rng, type Grid, type V2 } from './grid.ts';
-import type { Act, Actor, Life, Soul } from './life.ts';
-import type { Town } from './town.ts';
+import { present, person } from './models.ts';
+import { rng } from '../../shared/grid.ts';
+import { line, sideMid, sideIn } from '../../shared/land.ts';
+import { MAT, trs, mul } from '../../shared/mesh.ts';
+import { RED, GREEN, TRIM, WOOD, DARK, GOLD } from '../../shared/models.ts';
+import type { Grounds } from '../../shared/edition.ts';
+import type { V2, Grid } from '../../shared/grid.ts';
+import type { Line } from '../../shared/land.ts';
+import type { Actor, Life, Act, Soul } from '../../shared/life.ts';
+import type { Builder, Mat4x3, V3 } from '../../shared/mesh.ts';
+import type { Town } from '../../shared/town.ts';
 
 const TAU = Math.PI * 2,
   R = Math.random,
@@ -14,11 +19,6 @@ const TAU = Math.PI * 2,
 
 // Where there is room for them, going by nothing but the town, so that the plots can be cleared to suit:
 // playgrounds up against the houses, out of the way of whoever is walking by, and two empty plots side by side to throw across.
-export interface Grounds {
-  play: V2[];
-  fetch: V2[];
-  clear: Set<number>;
-} // a plot and the side the house is on, two plots, and which plots to clear
 export function grounds(town: Town, was: Grounds | null = null, lanes: V2[] = []): Grounds {
   // `was`: where they are now, and stay as long as they can; `lanes`: where people come skiing by
   const {

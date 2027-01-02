@@ -200,7 +200,7 @@ test('a town can go by a name of your own, in the link and on the card', async (
 test('everybody has something short to say, in every language', async () => {
   const { QUIPS, quip } = await import('../src/shared/words.ts'),
     { readFileSync } = await import('node:fs'),
-    life = readFileSync('src/shared/life.ts', 'utf8'),
+    life = ['shared', 'editions/christmas'].map((d) => readFileSync(`src/${d}/life.ts`, 'utf8')).join('\n'),
     does = Object.keys(QUIPS.en).sort();
   for (const l in QUIPS) {
     assert.deepEqual(Object.keys(QUIPS[l]).sort(), does);
@@ -210,7 +210,9 @@ test('everybody has something short to say, in every language', async () => {
       for (const s of all) assert.ok(s.trim() && s.length <= 28, s);
     }
   }
-  for (const m of life.matchAll(/add\(\s*[`']([a-z]+)[^,]*,\s*\(\) =>\s*(?:this\.)?(\w+)/g))
+  const all = [...life.matchAll(/add\(\s*[`']([a-z]+)[^,]*,\s*\(\) =>\s*(?:(?:this|life)\.)?(\w+)/g)];
+  assert.ok(all.length > 15, `only ${all.length} found`);
+  for (const m of all)
     if (!['fox', 'owl', 'squirrel', 'rabbit', 'robin', 'float', 'swan', 'floes', 'fish'].includes(m[1]))
       assert.ok(quip(m[1], 'en'), m[1]);
 });

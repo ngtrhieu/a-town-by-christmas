@@ -400,16 +400,19 @@ export const renderer = () => ({
 });
 
 // The globe on its stand, with a town in it that somebody has just begun, and everything listening, as src/shared/page.ts leaves it.
-export async function play(seed = 4242, builds = 0) {
-  await import('../src/editions/christmas/index.ts');
+// `id`: the one edition that it brings with it.
+export async function play(seed = 4242, builds = 0, id = 'christmas') {
+  await import(`../src/editions/${id}/index.ts`);
   const { stand, game } = await import('../src/shared/game.ts'),
     { World } = await import('../src/shared/world.ts'),
-    { Town, LATEST, dream } = await import('../src/shared/town.ts'),
+    { Town, dream } = await import('../src/shared/town.ts'),
+    { EDITIONS } = await import('../src/shared/edition.ts'),
     { view, framing } = await import('../src/shared/camera.ts'),
+    { latest } = EDITIONS.find((e) => e.id === id),
     gfx = renderer(),
     world = new World(gfx);
   stand(gfx, world);
-  game.town = new Town(seed, dream(seed, LATEST).taps.slice(0, builds), LATEST);
+  game.town = new Town(seed, dream(seed, latest).taps.slice(0, builds), latest);
   game.state = 'play';
   view.frame = framing();
   world.show(game.town, { pop: false });

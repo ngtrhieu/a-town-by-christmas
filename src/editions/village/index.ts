@@ -65,10 +65,9 @@ const scene: Scene = {
     b.cyl(0, -0.3, 0.1, 0.02, 0.045, 0.12, 6, '#d9a441');
   },
   tracks: lanes,
-  joined: true,
+  beside: ({ grid, cells }, i) => grid[i].near.map((j) => !!cells[j]),
   grounds: () => ({ play: [], fetch: [], clear: new Set() }),
   woods: false,
-  deer: false,
   crowd: 2,
   folk: (k) => [`v${k % 14}`, (b) => villager(b, rng((k % 14) * 31 + 5))],
   patches, // steps of rice, on a hill

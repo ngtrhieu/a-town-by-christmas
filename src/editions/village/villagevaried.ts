@@ -1,8 +1,7 @@
 // What people build most in A Village by Midnight, and so what has to differ from one to the next. A prototype: see the pull request it came with.
 // `ctx.v` says how many of the same were built before this one. The next one takes the next look, and keeps it whatever is built afterwards.
 import { MAT, mix, trs } from '../../shared/mesh.ts';
-import { MODELS, inset, mid, pick, TAU, TRIM, WOOD, DARK, GOLD, STONE } from '../../shared/models.ts';
-import { along, siding } from '../../shared/outdoors.ts';
+import { MODELS, inset, mid, pick, TAU, TRIM, WOOD, DARK, GOLD, STONE, along, siding } from '../../shared/models.ts';
 import { WATERLINE } from '../../shared/land.ts';
 import {
   across,

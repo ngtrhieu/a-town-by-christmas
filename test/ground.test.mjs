@@ -184,7 +184,6 @@ test('undo is exact', () => {
 
 test('a second of the same kind becomes something that goes with the first', async () => {
   const { MODELS } = await import('../src/shared/models.ts');
-  await import('../src/shared/outdoors.ts');
   const { REACT } = await import('../src/shared/life.ts');
   for (const [kind, others] of Object.entries(TOGETHER))
     for (const look of [kind, ...others]) {

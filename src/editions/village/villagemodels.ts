@@ -17,8 +17,9 @@ import {
   DARK,
   GOLD,
   STONE,
+  along,
+  aside,
 } from '../../shared/models.ts';
-import { along, aside } from '../../shared/outdoors.ts';
 import { rng } from '../../shared/grid.ts';
 import { line, sideIn, sideMid, WATERLINE } from '../../shared/land.ts';
 import { PORTAL } from '../../shared/rail.ts';

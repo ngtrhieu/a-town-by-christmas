@@ -10,7 +10,7 @@ import { dream, LATEST } from '../src/shared/town.ts';
 
 // The land and everything on it: it remembers nothing of a visit, and is slow to read and warm up again for every one.
 const SHARED =
-  /\/(grid|land|rail|town|edition|mesh|moods|models|outdoors|districts|index|rules|hints|carol|light|fun|life|guest|village\w*)\.ts$/;
+  /\/(grid|land|rail|town|edition|mesh|moods|models|outdoors|districts|index|rules|hints|carol|light|fun|wild|life|guest|village\w*)\.ts$/;
 registerHooks({
   // whatever a visit's copy of a module imports belongs to the same visit
   resolve(name, context, next) {
