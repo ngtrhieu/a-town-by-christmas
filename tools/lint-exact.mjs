@@ -5,7 +5,7 @@ const EXACT = new Set(
     ' ',
   ),
 );
-const SAY = 'Each browser may round this in its own way, and a link would open another town. Use src/exact.ts.';
+const SAY = 'Each browser may round this in its own way, and a link would open another town. Use src/shared/exact.ts.';
 
 const same = {
   create: (context) => ({

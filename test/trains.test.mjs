@@ -1,8 +1,8 @@
 // Where track goes, and the train on it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, dream, LATEST } from '../src/town.ts';
-import { encode, decode } from '../src/link.ts';
+import { Town, dream, LATEST } from '../src/shared/town.ts';
+import { encode, decode } from '../src/shared/link.ts';
 import { H, L, T, plots, lay } from '../tools/towns.mjs';
 
 test('one train, and only on a loop or from one way out to another', () => {
@@ -110,7 +110,7 @@ test('trains stay on the ground plan, whatever is laid', () => {
 });
 
 test('a loop that crosses itself goes over and then under, and no slope has a step in it', async () => {
-  const { RISE, rise } = await import('../src/rail.ts');
+  const { RISE, rise } = await import('../src/shared/rail.ts');
   let eights = 0;
   for (let seed = 0; seed < 40; seed++) {
     const land = new Town(seed, [], LATEST),
@@ -267,7 +267,7 @@ test('a climb takes two plots, stations keep level, and a raised line beside one
 });
 
 test('the train keeps to the rails, also when they are raised while it is running', async () => {
-  const { Life } = await import('../src/life.ts');
+  const { Life } = await import('../src/shared/life.ts');
   let ran = 0;
   for (let seed = 0; seed < 24; seed++) {
     const whole = dream(seed, LATEST),

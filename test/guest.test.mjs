@@ -1,16 +1,17 @@
-// The village's files come only when a village is going to be shown (src/guest.ts). Each test file has a process of its own, so the first visits here
+// The village's files come only when a village is going to be shown (src/shared/guest.ts). Each test file has a process of its own, so the first visits here
 // begin with none of them: the order of these tests matters. Nothing at the top may import a village file, or make a village.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { dirname, join } from 'node:path';
 import { visit, begin, key, knowing, putDown } from '../tools/visit.mjs';
 import { shelf } from '../tools/fake-page.mjs';
-import { encode } from '../src/link.ts';
-import { dream, LATEST, VILLAGE } from '../src/town.ts';
-import { invite } from '../src/guest.ts';
+import { encode } from '../src/shared/link.ts';
+import { dream, LATEST, VILLAGE } from '../src/shared/town.ts';
+import { invite } from '../src/shared/guest.ts';
 
-const FILES = readdirSync('src').filter((f) => f.startsWith('village')),
+const FILES = readdirSync('src/editions/village').filter((f) => f.startsWith('village')),
   CARD = { to: 'Lan', from: 'Mai', msg: 'Hello!' };
 const asked = new Set();
 let down = false; // no connection
@@ -18,7 +19,7 @@ registerHooks({
   resolve(name, context, next) {
     const file = /\/(village\w*\.ts)$/.exec(name)?.[1];
     if (file) asked.add(file);
-    if (file && down) throw new Error(`no connection: ${file}`);
+    if (down && name.includes('editions/village/index')) throw new Error(`no connection: ${name}`);
     return next(name, context);
   },
 });
@@ -35,15 +36,15 @@ test.beforeEach(() => {
 
 test('nothing the page loads at once belongs to the village', () => {
   // what the tests load before they listen would be missed by the visits below
-  const seen = new Set(['main.ts']);
+  const seen = new Set(['src/editions/christmas/main.ts']);
   for (const f of seen)
-    for (const [, type, name] of readFileSync(`src/${f}`, 'utf8').matchAll(
-      /^(?:import|export)\b( type\b)?[^;]*?'\.\/(\w+\.ts)';/gm,
+    for (const [, type, name] of readFileSync(f, 'utf8').matchAll(
+      /^(?:import|export)\b( type\b)?[^;]*?'(\.[^']+\.ts)';/gm,
     ))
-      if (!type) seen.add(name);
-  assert.ok(seen.size > 30 && seen.has('guest.ts') && seen.has('world.ts'));
+      if (!type) seen.add(join(dirname(f), name));
+  assert.ok(seen.size > 30 && seen.has('src/shared/guest.ts') && seen.has('src/editions/christmas/districts.ts'));
   assert.deepEqual(
-    [...seen].filter((f) => FILES.includes(f)),
+    [...seen].filter((f) => f.startsWith('src/editions/village/')),
     [],
   );
 });

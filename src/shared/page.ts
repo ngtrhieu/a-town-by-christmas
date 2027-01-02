@@ -1,4 +1,4 @@
-// Opens the page: puts the globe on its stand, and a town in it, and starts the clock. Each part of the game has a file of its own.
+// Opens the page, for the main.ts of whichever edition it is: puts the globe on its stand, and a town in it, and starts the clock. Each part of the game has a file of its own.
 import { Renderer } from './render.ts';
 import { Photographer } from './photo.ts';
 import { World } from './world.ts';

@@ -1,20 +1,20 @@
-// The eye, fingers, and the keyboard: src/camera.ts, src/hands.ts and src/keys.ts.
+// The eye, fingers, and the keyboard: src/shared/camera.ts, src/shared/hands.ts and src/shared/keys.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire, page, nextFrame } from '../tools/fake-page.mjs';
-import { LATEST, Town } from '../src/town.ts';
+import { LATEST, Town } from '../src/shared/town.ts';
 
 const { $ } = open(),
   { game, world, view } = await play();
 const { eye, framing, seen, shown, touched, zoom, slide, aimAt, nearest, spot, plotAt, PITCH } =
-    await import('../src/camera.ts'),
-  { fingers, press, setUpHands } = await import('../src/hands.ts'),
-  { lean, setUpKeys } = await import('../src/keys.ts'),
-  { setUpHold } = await import('../src/hold.ts'),
-  { setUpBuilding } = await import('../src/building.ts'),
-  building = await import('../src/building.ts'),
-  { finished } = await import('../src/learned.ts'),
-  { forget } = await import('../src/keep.ts'),
+    await import('../src/shared/camera.ts'),
+  { fingers, press, setUpHands } = await import('../src/shared/hands.ts'),
+  { lean, setUpKeys } = await import('../src/shared/keys.ts'),
+  { setUpHold } = await import('../src/shared/hold.ts'),
+  { setUpBuilding } = await import('../src/shared/building.ts'),
+  building = await import('../src/shared/building.ts'),
+  { finished } = await import('../src/shared/learned.ts'),
+  { forget } = await import('../src/shared/keep.ts'),
   globe = $('globe'),
   body = document.body;
 setUpHold();

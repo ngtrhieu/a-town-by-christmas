@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { visit, knowing, key, begin, finished, putDown } from '../tools/visit.mjs';
 import { fire, shelf } from '../tools/fake-page.mjs';
-import { encode, decode } from '../src/link.ts';
-import { dream, LATEST } from '../src/town.ts';
+import { encode, decode } from '../src/shared/link.ts';
+import { dream, LATEST } from '../src/shared/town.ts';
 
 const TURN = 'Drag to turn the globe.',
   PICK = 'Pick something to build. Anything!',

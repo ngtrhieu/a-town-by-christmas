@@ -15,7 +15,7 @@ Keep each pull request to one change, and put no game change into a tooling pull
 
 ## Running and testing
 
-Needs Node 22.18 or newer: the unit tests import `src/*.ts` as it is.
+Needs Node 22.18 or newer: the unit tests import the files in `src/` as they are.
 
 ```sh
 npm ci             # once; it also turns on the check before every push
@@ -50,36 +50,36 @@ Run the rest yourself before you push: the types, and the four tests. If one can
 
 - **Links already sent.** Every `x=` and `y=` link must keep opening the same town, with the same name and card. The town lives in the link after `#` (`x=` or `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`). The three oldest letters, `t=`, `w=` and `v=`, all from the first hours, are no longer opened, by the owner's decision: they count as broken links.
   - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter, never one of the old three.
-  - **What a link builds may not depend on the browser.** Only `+ - * /` and `Math.sqrt` give the same bits everywhere: each browser rounds `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot` and `**` in its own way, and one last digit has moved a river and made a whole link unreadable. In `src/grid.ts`, `src/land.ts`, `src/town.ts` and `src/rail.ts`, use `src/exact.ts` instead: lint refuses the others there. Drawing, sound and movement decide nothing, and may use them. When plots are sorted by a distance or an angle, compare it rounded and let the lower number win a tie, as `least` in `src/land.ts` does.
+  - **What a link builds may not depend on the browser.** Only `+ - * /` and `Math.sqrt` give the same bits everywhere: each browser rounds `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot` and `**` in its own way, and one last digit has moved a river and made a whole link unreadable. In `src/shared/grid.ts`, `src/shared/land.ts`, `src/shared/town.ts` and `src/shared/rail.ts`, use `src/shared/exact.ts` instead: lint refuses the others there. Drawing, sound and movement decide nothing, and may use them. When plots are sorted by a distance or an angle, compare it rounded and let the lower number win a tie, as `least` in `src/shared/land.ts` does.
   - Towns with such a tie are the one exception to the rule above: by the owner's decision (#52) they were settled on the lower number, for `x=` and `y=` too.
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.
-- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `src/town.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
+- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `src/shared/town.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
 
 ## Tutorials
 
-The camera, build and postcard tutorials each have a version in `src/learned.ts`. Raise it only when what a lesson asks the player to do changes: everybody is then taught that whole tutorial again. Wording and translation fixes leave it alone.
+The camera, build and postcard tutorials each have a version in `src/shared/learned.ts`. Raise it only when what a lesson asks the player to do changes: everybody is then taught that whole tutorial again. Wording and translation fixes leave it alone.
 
-A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again, and that turns the village on and off. It is `src/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
+A Vercel preview has a "Test" tab at the left edge of the screen that clears them, to go through them again, and that turns the village on and off. It is `src/shared/preview.ts`, and `tools/build.mjs` leaves it out of every build where `VERCEL_ENV` is not `preview`: it must never reach players.
 
 ## A Village by Midnight is not finished
 
-The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/edition.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
+The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/shared/trying.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
 
 - Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or behind `town.village` once there is a village on the stand. With the switch off, the game must be exactly what it was.
-- Players who only see Christmas must not download the village. Its files (`src/village*.ts`) are fetched by `invite()` in `src/guest.ts`, and no other part may import one, except for its types: use `village()` from there, behind `town.village`, and `welcome()` to add something of the village to a table. `test/guest.test.mjs` fails if one is loaded for Christmas.
+- Players who only see Christmas must not download the village. Its files (`src/editions/village/`) are fetched by `invite()` in `src/shared/guest.ts`, and no other part may import one, not even for its types: use `village()` from there, behind `town.village`, and `welcome()` to add something of the village to a table. `test/guest.test.mjs` fails if one is loaded for Christmas.
 - Never add another way in: no address, no setting, no link. `test/trying.test.mjs` and `npm run check` fail if the published page has one.
 - Its links (`z=`) are not yet sent by players, so its rules may still change. That ends on the day it is launched.
 
 ## What stays on the player's device
 
 - **Everything, except the link they send.** No analytics, no accounts, no server of ours. The page fetches its own files and fonts from Google Fonts, and nothing else.
-- **Card text is never sent to any service**, and neither is a town's own name. This includes font requests: ask Google Fonts for the letters of a text (`text=`) only when the words are the game's own. For what a player wrote, load the whole face, as `fetchName` in `src/words.ts` does.
+- **Card text is never sent to any service**, and neither is a town's own name. This includes font requests: ask Google Fonts for the letters of a text (`text=`) only when the words are the game's own. For what a player wrote, load the whole face, as `fetchName` in `src/shared/words.ts` does.
 
 ## Three languages
 
-English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `src/words.ts`.
+English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `src/shared/words.ts`.
 
 - What the game says is looked up by its English text: add it to both `ZH` and `VI`. `npm test` catches most missing lines, not all.
 - What people say, and the messages and addresses the dice throw, are written afresh in each language rather than translated. Write something a native speaker would say.
@@ -95,11 +95,13 @@ The game is written in TypeScript, in `src/`. `npm run build` checks the types, 
 
 ## The parts of the game
 
-README.md says what each file in `src/` is for. `main.ts` only opens the page; put a change in the part it belongs to.
+README.md says what each file in `src/` is for. `page.ts` only opens the page; put a change in the part it belongs to.
 
-- What more than one part changes is in `game`, in `src/game.ts`. What only one part changes stays in that part.
+- **Each edition keeps to its own folder.** `src/shared/` imports only from `shared/`; a file in `src/editions/<id>/` only from `shared/` and its own folder; `src/boot.ts` only from `shared/` and each edition's `about.ts`; and `about.ts` imports nothing. `npm run lint` refuses anything else (`tools/lint-editions.mjs`), types too. `src/shared/guest.ts` has the only two exceptions, and they go with it when [#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57) is done: don't add another.
+
+- What more than one part changes is in `game`, in `src/shared/game.ts`. What only one part changes stays in that part.
 - The parts import each other in circles. That works only while none of them uses another one as it is being read: do so inside a function. `test/table.test.mjs` loads each of them first, and fails if one breaks this.
-- Listen for taps and keys in the part's `setUp...` function. `main.ts` calls those in an order that matters.
+- Listen for taps and keys in the part's `setUp...` function. `page.ts` calls those in an order that matters.
 - A part is tested on its own with `tools/fake-page.mjs`, which reads `index.html` into a small stand-in for the browser.
 
 ## Lint and layout

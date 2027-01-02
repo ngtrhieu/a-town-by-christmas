@@ -1,10 +1,10 @@
 // The rules of the second edition, A Village by Midnight. A prototype: see the pull request it came with.
 // The same five places in your hand hold other things: a house, a tree, a paddy, a lantern and a road.
-import type { Survey, Thing, Town, Cell, Wonder } from './town.ts';
-import type { Ground } from './land.ts';
-import { line } from './land.ts';
-import type { V2 } from './grid.ts';
-import type { Track } from './rail.ts';
+import type { Survey, Thing, Town, Cell, Wonder } from '../../shared/town.ts';
+import type { Ground } from '../../shared/land.ts';
+import { line } from '../../shared/land.ts';
+import type { V2 } from '../../shared/grid.ts';
+import type { Track } from '../../shared/rail.ts';
 
 // What a plot becomes: what is there, and then each material in turn. A name is what it turns into, and a number the reason why it won't.
 // Nothing turns into more of the same: a second house is a courtyard, and a second lantern is somebody who makes them.

@@ -1,16 +1,16 @@
-// What the screen says, in which language, and whose name is on the plate: src/screen.ts, src/language.ts and src/naming.ts.
+// What the screen says, in which language, and whose name is on the plate: src/shared/screen.ts, src/shared/language.ts and src/shared/naming.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire, page, nextFrame, shelf } from '../tools/fake-page.mjs';
-import { dream, LATEST, Town } from '../src/town.ts';
+import { dream, LATEST, Town } from '../src/shared/town.ts';
 
 const { $ } = open(),
   { game, world, view } = await play();
-const { go, tell, hint, float, sink, toast, snack } = await import('../src/screen.ts'),
-  { tongue, setUpLanguage } = await import('../src/language.ts'),
-  { naming, setUpNaming } = await import('../src/naming.ts'),
-  { setUpHold } = await import('../src/hold.ts'),
-  words = await import('../src/words.ts');
+const { go, tell, hint, float, sink, toast, snack } = await import('../src/shared/screen.ts'),
+  { tongue, setUpLanguage } = await import('../src/shared/language.ts'),
+  { naming, setUpNaming } = await import('../src/shared/naming.ts'),
+  { setUpHold } = await import('../src/shared/hold.ts'),
+  words = await import('../src/shared/words.ts');
 setUpHold();
 setUpLanguage();
 setUpNaming();

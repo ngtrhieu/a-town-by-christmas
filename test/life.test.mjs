@@ -1,9 +1,10 @@
 // A town with the lights on: its people, its dogs and its song.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../src/words.ts'; // before any test puts up a `document`: it would take that for a real page, and look for its address
-import { Town, DAYS, dream, LATEST } from '../src/town.ts';
-import { BARS, CUTS, cutAfter, plan } from '../src/song.ts';
+import '../src/shared/words.ts'; // before any test puts up a `document`: it would take that for a real page, and look for its address
+import { Town, DAYS, dream, LATEST } from '../src/shared/town.ts';
+import '../src/editions/christmas/index.ts'; // what its towns are built of
+import { BARS, CUTS, cutAfter, plan } from '../src/shared/song.ts';
 import { H, T, ALL, plots } from '../tools/towns.mjs';
 
 test('a page can open on any town, run it, shake it and touch everything', async () => {
@@ -21,7 +22,7 @@ test('a page can open on any town, run it, shake it and touch everything', async
   );
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) };
   globalThis.Path2D = class {};
-  const { World } = await import('../src/world.ts');
+  const { World } = await import('../src/shared/world.ts');
   for (const seed of [1, 17, 23, 29, 40, 41528, 42377]) {
     const gfx = {
       mesh: (d) => {
@@ -86,7 +87,7 @@ test('whoever joins the song stops at the end of a phrase', () => {
 });
 
 test('presents go from one front door to another, along open plots', async () => {
-  const { errand } = await import('../src/fun.ts');
+  const { errand } = await import('../src/shared/fun.ts');
   let found = 0;
   for (let seed = 1; seed < 40; seed++) {
     const town = dream(seed * 13, LATEST),
@@ -108,7 +109,7 @@ test('presents go from one front door to another, along open plots', async () =>
 });
 
 test('playgrounds and dogs keep to empty level ground, and stay where they are while the town grows', async () => {
-  const { grounds } = await import('../src/fun.ts');
+  const { grounds } = await import('../src/shared/fun.ts');
   let moved = 0,
     kept = 0,
     some = 0;
@@ -153,7 +154,7 @@ test('people walk through under the arches, never along them, and every kind of 
   );
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) };
   globalThis.Path2D = class {};
-  const { World } = await import('../src/world.ts');
+  const { World } = await import('../src/shared/world.ts');
   const gfx = {
     mesh: (d) => {
       assert.ok(d.every(Number.isFinite), 'a broken shape');
@@ -222,7 +223,7 @@ test('passengers wait on their own platform and never across the track, however 
   );
   globalThis.document = { createElement: () => ({ getContext: () => ink, width: 1, height: 1 }) };
   globalThis.Path2D = class {};
-  const { World } = await import('../src/world.ts');
+  const { World } = await import('../src/shared/world.ts');
   const gfx = {
     mesh: (d) => ({ n: d.length / 11 }),
     free() {},

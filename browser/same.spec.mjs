@@ -1,9 +1,9 @@
 // A link opens the same town in Chromium as in Node. Browsers round some arithmetic in their own way, and a town that depended on
-// it would open in one and not in another: see src/exact.ts. test/links.test.mjs and test/exact.test.mjs ask the same in Node.
+// it would open in one and not in another: see src/shared/exact.ts. test/links.test.mjs and test/exact.test.mjs ask the same in Node.
 import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { makeGrid } from '../src/grid.ts';
-import { makeLand } from '../src/land.ts';
+import { makeGrid } from '../src/shared/grid.ts';
+import { makeLand } from '../src/shared/land.ts';
 import { SEEDS, SENT, ground } from '../tools/sent.mjs';
 
 const digest = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -19,7 +19,7 @@ for (const { link, shows } of SENT)
     await page.waitForFunction(() => globalThis.dbg?.town, null, { timeout: 60_000 });
     const { short, long } = await page.evaluate(async (link) => {
       const [{ opens }, { decode }, { asked }, { isUp }] = await Promise.all(
-        ['/sent.mjs', '/js/link.js', '/js/words.js', '/js/rail.js'].map((f) => import(f)),
+        ['/sent.mjs', '/js/shared/link.js', '/js/shared/words.js', '/js/shared/rail.js'].map((f) => import(f)),
       );
       return opens({ decode, asked, isUp }, link, dbg.town); // the town that is on the stand
     }, link);
@@ -32,7 +32,7 @@ test('the plots and the land are the same to the last bit', async ({ page }) => 
   await page.goto('/style.css'); // any file of the site will do: nothing has to be drawn
   const there = await page.evaluate(async (seeds) => {
     const [{ ground }, grid, land] = await Promise.all(
-      ['/sent.mjs', '/js/grid.js', '/js/land.js'].map((f) => import(f)),
+      ['/sent.mjs', '/js/shared/grid.js', '/js/shared/land.js'].map((f) => import(f)),
     );
     return seeds.map((seed) => ground({ ...grid, ...land }, seed));
   }, SEEDS);

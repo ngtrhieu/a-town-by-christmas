@@ -1,18 +1,18 @@
-// The card, the dice that write it, and the link: src/postcard.ts, src/dice.ts and src/share.ts.
+// The card, the dice that write it, and the link: src/shared/postcard.ts, src/shared/dice.ts and src/shared/share.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire } from '../tools/fake-page.mjs';
-import { LATEST, Town, dream } from '../src/town.ts';
-import { decode } from '../src/link.ts';
-import { pictures } from '../src/card.ts';
-import { ideas, speak, ways } from '../src/words.ts';
+import { LATEST, Town, dream } from '../src/shared/town.ts';
+import { decode } from '../src/shared/link.ts';
+import { pictures } from '../src/shared/card.ts';
+import { ideas, speak, ways } from '../src/shared/words.ts';
 
 const { $ } = open(),
   { game, world } = await play();
-const { openCard, ink, turn, post, setUpPostcard } = await import('../src/postcard.ts'),
-  { deal, redeal, readdress, reshuffle } = await import('../src/dice.ts'),
-  { offerShare, setUpShare } = await import('../src/share.ts'),
-  { finished } = await import('../src/learned.ts');
+const { openCard, ink, turn, post, setUpPostcard } = await import('../src/shared/postcard.ts'),
+  { deal, redeal, readdress, reshuffle } = await import('../src/shared/dice.ts'),
+  { offerShare, setUpShare } = await import('../src/shared/share.ts'),
+  { finished } = await import('../src/shared/learned.ts');
 setUpPostcard();
 setUpShare();
 for (const t of ['camera', 'build', 'postcard']) finished(t); // no lessons here

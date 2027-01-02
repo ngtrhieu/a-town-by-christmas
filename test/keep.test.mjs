@@ -1,11 +1,11 @@
 // Your own town, kept on the device from one visit to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { save, recall, forget, keeping, read } from '../src/keep.ts';
-import { encode } from '../src/link.ts';
-import { Town, dream, LATEST } from '../src/town.ts';
+import { save, recall, forget, keeping, read } from '../src/shared/keep.ts';
+import { encode } from '../src/shared/link.ts';
+import { Town, dream, LATEST } from '../src/shared/town.ts';
 import { DROPPED } from '../tools/dropped.mjs';
-import { DEFAULT_WAY } from '../src/words.ts';
+import { DEFAULT_WAY } from '../src/shared/words.ts';
 
 const shelf = new Map();
 const works = {

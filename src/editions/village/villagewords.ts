@@ -1,7 +1,7 @@
 // What A Village by Midnight says, in three languages. A prototype: see the pull request it came with.
 // `LINES` answers to the same English keys as the rest of the game, so the code that says "Build another town" builds another village here.
-import type { Lang, Tally, Voice } from './words.ts';
-import type { Town } from './town.ts';
+import type { Lang, Tally, Voice } from '../../shared/words.ts';
+import type { Town } from '../../shared/town.ts';
 
 type Three = [en: string, zh: string, vi: string];
 const LINES: Record<string, Three> = {

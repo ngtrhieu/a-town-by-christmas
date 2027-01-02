@@ -24,7 +24,7 @@ const ink = new Proxy(
   },
 );
 
-// WebGL2 that compiles anything and draws nothing, for the real renderer: enough for src/main.ts to open the page.
+// WebGL2 that compiles anything and draws nothing, for the real renderer: enough for src/shared/page.ts to open the page.
 const NAMED = ['uModel', 'uId', 'uOwn']; // the uniforms the renderer counts on without asking whether they are there
 const gl = new Proxy(
   {},
@@ -399,12 +399,13 @@ export const renderer = () => ({
   points: { data: new Float32Array(72000), n: 0, max: 9000 },
 });
 
-// The globe on its stand, with a town in it that somebody has just begun, and everything listening, as src/main.ts leaves it.
+// The globe on its stand, with a town in it that somebody has just begun, and everything listening, as src/shared/page.ts leaves it.
 export async function play(seed = 4242, builds = 0) {
-  const { stand, game } = await import('../src/game.ts'),
-    { World } = await import('../src/world.ts'),
-    { Town, LATEST, dream } = await import('../src/town.ts'),
-    { view, framing } = await import('../src/camera.ts'),
+  await import('../src/editions/christmas/index.ts');
+  const { stand, game } = await import('../src/shared/game.ts'),
+    { World } = await import('../src/shared/world.ts'),
+    { Town, LATEST, dream } = await import('../src/shared/town.ts'),
+    { view, framing } = await import('../src/shared/camera.ts'),
     gfx = renderer(),
     world = new World(gfx);
   stand(gfx, world);

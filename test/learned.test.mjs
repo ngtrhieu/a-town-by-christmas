@@ -1,7 +1,7 @@
 // Which tutorials are finished, kept on the device from one visit to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS } from '../src/words.ts';
+import { WORDS } from '../src/shared/words.ts';
 
 const DAY = 24 * 60 * 60 * 1000,
   NOW = Date.UTC(2026, 11, 24),
@@ -19,7 +19,7 @@ test.beforeEach(() => {
 });
 let pages = 0;
 const load = async (now) => {
-    const page = await import(`../src/learned.ts?${pages++}`); // each its own memory, as after a reload
+    const page = await import(`../src/shared/learned.ts?${pages++}`); // each its own memory, as after a reload
     page.visit(now);
     return page;
   },

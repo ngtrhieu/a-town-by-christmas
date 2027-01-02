@@ -7,7 +7,7 @@ const gap = (rand: () => number) => 3 + Math.floor(rand() * 3); // builds from o
 
 // `left` is how many builds there are after this one, `pool` the seasonal lines of the language of the moment, and `memo` an object to remember things in, a new one for each town.
 // No seasonal line comes twice in one town: once they have all been, it is the plain count to the end.
-// Gives { say } for a line that is looked up in src/words.ts, or { flair } for one from the pool. Both may hold {n}.
+// Gives { say } for a line that is looked up in src/shared/words.ts, or { flair } for one from the pool. Both may hold {n}.
 export interface CheerMemo {
   said?: Set<string>;
   wait?: number;

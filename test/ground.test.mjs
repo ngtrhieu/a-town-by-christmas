@@ -1,9 +1,9 @@
 // The ground and the land, and what can be built on them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeGrid } from '../src/grid.ts';
-import { Town, WONDERS, TOGETHER, DAYS, dream, LATEST } from '../src/town.ts';
-import { encode, decode } from '../src/link.ts';
+import { makeGrid } from '../src/shared/grid.ts';
+import { Town, WONDERS, TOGETHER, DAYS, dream, LATEST } from '../src/shared/town.ts';
+import { encode, decode } from '../src/shared/link.ts';
 import { H, P, I, L, T, ALL, area, plots } from '../tools/towns.mjs';
 
 test('every ground plan is convex and connected both ways', () => {
@@ -181,10 +181,10 @@ test('undo is exact', () => {
 });
 
 test('a second of the same kind becomes something that goes with the first', async () => {
-  const { MODELS } = await import('../src/models.ts');
-  await import('../src/outdoors.ts');
-  await import('../src/districts.ts');
-  const { REACT } = await import('../src/life.ts');
+  const { MODELS } = await import('../src/shared/models.ts');
+  await import('../src/shared/outdoors.ts');
+  await import('../src/editions/christmas/districts.ts');
+  const { REACT } = await import('../src/shared/life.ts');
   for (const [kind, others] of Object.entries(TOGETHER))
     for (const look of [kind, ...others]) {
       assert.ok(MODELS[look], `${look} can be drawn`);

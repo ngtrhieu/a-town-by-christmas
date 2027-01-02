@@ -36,7 +36,7 @@ function put_(k: 'album' | 'dates', e: Edition) {
   const mine = belongs(e);
   return store.set(k + e.slot, Object.fromEntries(Object.entries({ album, dates }[k]).filter(([id]) => mine.has(id))));
 }
-recall(); // and again once the village is here (main.ts): until then nobody knows its stamps
+recall(); // and again once the village is here (page.ts): until then nobody knows its stamps
 function collect(photos: [string, HTMLCanvasElement][], from: Omit<Kept, 'at'>) {
   // photos: [[id, picture]]. Says which of them are new
   recall(); // another tab may have added some

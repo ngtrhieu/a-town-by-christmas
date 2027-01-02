@@ -1,7 +1,7 @@
 // A Village by Midnight: its rules, its names, its links and its hours.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, dream, VILLAGE, WONDERS } from '../src/town.ts';
+import { Town, dream, VILLAGE, WONDERS } from '../src/shared/town.ts';
 import {
   TOGETHER,
   patches,
@@ -15,18 +15,18 @@ import {
   hourOf,
   call,
   nameOf,
-} from '../src/village.ts';
-import { VHINTS, VILLAGE_VOICE } from '../src/villagewords.ts';
-import { encode, decode, openLink, newer } from '../src/link.ts';
-import { VREACT, VINDOORS } from '../src/villagelife.ts';
-import { ways, ideas } from '../src/words.ts';
-import * as song from '../src/song.ts';
-import { MODELS } from '../src/models.ts';
-import { meeting } from '../src/villagebeside.ts';
-import '../src/villagemodels.ts';
-import { Builder, MAT } from '../src/mesh.ts';
-import { rng } from '../src/grid.ts';
-import { invite } from '../src/guest.ts';
+} from '../src/editions/village/village.ts';
+import { VHINTS, VILLAGE_VOICE } from '../src/editions/village/villagewords.ts';
+import { encode, decode, openLink, newer } from '../src/shared/link.ts';
+import { VREACT, VINDOORS } from '../src/editions/village/villagelife.ts';
+import { ways, ideas } from '../src/shared/words.ts';
+import * as song from '../src/shared/song.ts';
+import { MODELS } from '../src/shared/models.ts';
+import { meeting } from '../src/editions/village/villagebeside.ts';
+import '../src/editions/village/villagemodels.ts';
+import { Builder, MAT } from '../src/shared/mesh.ts';
+import { rng } from '../src/shared/grid.ts';
+import { invite } from '../src/shared/guest.ts';
 
 await invite();
 
