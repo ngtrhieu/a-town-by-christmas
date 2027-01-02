@@ -13,6 +13,7 @@ import {
   WHY,
   VWONDERS,
   doings,
+  fieldsOf,
   hourOf,
   call,
   nameOf,
@@ -20,7 +21,7 @@ import {
 } from '../src/editions/village/village.ts';
 import { VHINTS, VILLAGE_VOICE } from '../src/editions/village/villagewords.ts';
 import { encode, decode, openLink, newer } from '../src/shared/link.ts';
-import { VREACT, VINDOORS } from '../src/editions/village/villagelife.ts';
+import { VREACT, VINDOORS, villageLife } from '../src/editions/village/villagelife.ts';
 import { ways, ideas } from '../src/shared/words.ts';
 import * as song from '../src/shared/song.ts';
 import { MODELS } from '../src/shared/models.ts';
@@ -33,7 +34,7 @@ import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
 import { SPRING_TUNE } from '../src/editions/village/villagesong.ts';
 
-await import('../src/editions/village/index.ts');
+const { VILLAGE: VILLAGE_EDITION } = await import('../src/editions/village/index.ts');
 
 const VILLAGE = about.latest;
 
@@ -365,30 +366,118 @@ test('a name is kept in the language that it was written in', () => {
   assert.ok(call(0.9999, 2) < 65536);
 });
 
-test('the clock runs from one in the morning to midnight', () => {
-  const town = village(5);
-  assert.equal(hourOf(town), 1);
-  let was = 1;
-  for (const [cell, mat] of dream(5, VILLAGE).taps) {
-    town.place(cell, mat);
-    assert.ok(hourOf(town) >= was);
-    was = hourOf(town);
+test('a game is the whole of New Year’s Eve: from 00:00 to midnight, half an hour and one line of the countdown to a build', () => {
+  const { clock } = VILLAGE_EDITION,
+    town = village(5),
+    fill = ([key, vars]) => key.replace(/\{(\w+)\}/g, (_, k) => vars[k]),
+    at = (n) => `${String(n >> 1).padStart(2, '0')}:${n % 2 ? '30' : '00'}`,
+    { taps } = dream(5, VILLAGE);
+  assert.equal(taps.length, 48);
+  const told = new Set();
+  for (let n = 0; n <= 48; n++) {
+    if (n) assert.ok(town.place(...taps[n - 1]));
+    assert.equal(hourOf(town), n / 2);
+    assert.equal(clock.lamps(town), Math.floor(n / 2), 'a lantern for every hour that is over');
+    assert.equal(clock.light(town), n / 48);
+    assert.equal(fill(clock.date(town, true)), n < 48 ? `${at(n)}, New Year's Eve` : "00:00, New Year's Day");
+    for (const line of [clock.date(town, true), clock.left(48 - n)])
+      if (line[0]) assert.ok(VILLAGE_VOICE.lines[line[0]], `in every language: ${line[0]}`);
+    told.add(fill(clock.left(48 - n)));
+    assert.deepEqual(clock.brief(48 - n), clock.left(48 - n));
   }
-  assert.equal(was, 24);
+  assert.equal(told.size, 49, 'never the same twice');
+  assert.deepEqual(
+    [48, 47, 4, 3, 2, 1, 0].map((n) => fill(clock.left(n))),
+    [
+      '24 hours to midnight',
+      '23½ hours to midnight',
+      '2 hours to midnight',
+      '1½ hours to midnight',
+      'One hour to midnight',
+      'Half an hour to midnight',
+      '',
+    ],
+  );
+});
+
+test('the night has no moon and is never pitch dark, and the sun is up in the day', () => {
+  const { scene } = VILLAGE_EDITION,
+    at = (h) => scene.light(h / 24),
+    bright = ({ sunCol, ambS }) => [...sunCol, ...ambS].reduce((a, b) => a + b);
+  assert.equal(scene.moon, false);
+  for (const h of [0, 1, 3, 20, 22, 24]) assert.ok(at(h).night > 0.6 && scene.starry(at(h)), `stars at ${h}`);
+  for (const h of [7, 9, 12, 15, 17]) assert.ok(at(h).night < 0.35 && !scene.starry(at(h)), `daylight at ${h}`);
+  for (let h = 0; h < 6; h += 0.5) assert.ok(bright(at(h)) >= bright(at(24)), `enough to build by at ${h}`);
+});
+
+test('lanterns hang round the edge before anything is built, and after dark one kite is up with a light on its string', () => {
+  const about = (town) => {
+    const acts = new Map(),
+      w = { plots: town.grid.map(() => ({ facing: 0 })), stock: (name) => name };
+    villageLife({ w }, town, (key, make) => acts.set(key, make));
+    return acts;
+  };
+  for (const seed of [2, 5, HILLY]) {
+    const town = village(seed),
+      acts = about(town),
+      { cast, lights } = acts.get(`edge${seed}`)(),
+      lit = [];
+    lights(0, (x, z) => lit.push([x, z]));
+    assert.deepEqual([...acts.keys()], [`edge${seed}`], 'and nobody is about yet');
+    assert.ok(cast.length > 7 && lit.length === cast.length, `${cast.length} lanterns, ${lit.length} lights`);
+    for (const { move } of cast) {
+      const [x, y, z] = move(3).slice(9);
+      assert.ok(
+        y > town.land.at(x, z) + 1 && Math.hypot(x, z) * town.scale < 9,
+        'over the ground, and inside the glass',
+      );
+    }
+  }
+  let nights = 0;
+  for (let seed = 1; seed < 30; seed++) {
+    const { taps } = dream(seed, VILLAGE);
+    for (const n of [26, 44]) {
+      const town = village(seed, taps.slice(0, n)),
+        kites = [...about(town).keys()].filter((key) => key.startsWith('kite')),
+        lit = kites.filter((key) => key.endsWith(':lit'));
+      if (fieldsOf(town).length < 2) assert.deepEqual(kites, [], 'no kite without the fields');
+      else if (n === 26) assert.equal(lit.length, 0);
+      else if (kites.length) assert.deepEqual([kites.length, lit.length], [1, 1], `${++nights}`);
+    }
+  }
+  assert.ok(nights > 0);
 });
 
 test('what goes on, at its hour, and only where there is something for it', () => {
   const all = ['vbanhchung', 'vmarket', 'vhouse', 'vred', 'vdinh', 'vpagoda', 'vlantern'],
-    at = (hour, kinds = all) => [...doings(hour, kinds).keys()].sort();
-  assert.deepEqual(at(2), ['fire']);
-  assert.deepEqual(at(5), ['setup']);
-  assert.deepEqual(at(8), ['busy', 'couplets']);
-  assert.deepEqual(at(11), ['busy', 'hang', 'sweep']);
-  assert.deepEqual(at(14), ['meal']);
-  assert.deepEqual(at(17), ['lion']);
-  assert.deepEqual(at(20), ['families']);
-  assert.deepEqual(at(24), ['crackers', 'incense']);
-  for (let h = 1; h <= 24; h++) assert.deepEqual(at(h, [null, 'vbamboo']), []);
+    at = (hour, kinds = all) => [...doings(hour, kinds).keys()].sort(),
+    bands = [
+      ['fire'],
+      ['setup'],
+      ['busy', 'couplets'],
+      ['busy', 'hang', 'sweep'],
+      ['meal'],
+      ['lion'],
+      ['families'],
+      ['crackers', 'incense'],
+    ];
+  // every build of the day, from 00:00 on
+  for (let h = 0; h < 24; h += 0.5) {
+    assert.deepEqual(at(h), bands[Math.floor(h / 3)], `at ${h}`);
+    assert.deepEqual(at(h, [null, 'vbamboo']), []);
+  }
+  assert.deepEqual(at(24), bands[7], 'and on into the new year');
+  assert.deepEqual(at(16, ['vhouse', 'vmarket']), [], 'no lion before there is a communal house');
+});
+
+test('a hint that tells the time is right about it', () => {
+  const hour = (words) => +Object.keys(VHINTS).find((n) => VHINTS[n] === words) / 2,
+    on = (h) => [...doings(h, ['vdinh', 'vhouse']).keys()];
+  assert.equal(24 - hour('Six hours to go, and the lanterns are lit.'), 6);
+  assert.equal(24 - hour('Two hours to go. The incense is lit.'), 2);
+  assert.ok(on(hour('Two hours to go. The incense is lit.')).includes('incense'));
+  assert.ok(hour('The lion dance goes out at three, if there is a communal house to start from.') < 15);
+  assert.ok(on(15).includes('lion') && !on(14.5).includes('lion'));
 });
 
 test('the village plays Xuân Đã Về: a bar for every hour, two beats each, and the carol is as it was afterwards', () => {

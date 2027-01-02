@@ -105,6 +105,7 @@ export interface Pose {
 export interface Scene {
   light(dusk: number): Light;
   starry(light: Light | undefined, dusk: number): boolean; // dark enough for a shooting star
+  moon: boolean; // without one there are more stars to see, and more of them fall
   flurries: boolean; // whether it may snow, and the northern lights may visit
   petals: number[][] | null; // what falls instead of snow
   field: boolean; // the ground: a field rather than snow

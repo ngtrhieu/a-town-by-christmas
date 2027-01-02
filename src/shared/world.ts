@@ -1043,7 +1043,7 @@ export class World {
     if (scene.starry(this.light, this.dusk) && (s.star -= dt) < 0) {
       if (!s.more && R() < 0.14) s.more = 5 + Math.floor(R() * 4);
       if (s.more) s.more--;
-      s.star = s.more ? 0.25 + R() * 0.5 : 16 + R() * 28;
+      s.star = s.more ? 0.25 + R() * 0.5 : (16 + R() * 28) * (scene.moon ? 1 : 0.5);
       this.shoot();
     }
     if (s.glow > 0) s.glow -= dt;
@@ -1754,7 +1754,7 @@ export class World {
     for (let i = 0; i < FLAKES; i++)
       if (up[i]) {
         const c = petals ? petals[i % petals.length] : white;
-        add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i] * (petals ? 0.85 : 1), c[0], c[1], c[2], 0.92);
+        add(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], s[i] * (petals ? 1.9 : 1), c[0], c[1], c[2], 0.92);
       }
     const room = trs(0, 0, 0, yaw),
       on = this.table.items(room, still);
@@ -1771,6 +1771,7 @@ export class World {
       time: t,
       snow: scene.field ? 0 : this.settled,
       field: scene.field ? 1 : 0,
+      moon: scene.moon ? 1 : 0,
       aurora: this.aurora,
       hue: this.hue,
       fade: this.fade,

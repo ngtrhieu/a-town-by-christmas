@@ -33,6 +33,7 @@ const clock: Clock = {
 const scene: Scene = {
   light: mood,
   starry: (_, dusk) => dusk > 0.5,
+  moon: true,
   flurries: true,
   petals: null,
   field: false,

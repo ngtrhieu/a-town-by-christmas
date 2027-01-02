@@ -9,9 +9,9 @@ const LINES: Record<string, Three> = {
   // the page
   'A Town by Christmas': ['A Village by Midnight', '除夕小村', 'Làng Trước Giao Thừa'],
   'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.': [
-    'Somebody finished this village by midnight. Shake it, and the clock turns back to one in the morning. You have until midnight to build your own.',
-    '这座小村已经迎来了新年。摇一摇，时钟就会拨回凌晨一点。在午夜之前，建一座你自己的小村吧。',
-    'Ngôi làng này đã kịp đón giao thừa. Lắc một cái, đồng hồ sẽ quay về một giờ sáng. Bạn có tới nửa đêm để dựng ngôi làng của mình.',
+    'Somebody finished this village by midnight. Shake it, and the clock turns back to 00:00. You have until midnight to build your own.',
+    '这座小村已经迎来了新年。摇一摇，时钟就会拨回除夕零点。在午夜之前，建一座你自己的小村吧。',
+    'Ngôi làng này đã kịp đón giao thừa. Lắc một cái, đồng hồ sẽ quay về 0 giờ sáng. Bạn có tới nửa đêm để dựng ngôi làng của mình.',
   ],
   'Build another town': ['Build another village', '再建一座小村', 'Dựng làng mới'],
   'Skip to the finished town': ['Skip to the finished village', '跳过，直接看成品', 'Bỏ qua, xem làng đã xong'],
@@ -53,14 +53,12 @@ const LINES: Record<string, Three> = {
   'Name of the town': ['Name of the village', '小村的名字', 'Tên làng'],
   // the hours
   "{h}, New Year's Eve": ["{h}, New Year's Eve", '除夕 {h}', '{h}, ngày cuối năm'],
-  "The last hour of New Year's Eve": ["The last hour of New Year's Eve", '除夕的最后一刻', 'Phút cuối của năm cũ'],
   "00:00, New Year's Day": ["00:00, New Year's Day", '正月初一 00:00', '00:00, mùng Một Tết'],
   '{town}, population {n}': ['{town}, {n} villagers', '{town}，{n} 位村民', '{town}, {n} dân làng'],
   '{n} hours to midnight': ['{n} hours to midnight', '离午夜还有 {n} 小时', 'Còn {n} tiếng nữa là giao thừa'],
   '{n}½ hours to midnight': ['{n}½ hours to midnight', '离午夜还有 {n} 个半小时', 'Còn {n} tiếng rưỡi là giao thừa'],
   'One hour to midnight': ['One hour to midnight', '离午夜还有一小时', 'Còn một tiếng nữa là giao thừa'],
   'Half an hour to midnight': ['Half an hour to midnight', '离午夜还有半小时', 'Còn nửa tiếng là giao thừa'],
-  'Two builds to midnight': ['Two builds to midnight', '午夜前还能建两次', 'Còn hai lượt là giao thừa'],
   'Merry Christmas!': ['Happy New Year!', '新年快乐！', 'Chúc mừng năm mới!'],
   'Every day you get two builds, morning and evening. Christmas Eve is the last.': [
     'Every hour you get two builds. At midnight it is New Year.',
@@ -115,20 +113,20 @@ const LINES: Record<string, Three> = {
     '邻居也很重要。榕树喜欢挨着水，煮粽子的火堆喜欢挨着人家。',
     'Hàng xóm cũng quan trọng. Cây đa thích có nước kề bên, nồi bánh chưng thích có nhà kề cạnh.',
   ],
-  'The lion dance goes out at four, if there is a communal house to start from.': [
-    'The lion dance goes out at four, if there is a communal house to start from.',
-    '下午四点舞狮出发，不过得先有一座祠堂。',
-    'Bốn giờ chiều múa lân bắt đầu, miễn là làng đã có đình.',
+  'The lion dance goes out at three, if there is a communal house to start from.': [
+    'The lion dance goes out at three, if there is a communal house to start from.',
+    '下午三点舞狮出发，不过得先有一座祠堂。',
+    'Ba giờ chiều múa lân bắt đầu, miễn là làng đã có đình.',
   ],
   'Six hours to go, and the lanterns are lit.': [
     'Six hours to go, and the lanterns are lit.',
     '还有六个小时，灯笼都亮了。',
     'Còn sáu tiếng nữa, đèn lồng đã lên cả rồi.',
   ],
-  'One hour to go. The incense is lit.': [
-    'One hour to go. The incense is lit.',
-    '还有一个小时，香已经点上了。',
-    'Còn một tiếng nữa thôi. Nhang đã thắp rồi.',
+  'Two hours to go. The incense is lit.': [
+    'Two hours to go. The incense is lit.',
+    '还有两个小时，香已经点上了。',
+    'Còn hai tiếng nữa thôi. Nhang đã thắp rồi.',
   ],
   'The last two before midnight. Make them good ones.': [
     'The last two before midnight. Make them good ones.',
@@ -872,9 +870,9 @@ export const VHINTS: Record<number, string | ((land: Town['land']) => string)> =
   15: 'The binder on the table has a riddle for every stamp.',
   20: 'Want your own name for the town? Tap the plate on the stand.',
   26: 'Neighbours matter too. A banyan wants water next door, and a bánh chưng fire wants houses.',
-  28: 'The lion dance goes out at four, if there is a communal house to start from.',
-  34: 'Six hours to go, and the lanterns are lit.',
-  44: 'One hour to go. The incense is lit.',
+  28: 'The lion dance goes out at three, if there is a communal house to start from.',
+  36: 'Six hours to go, and the lanterns are lit.',
+  44: 'Two hours to go. The incense is lit.',
   46: 'The last two before midnight. Make them good ones.',
 };
 const OPENING: Record<Lang, string> = {
