@@ -1,9 +1,10 @@
-// The village's day is a whole one, from one in the morning to midnight, and `t` is the hour of it.
+// The village's day is a whole one, from 00:00 to midnight, and `t` is the hour of it. There is no moon: what light the night has comes from
+// the stars and the lanterns, and it is enough to build by.
 import { moods } from '../../shared/moods.ts';
 
 export const hourMood = moods([
   {
-    t: 1,
+    t: 0,
     skyT: ['#1c2c66', 0.85],
     skyB: ['#4a6fa8', 0.62],
     sun: [0.5, 0.66, 0.5],

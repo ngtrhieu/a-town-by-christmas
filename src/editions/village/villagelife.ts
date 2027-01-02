@@ -206,6 +206,34 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
   const taken = new Set<number>(),
     free = () => open.find((i) => !taken.has(i));
 
+  // ---------- lanterns in the bamboo ----------
+  // They hang all round the edge before anything is built, so that somebody who starts at 00:00 can see where. By day they are out.
+  add(`edge${town.seed}`, () => {
+    const { river, fall } = town.land,
+      mouths = river ? [river.at(river.L), ...(fall ? [] : [river.at(0)])] : [],
+      spots = [...Array(11)].flatMap((_, k) => {
+        const a = (k / 11) * TAU + 0.3,
+          r = 8.5 / town.scale,
+          [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+        return mouths.some((m) => Math.hypot(x - m[0], z - m[1]) < 1.3)
+          ? []
+          : [{ x, z, y: town.land.at(x, z) + 1.25 + (k % 3) * 0.16, k }];
+      }),
+      lamp = w.stock('edgelamp', (b) => {
+        b.bar([0, 0, 0], [0, 0.24, 0], 0.01, '#6b432c', MAT.bare);
+        b.cyl(0, -0.02, 0, 0.06, 0.06, 0.04, 8, '#d9a441', MAT.metal);
+        b.ball(0, -0.13, 0, 0.15, '#ff5a34', MAT.bulb, 0, 10, 0.84);
+        b.cyl(0, -0.36, 0, 0.012, 0.03, 0.12, 6, '#d9a441', MAT.bare);
+      });
+    return {
+      cast: spots.map(({ x, y, z, k }) => ({
+        kind: 'lantern',
+        mesh: lamp,
+        move: (t) => trs(x, y, z, k, Math.sin(t * 1.3 + k * 2) * 0.13, Math.sin(t * 1.7 + k) * 0.16), // in the wind
+      })),
+      lights: (_, glow) => spots.forEach(({ x, z }) => glow(x * 0.95, z * 0.95, 1.5, 0.75)),
+    };
+  });
   // ---------- animals ----------
   if (hour > 5 && hour < 19)
     is('vhouse', 'vcourt', 'vred')
@@ -335,13 +363,14 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
         ]),
       };
     });
-  // Enough rice, and there is time to fly a kite.
-  if (fields.length > 1 && hour > 6 && hour < 19)
-    for (let k = 0; k < Math.min(5, Math.floor(fields.length / 2)); k++) {
+  // Enough rice, and there is time to fly a kite. After dark there is only one up, with a lantern on its string.
+  const day = hour > 6 && hour < 19;
+  if (fields.length > 1)
+    for (let k = 0; k < (day ? Math.min(5, Math.floor(fields.length / 2)) : 1); k++) {
       const i = free();
       if (i === undefined) break;
       taken.add(i);
-      add(`kite${i}`, () => {
+      add(`kite${i}${day ? '' : ':lit'}`, () => {
         const c = at(i),
           kid = life.kid(k + i, ...c, { s: 0.78 }),
           up = (t: number): [number, number, number] => [
@@ -368,6 +397,18 @@ export function villageLife(life: Life, town: Town, add: (key: string, make: () 
                 return trs(kid.x, 0.3, kid.z, Math.atan2(d[0], d[2]), -Math.asin(d[1] / l), 0, [1, 1, l]);
               },
             },
+            ...(day
+              ? []
+              : [
+                  {
+                    kind: 'lantern',
+                    mesh: w.stock('kitelamp', (b) => b.ball(0, 0, 0, 0.11, '#ffb04a', MAT.bulb, 0, 8, 1.15)),
+                    move: (t: number) => {
+                      const [x, y, z] = up(t);
+                      return trs(x + (kid.x - x) * 0.14, y + (0.3 - y) * 0.14 - 0.1, z + (kid.z - z) * 0.14);
+                    },
+                  },
+                ]),
           ],
           tick: (dt, t) => life.run(kid, c[0] + Math.sin(t * 0.5) * 0.5, c[1] + Math.cos(t * 0.4) * 0.35, dt, 5),
         };
