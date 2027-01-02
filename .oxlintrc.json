@@ -28,7 +28,8 @@
         "src/shared/grid.ts",
         "src/shared/land.ts",
         "src/shared/town.ts",
-        "src/shared/rail.ts"
+        "src/shared/rail.ts",
+        "src/editions/christmas/rules.ts"
       ],
       "rules": { "town/same": "error" }
     }

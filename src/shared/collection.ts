@@ -1,6 +1,6 @@
 // The stamps somebody has ever collected, on this device, and the binder they are kept in.
-import { wonder, wondersOf } from './town.ts';
-import { EDITIONS, editionOf, trying } from './edition.ts';
+import { EDITIONS, editionOf, wonder } from './edition.ts';
+import { trying } from './trying.ts';
 import { Binder } from './binder.ts';
 import { drawStamp } from './card.ts';
 import { t, lang, LANGS } from './words.ts';
@@ -29,14 +29,14 @@ export function recall() {
     ] as [string, Record<string, unknown>][])
       for (const [id, v] of Object.entries(store.get(k + slot, {}))) if (wonder(id)) all[id] = v;
 }
-// Each edition's stamps are kept under a name of their own. A copy of the game from before the village drops every stamp it doesn't know at its next
-// save, and offline play leaves such copies about: it must never find the village's among its own.
-const belongs = (e: Edition) => new Set(wondersOf(e.rules).map((w) => w.id));
+// Each edition's stamps are kept under a name of their own. An older copy of the game drops every stamp it doesn't know at its next
+// save, and offline play leaves such copies about: it must never find a later edition's among its own.
+const belongs = (e: Edition) => new Set(e.rules.wonders.map((w) => w.id));
 function put_(k: 'album' | 'dates', e: Edition) {
   const mine = belongs(e);
   return store.set(k + e.slot, Object.fromEntries(Object.entries({ album, dates }[k]).filter(([id]) => mine.has(id))));
 }
-recall(); // and again once the village is here (page.ts): until then nobody knows its stamps
+recall(); // and again once every edition is here (page.ts): until then nobody knows its stamps
 function collect(photos: [string, HTMLCanvasElement][], from: Omit<Kept, 'at'>) {
   // photos: [[id, picture]]. Says which of them are new
   recall(); // another tab may have added some
@@ -140,7 +140,7 @@ function tabs() {
       b.type = 'button';
       b.dataset.section = e.id;
       b.setAttribute('aria-pressed', `${e === (section ?? on)}`);
-      b.textContent = `${t(e === EDITIONS[0] ? 'Christmas' : 'Tết')} ${tally(e).n}/${tally(e).of}`;
+      b.textContent = `${t(e.title)} ${tally(e).n}/${tally(e).of}`;
       b.onclick = () => {
         section = e;
         play('page', 0.9);
@@ -165,7 +165,7 @@ export function openBinder() {
   }
   const here = editionOf(whose()),
     e = game.gift ? here : (section ?? here);
-  const list = wondersOf(e.rules)
+  const list = e.rules.wonders
     .map((w) => ({
       ...w,
       ...provenance(w.id),

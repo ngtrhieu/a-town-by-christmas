@@ -1,6 +1,6 @@
 // Playing with no connection (#44). The build writes sw.js, which keeps a copy of everything the page loads; this file asks the browser to use it.
-// It is tried together with the village (edition.ts): no build but a Vercel preview has an sw.js, and there is none while working on the game.
-import { trying } from './edition.ts';
+// It is tried together with the village (trying.ts): no build but a Vercel preview has an sw.js, and there is none while working on the game.
+import { trying } from './trying.ts';
 
 const copies = typeof navigator !== 'undefined' && 'serviceWorker' in navigator;
 

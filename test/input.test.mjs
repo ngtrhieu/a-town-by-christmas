@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire, page, nextFrame } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { LATEST, Town } from '../src/shared/town.ts';
 
 const { $ } = open(),

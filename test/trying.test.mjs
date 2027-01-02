@@ -6,13 +6,16 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { visit, knowing, key, begin } from '../tools/visit.mjs';
 import { fire, page, shelf } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { encode } from '../src/shared/link.ts';
-import { dream, LATEST, VILLAGE } from '../src/shared/town.ts';
+import { dream, LATEST } from '../src/shared/town.ts';
 import { VWONDERS } from '../src/editions/village/village.ts';
+import { about } from '../src/editions/village/about.ts';
 import { invite } from '../src/shared/guest.ts';
 
 await invite(); // for the towns made here; whether a visit asks for it by itself: test/guest.test.mjs
 
+const VILLAGE = about.rules;
 const CARD = { to: 'Lan', from: 'Mai', msg: 'Chúc mừng năm mới!' },
   SENT = encode(dream(7, VILLAGE), CARD),
   LATER = SENT.replace('#z=', '#a='); // from an edition that nobody has made yet
@@ -91,7 +94,7 @@ test('a Christmas card is postmarked 2026 whenever it is made or opened, with th
     assert.equal(document.body.dataset.edition, 'christmas');
     assert.deepEqual(await year(v, v.game.town), ['24 DEC', '2026'], 'one that was sent');
     assert.deepEqual(await year(v, dream(8, LATEST)), ['24 DEC', '2026'], 'one made today');
-    assert.equal((await v.part('edition')).trying(), on);
+    assert.equal((await v.part('trying')).trying(), on);
   }
 });
 

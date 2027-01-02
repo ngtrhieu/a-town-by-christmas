@@ -1,11 +1,11 @@
 // Only on a Vercel preview: tools/build.mjs leaves this file out of every other build, so it never reaches players.
 // A tab at the edge of the screen. It forgets the finished tutorials, to go through them again on a phone, and it has the only switch there is for
-// A Village by Midnight, which is not finished (edition.ts). For whoever tests the game, so in English only.
+// A Village by Midnight, which is not finished (trying.ts). For whoever tests the game, so in English only.
 import { TUTORIALS, forget, knows } from './learned.ts';
 import type { Tutorial } from './learned.ts';
-import { forget as leave, save } from './keep.ts';
+import { forget as leave, front, save } from './keep.ts';
 import { game } from './game.ts';
-import { front, trying, tryVillage } from './edition.ts';
+import { trying, tryVillage } from './trying.ts';
 import { Town, dream } from './town.ts';
 
 const box = document.createElement('details');
@@ -26,7 +26,7 @@ const [tutorials, both] = box.querySelectorAll('button');
 box.ontoggle = () => {
   // there is no town yet while the village is on its way
   box.querySelector('p')!.textContent = (Object.keys(TUTORIALS) as Tutorial[])
-    .filter((what) => game.town?.village || !what.endsWith('.village'))
+    .filter((what) => !what.includes('.') || Object.values(game.town?.holiday.lessons ?? {}).includes(what))
     .map((what) => `${knows(what) ? '✓' : '✗'} ${what}`)
     .join('  ');
 };
@@ -55,7 +55,7 @@ for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
     // Anything that can be built, anywhere that it can: a place to look around from, and not a town anybody would be proud of.
     const all = +b.dataset.skip! > 48,
       seed = Math.floor(Math.random() * 65536),
-      own = game.gift ? new Town(seed, [], front().rules) : game.town,
+      own = game.gift ? new Town(seed, [], front().latest) : game.town,
       town = all ? dream(seed, own.edition) : own;
     for (let k = all ? 0 : +b.dataset.skip!; k > 0 && !town.done;) {
       const cell = Math.floor(Math.random() * town.cells.length),

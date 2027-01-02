@@ -1,6 +1,5 @@
 // Christmas Eve and after: the bells, the turn under the fireworks, the arrangement, and a town that builds itself again.
 import { Town, DAYS } from './town.ts';
-import { editionOf } from './edition.ts';
 import { put } from './words.ts';
 import * as song from './song.ts';
 import { $, play, still, world, game } from './game.ts';
@@ -60,7 +59,7 @@ export function marvel(dt: number) {
 }
 function wrap(at?: number) {
   perform(at);
-  found([editionOf(game.town).finale]);
+  found([game.town.holiday.finale]);
   print();
 }
 export function finish(wrapped?: boolean) {

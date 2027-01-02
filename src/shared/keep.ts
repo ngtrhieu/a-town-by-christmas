@@ -1,8 +1,8 @@
 // Your own town, kept on this device from one visit to the next: the same letters a link would carry, and how many builds
 // there are of it, because a link always has room for all of them and fills what is not built yet with nothing. It never leaves the device.
-import { DEFAULT_WAY } from './words.ts';
 import { Town } from './town.ts';
-import { editionOf, front, CHRISTMAS } from './edition.ts';
+import { EDITIONS, editionOf } from './edition.ts';
+import { trying } from './trying.ts';
 import { encode, decode } from './link.ts';
 import type { Card } from './link.ts';
 import type { Edition } from './edition.ts';
@@ -12,7 +12,9 @@ export interface Kept {
   card: Card;
   written: boolean; // whether there was anything on the card yet, even if it was only what the dice wrote
 }
-const KEY = (e: Edition) => 'atbc.town' + e.slot; // one of each edition, so that starting a village never costs anybody their town
+// The edition that a new game begins with.
+export const front = (): Edition => EDITIONS.find((e) => e.released !== trying()) ?? EDITIONS[0];
+const KEY = (e: Edition) => 'atbc.town' + e.slot; // one of each edition, so that starting another never costs anybody their town
 let last = ''; // what this tab saved or read last, so that a tab nobody plays in never saves over another
 
 export function read(text: string): Kept | null {
@@ -25,7 +27,7 @@ export function read(text: string): Kept | null {
     if (town.taps.length !== builds) return null; // something in it could not be built
     return {
       town,
-      card: written ? { ...g.card, way: g.card.way ?? (editionOf(town) === CHRISTMAS ? DEFAULT_WAY : '') } : g.card,
+      card: written ? { ...g.card, way: g.card.way ?? town.holiday.way } : g.card,
       written: !!written,
     }; // a link leaves out the usual address
   } catch {

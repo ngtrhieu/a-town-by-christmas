@@ -1,6 +1,6 @@
 // The postcard: two fronts and a back, all made from the town that was actually built.
 import { drawWord, layout, strokeWord, snowOn, type Word } from './letters.ts';
-import { wondersOf, type Town } from './town.ts';
+import type { Town } from './town.ts';
 import { editionOf } from './edition.ts';
 import type { Card } from './link.ts';
 import type { Eye } from './render.ts';
@@ -76,7 +76,7 @@ const words = (
 // Pictures: 0 the globe, 1 the big letters, and from 2 a look at one of the wonders, up close.
 const sights = (town: Town) =>
   [...town.found]
-    .filter(([id]) => !['sleigh', 'vmidnight', 'aurora', 'fireworks', 'railway', 'roundtrip', 'express'].includes(id))
+    .filter(([id]) => ![town.holiday.finale, 'aurora', 'fireworks', 'railway', 'roundtrip', 'express'].includes(id))
     .map(([, cell]) => cell);
 export const pictures = (town: Town) => 2 + sights(town).length;
 export function drawFront(cv: HTMLCanvasElement, town: Town, shot: Shot, n: number) {
@@ -136,7 +136,7 @@ export function drawFront(cv: HTMLCanvasElement, town: Town, shot: Shot, n: numb
     drawWord(c, town.name.toUpperCase(), W / 2, H - B - 258, 180, {
       maxWidth: w - 180,
       font: signed(town.name),
-      snow: !town.village,
+      snow: town.holiday.card.snow,
     });
   }
   c.restore();
@@ -148,10 +148,11 @@ export function drawFront(cv: HTMLCanvasElement, town: Town, shot: Shot, n: numb
 function bigLetters(c: Ctx2D, town: Town, shot: Shot, B: number, w: number, h: number) {
   const cx = W / 2,
     cy = H * 0.56,
-    rays = 28;
-  c.fillStyle = town.village ? '#a3211f' : '#1f5a50';
+    rays = 28,
+    { card: look, finale } = town.holiday;
+  c.fillStyle = look.back;
   c.fillRect(0, 0, W, H);
-  c.fillStyle = town.village ? '#b8322a' : '#2a6d5f';
+  c.fillStyle = look.rays;
   for (let i = 0; i < rays; i += 2) {
     const a = (i / rays) * Math.PI * 2,
       b = ((i + 1) / rays) * Math.PI * 2;
@@ -164,12 +165,12 @@ function bigLetters(c: Ctx2D, town: Town, shot: Shot, B: number, w: number, h: n
   let seed = town.seed;
   const rnd = () => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647;
   for (let i = 0; i < 90; i++) {
-    c.fillStyle = `rgba(${town.village ? '255,205,105' : '255,255,255'},${0.25 + rnd() * 0.5})`;
+    c.fillStyle = `rgba(${look.flecks},${0.25 + rnd() * 0.5})`;
     c.beginPath();
     c.arc(rnd() * W, rnd() * H, 2 + rnd() * 6, 0, 7);
     c.fill();
   }
-  const spots = [...town.found].filter(([id]) => id !== 'sleigh' && id !== 'vmidnight').map(([, cell]) => cell),
+  const spots = [...town.found].filter(([id]) => id !== finale).map(([, cell]) => cell),
     all = [...new Set([...spots, ...town.look.homes])];
   const han = signed(town.name) === SIGN.zh,
     half = Math.ceil([...town.name].length / 2),
@@ -198,17 +199,9 @@ function bigLetters(c: Ctx2D, town: Town, shot: Shot, B: number, w: number, h: n
     const shell = blank(ow, oh),
       s = shell.getContext('2d')!;
     for (let i = 14; i >= 0; i--)
-      strokeWord(
-        s,
-        word,
-        pad + i * k * 0.07,
-        pad + rise + i * k * 0.07,
-        cap,
-        weight + 1.3,
-        i ? (town.village ? '#6d1517' : '#7d1f1e') : town.village ? '#fff3df' : '#fff3df',
-      );
-    strokeWord(s, word, pad, pad + rise, cap, weight + 0.5, town.village ? '#e2a13f' : RED);
-    if (!town.village) snowOn(s, ow, oh, k * 0.8);
+      strokeWord(s, word, pad + i * k * 0.07, pad + rise + i * k * 0.07, cap, weight + 1.3, i ? look.edge : '#fff3df');
+    strokeWord(s, word, pad, pad + rise, cap, weight + 0.5, look.word);
+    if (look.snow) snowOn(s, ow, oh, k * 0.8);
     c.drawImage(shell, x0, y0);
     for (const g of word.cells ?? word.glyphs) {
       const gw = Math.ceil((g.w + weight + 0.4) * k),
@@ -356,7 +349,7 @@ export function drawStamp(
   c.restore();
 }
 export function postmark(c: Ctx2D, x: number, y: number, r: number, { name, edition }: Pick<Town, 'name' | 'edition'>) {
-  const { hour, year } = editionOf({ edition }); // when that edition's day was, whenever the card is opened
+  const { hour, year } = editionOf({ edition }).postmark; // when that edition's day was, whenever the card is opened
   c.save();
   c.translate(x, y);
   c.rotate(-0.16);
@@ -478,7 +471,7 @@ export function drawBack(cv: HTMLCanvasElement, town: Town, card: Card, stamps: 
     weight: 400,
     max: 700,
   });
-  words(c, tally().found(town.found.size, wondersOf(town.edition).length), W - M, 1122, 30, '#6b7a74', {
+  words(c, tally().found(town.found.size, town.holiday.rules.wonders.length), W - M, 1122, 30, '#6b7a74', {
     align: 'right',
     weight: 400,
     max: 700,

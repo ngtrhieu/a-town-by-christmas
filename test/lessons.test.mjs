@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { visit, knowing, key, begin, finished, putDown } from '../tools/visit.mjs';
 import { fire, shelf } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { encode, decode } from '../src/shared/link.ts';
 import { dream, LATEST } from '../src/shared/town.ts';
 

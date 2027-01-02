@@ -2,7 +2,7 @@
 // What people write themselves is theirs, and so are the names of towns: neither is ever translated.
 export const LANGS: Record<Lang, string> = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
 import type { Town } from './town.ts';
-import { village as guest } from './guest.ts';
+import { editionOf } from './edition.ts';
 
 export type Lang = 'en' | 'zh' | 'vi';
 // What fills the {blanks} of a line: words, numbers, or a line of its own.
@@ -12,7 +12,7 @@ export interface Said {
   vars?: Vars;
 }
 
-// What another edition says in place of Christmas's own words, by the same keys.
+// What another edition says in place of the words below, by the same keys.
 export interface Voice {
   lines: Record<string, [en: string, zh: string, vi: string]>;
   ribbon: Record<Lang, string>; // under the logo
@@ -24,12 +24,11 @@ export interface Voice {
   quips: Record<Lang, Record<string, string[]>>;
   opening: Record<Lang, string>;
 }
-let voice: Voice | null = null; // of the edition on the stand: nothing for Christmas
+let voice: Voice | null = null; // of the edition on the stand: null if it has none of its own
 const TONGUES: Lang[] = ['en', 'zh', 'vi'];
 // Gives whether the words on the page have to be said again.
-export function voiced(village: boolean) {
-  const next = village ? guest().words.VILLAGE_VOICE : null,
-    other = next !== voice;
+export function voiced(next: Voice | null) {
+  const other = next !== voice;
   voice = next;
   return other;
 }
@@ -1080,9 +1079,9 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     },
   ],
 };
-export const ways = (town: Town, l = lang) => (town.village ? guest().words.VILLAGE_VOICE.ways : WAYS)[l](town.name);
+export const ways = (town: Town, l = lang) => (editionOf(town).voice?.ways ?? WAYS)[l](town.name);
 export function ideas(town: Town, l = lang) {
-  const own = town.village ? guest().words.VILLAGE_VOICE : null,
+  const own = editionOf(town).voice,
     [any, only] = (own?.ideas ?? IDEAS)[l](town.name, town.population),
     has = (...ids: string[]) => ids.some((id) => town.look.wonders.has(id));
   const holds: Record<string, boolean> = {

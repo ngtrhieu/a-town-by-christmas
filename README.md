@@ -102,7 +102,7 @@ When Christmas Eve is done the bells ring, the globe steps back and turns once a
 
 ## Two editions
 
-A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 55 wonders of its own. Its files are in `src/editions/village/`: its rules in `village.ts`, its words in `villagewords.ts`, what it looks like in `villagemodels.ts`, `villagescenes.ts`, `villagevaried.ts` (what is built most, in several looks: the next house never looks like the last) and `villagebeside.ts` (what neighbours do to each other: a second of the same kind turns into something that goes with it, and two different ones share something on the border), and who lives there in `villagelife.ts`; `src/shared/edition.ts` says what differs between the two. They are fetched only when a village is going to be shown: `src/shared/guest.ts` asks for them, and `src/shared/page.ts` waits for it. It plays *Xuân Đã Về* (Minh Kỳ, 1954), a song of Tết, in two beats to a bar rather than three.
+A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 55 wonders of its own. Its files are in `src/editions/village/`: its rules in `village.ts`, its words in `villagewords.ts`, what it looks like in `villagemodels.ts`, `villagescenes.ts`, `villagevaried.ts` (what is built most, in several looks: the next house never looks like the last) and `villagebeside.ts` (what neighbours do to each other: a second of the same kind turns into something that goes with it, and two different ones share something on the border), who lives there in `villagelife.ts`, its light in `villagelight.ts` and its song in `villagesong.ts`. They are fetched only when a village is going to be shown: `src/shared/guest.ts` asks for them, and `src/shared/page.ts` waits for it. It plays *Xuân Đã Về* (Minh Kỳ, 1954), a song of Tết, in two beats to a bar rather than three.
 
 It is not finished, and players can't reach it. Only a Vercel preview can: open the "Test" tab at the left edge of the screen and press "Try A Village by Midnight". The same button goes back. The choice is kept on that device, for that preview. `trying()` in `src/shared/trying.ts` is the switch, and everything that comes with the village asks it: village links (`z=`), its half of the stamp binder, and playing offline, for which `tools/build.mjs` writes `sw.js` from `tools/sw.js`. To try it on your own machine, run `VERCEL_ENV=preview npm start`.
 
@@ -113,10 +113,10 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | In `src/` | What it is |
 | --- | --- |
 | `boot.ts` | the only script in `index.html`: decides by the link which edition the page is for, and puts that one's `main.ts` on it |
-| `shared/` | the engine, and everything more than one edition uses. It knows no edition |
-| `editions/christmas/`, `editions/village/` | what belongs to one edition alone: `main.ts` opens the page with it, `index.ts` is what it brings to the game, and `about.ts` is what `boot.ts` has to know beforehand |
+| `shared/` | the engine, and everything more than one edition uses. It knows no edition: what differs from one to another it asks of the `Edition` that the town on the stand belongs to (`edition.ts`) |
+| `editions/christmas/`, `editions/village/` | what belongs to one edition alone: `main.ts` opens the page with it, `index.ts` is what it brings to the game (its `Edition`, which it puts on the list with `register`), and `about.ts` is what `boot.ts` has to know beforehand |
 
-Much of Christmas is still in `shared/`, mixed with what every edition needs; it moves out step by step ([#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57)). So far `editions/christmas/` has `districts.ts`, what grows beside a second of the same kind. These are the files in `shared/`:
+Much of Christmas is still in `shared/`, mixed with what every edition needs; it moves out step by step ([#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57)). So far `editions/christmas/` has `rules.ts` (what each plot becomes, the 54 wonders and the names of its towns), `districts.ts` (what grows beside a second of the same kind), `carol.ts` (the song), `light.ts` (the light over twenty-four days) and `hints.ts`. These are the files in `shared/`:
 
 | File | What it does |
 | --- | --- |
@@ -129,11 +129,11 @@ Much of Christmas is still in `shared/`, mixed with what every edition needs; it
 | `hold.ts`, `postcard.ts`, `dice.ts`, `share.ts` | picking things up, writing the card, the dice that write it for you, and sending the link |
 | `collection.ts`, `pictures.ts` | the stamps somebody has collected, and the photographs on them |
 | `lessons.ts`, `ears.ts` | what the first lessons teach, and what there is to hear |
-| `town.ts` | the rules, the 54 wonders, the town's name |
-| `edition.ts`, `trying.ts` | what differs between the editions, and the switch for the one that is not finished |
+| `town.ts` | a town: a seed and a list of taps, and what the rules of its edition make of them |
+| `edition.ts`, `trying.ts` | everything an edition has to say for itself, and the switch for the one that is not finished |
 | `guest.ts` | fetches the village's files, only when a village is going to be shown |
 | `grid.ts`, `land.ts`, `rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
-| `exact.ts` | the arithmetic that `town.ts`, `grid.ts`, `land.ts` and `rail.ts` use, which comes out the same in every browser |
+| `exact.ts` | the arithmetic that the rules, `town.ts`, `grid.ts`, `land.ts` and `rail.ts` use, which comes out the same in every browser |
 | `mesh.ts`, `models.ts`, `outdoors.ts` | a small modelling kit, and most of what is built with it |
 | `words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `coach.ts` | the red pencil that the first lessons are written in |
@@ -144,8 +144,8 @@ Much of Christmas is still in `shared/`, mixed with what every edition needs; it
 | `life.ts`, `fun.ts` | who lives there and what they get up to |
 | `chatter.ts` | what they say about it, in speech bubbles |
 | `render.ts` | WebGL2: shadows, soft occlusion, lamplight on snow, refracting glass, bloom |
-| `world.ts`, `table.ts` | the globe, the light from morning to midnight, and the things beside it |
-| `song.ts`, `sounds.ts` | the carol and its instruments, and every other noise |
+| `world.ts`, `moods.ts`, `table.ts` | the globe, its light, and the things beside it |
+| `song.ts`, `sounds.ts` | the band that plays an edition's song, and every other noise |
 | `photo.ts` | where to stand to photograph a wonder, with nothing in front of it |
 | `pinch.ts` | two fingers on the postcard or on a stamp |
 | `card.ts`, `letters.ts`, `binder.ts`, `link.ts` | the postcard, its hand-drawn alphabet, the stamps, and the link |

@@ -1,7 +1,8 @@
 // A Village by Midnight: its rules, its names, its links and its hours.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, dream, VILLAGE, WONDERS } from '../src/shared/town.ts';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
+import { Town, dream } from '../src/shared/town.ts';
 import {
   TOGETHER,
   patches,
@@ -26,9 +27,15 @@ import { meeting } from '../src/editions/village/villagebeside.ts';
 import '../src/editions/village/villagemodels.ts';
 import { Builder, MAT } from '../src/shared/mesh.ts';
 import { rng } from '../src/shared/grid.ts';
+import { about } from '../src/editions/village/about.ts';
+import { WONDERS } from '../src/editions/christmas/rules.ts';
+import { CAROL_TUNE } from '../src/editions/christmas/carol.ts';
+import { SPRING_TUNE } from '../src/editions/village/villagesong.ts';
 import { invite } from '../src/shared/guest.ts';
 
 await invite();
+
+const VILLAGE = about.rules;
 
 const [HOUSE, TREE, PADDY, LANTERN, ROAD] = [0, 1, 2, 3, 4],
   village = (seed, taps = []) => new Town(seed, taps, VILLAGE, 0),
@@ -291,8 +298,9 @@ test('what goes on, at its hour, and only where there is something for it', () =
 });
 
 test('the village plays Xuân Đã Về: a bar for every hour, two beats each, and the carol is as it was afterwards', () => {
+  song.tune(CAROL_TUNE);
   const carol = { bars: song.BARS, cuts: song.CUTS, bar: song.BAR };
-  song.tune('village');
+  song.tune(SPRING_TUNE);
   try {
     assert.equal(song.BARS.length, 24);
     assert.equal(song.BAR, song.BEAT * 2);
@@ -318,7 +326,7 @@ test('the village plays Xuân Đã Về: a bar for every hour, two beats each, a
       assert.ok(song.CUTS.includes(to % 24), `${pos} stops at ${to}`);
     }
   } finally {
-    song.tune('christmas');
+    song.tune(CAROL_TUNE);
   }
   assert.deepEqual({ bars: song.BARS, cuts: song.CUTS, bar: song.BAR }, carol);
 });

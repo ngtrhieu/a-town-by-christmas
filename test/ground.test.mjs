@@ -1,8 +1,10 @@
 // The ground and the land, and what can be built on them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { makeGrid } from '../src/shared/grid.ts';
-import { Town, WONDERS, TOGETHER, DAYS, dream, LATEST } from '../src/shared/town.ts';
+import { Town, DAYS, dream, LATEST } from '../src/shared/town.ts';
+import { TOGETHER, WONDERS } from '../src/editions/christmas/rules.ts';
 import { encode, decode } from '../src/shared/link.ts';
 import { H, P, I, L, T, ALL, area, plots } from '../tools/towns.mjs';
 
@@ -183,7 +185,6 @@ test('undo is exact', () => {
 test('a second of the same kind becomes something that goes with the first', async () => {
   const { MODELS } = await import('../src/shared/models.ts');
   await import('../src/shared/outdoors.ts');
-  await import('../src/editions/christmas/districts.ts');
   const { REACT } = await import('../src/shared/life.ts');
   for (const [kind, others] of Object.entries(TOGETHER))
     for (const look of [kind, ...others]) {

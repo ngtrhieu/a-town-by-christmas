@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { open, page, shelf, sights, fire, nextFrame } from './fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { encode } from '../src/shared/link.ts';
 import { dream, LATEST } from '../src/shared/town.ts';
 
 // The land and everything on it: it remembers nothing of a visit, and is slow to read and warm up again for every one.
-const SHARED = /\/(grid|land|rail|town|mesh|models|outdoors|districts|index|fun|life|guest|village\w*)\.ts$/;
+const SHARED =
+  /\/(grid|land|rail|town|edition|mesh|moods|models|outdoors|districts|index|rules|hints|carol|light|fun|life|guest|village\w*)\.ts$/;
 registerHooks({
   // whatever a visit's copy of a module imports belongs to the same visit
   resolve(name, context, next) {

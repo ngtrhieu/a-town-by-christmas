@@ -188,7 +188,6 @@ export const VANSWER: Record<string, string> = {
   bicycle: 'jingle',
   goer: 'hello',
 };
-export const BEASTS = Object.keys(VANSWER);
 
 export function villageLife(life: Life, town: Town, add: (key: string, make: () => Act) => void) {
   const { grid, cells } = town,

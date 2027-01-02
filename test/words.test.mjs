@@ -1,7 +1,9 @@
 // Links, names, and everything the game and its people say.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Town, WONDERS, dream } from '../src/shared/town.ts';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
+import { Town, dream } from '../src/shared/town.ts';
+import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { encode, decode, openLink } from '../src/shared/link.ts';
 import { DEFAULT_WAY, ways } from '../src/shared/words.ts';
 import { DROPPED } from '../tools/dropped.mjs';

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { LATEST, Town, dream } from '../src/shared/town.ts';
 import { decode } from '../src/shared/link.ts';
 import { pictures } from '../src/shared/card.ts';

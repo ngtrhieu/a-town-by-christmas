@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { open, play, fire, page, shelf } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { LATEST, Town, dream } from '../src/shared/town.ts';
 
 shelf.set('atbc.album', JSON.stringify({ igloo: 'data:old', nothing: 'data:unknown' }));

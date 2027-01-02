@@ -1,42 +1,19 @@
 // Building: what is in your hand, where it goes, and what is said about it.
 import { DAYS } from './town.ts';
-import { editionOf } from './edition.ts';
-import { village } from './guest.ts';
 import { t, cheers } from './words.ts';
 import * as song from './song.ts';
 import { cheer } from './cheer.ts';
 import { $, world, game, left } from './game.ts';
 import { view, eye, shown, spot } from './camera.ts';
 import { coach } from './lessons.ts';
-import { hint, tell, togo, float, sink } from './screen.ts';
+import { hint, tell, float, sink } from './screen.ts';
 import { found } from './collection.ts';
 import { softly, ring } from './show.ts';
 import { keep } from './towns.ts';
-import type { Town } from './town.ts';
 import type { Point } from './game.ts';
 
 export let cursor = -1;
-export const HINTS: Record<number, string | ((land: Town['land']) => string)> = {
-  0: 'Tap the snow to build.',
-  1: 'Five things to build with, and nobody has tried all of it. Go on.',
-  3: ({ peaks, river }) =>
-    peaks.length
-      ? `The mountain ${river ? 'and the river turn' : 'turns'} everything into something else.`
-      : river
-        ? 'The river turns everything into something else.'
-        : 'Level ground from side to side. Plenty of room for a railway.',
-  5: ({ peaks }) => `A loop of track brings a train. So does track from edge to ${peaks.length ? 'mountain' : 'edge'}.`,
-  8: 'Pinch or scroll to lean in. You can hear them.',
-  11: 'Tap your material again to empty your hand, then touch things.',
-  15: 'The binder on the table has a riddle for every stamp.',
-  20: 'Want your own name for the town? Tap the plate on the stand.',
-  14: 'Put two lamps side by side, and the second becomes something to go with the first. Most wonders do the same.',
-  26: 'Neighbours matter too. The busier the town, the more they get up to.',
-  34: 'One week left.',
-  44: 'Two days left.',
-  46: 'Christmas Eve. Two more. Make them good ones.',
-};
-export const hints = () => (game.town.village ? village().words.VHINTS : HINTS);
+export const hints = () => game.town.holiday.hints;
 // Two builds a day, said once in every town: by the coach, or as the hint of the first build when there is no lesson. That build's own hint then waits for the second.
 export const TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 export function tip() {
@@ -53,8 +30,8 @@ function rejoice(cell: number, from: Point | null) {
     { say: key, flair, hold } = cheer(n, game.cheered, cheers()),
     p = from ?? spot(cell),
     text =
-      key === '{n} left' && game.town.village
-        ? t(...togo(n))
+      key === '{n} left'
+        ? t(...game.town.holiday.clock.brief(n))
         : key
           ? t(key, { n })
           : flair!.replace('{n}', n as unknown as string);
@@ -90,7 +67,7 @@ export function build(cell: number, what = game.mat, from: Point | null = null) 
   song.swell(softly());
   if (game.town.day === DAYS - 1) song.toll();
   world.point(-1);
-  found(res.fresh.filter((id) => id !== editionOf(game.town).finale));
+  found(res.fresh.filter((id) => id !== game.town.holiday.finale));
   if (game.town.done) ring();
 }
 export const reach = (cell: number) => {

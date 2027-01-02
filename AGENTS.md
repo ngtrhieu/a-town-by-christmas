@@ -50,12 +50,12 @@ Run the rest yourself before you push: the types, and the four tests. If one can
 
 - **Links already sent.** Every `x=` and `y=` link must keep opening the same town, with the same name and card. The town lives in the link after `#` (`x=` or `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`). The three oldest letters, `t=`, `w=` and `v=`, all from the first hours, are no longer opened, by the owner's decision: they count as broken links.
   - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter, never one of the old three.
-  - **What a link builds may not depend on the browser.** Only `+ - * /` and `Math.sqrt` give the same bits everywhere: each browser rounds `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot` and `**` in its own way, and one last digit has moved a river and made a whole link unreadable. In `src/shared/grid.ts`, `src/shared/land.ts`, `src/shared/town.ts` and `src/shared/rail.ts`, use `src/shared/exact.ts` instead: lint refuses the others there. Drawing, sound and movement decide nothing, and may use them. When plots are sorted by a distance or an angle, compare it rounded and let the lower number win a tie, as `least` in `src/shared/land.ts` does.
+  - **What a link builds may not depend on the browser.** Only `+ - * /` and `Math.sqrt` give the same bits everywhere: each browser rounds `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot` and `**` in its own way, and one last digit has moved a river and made a whole link unreadable. In `src/shared/grid.ts`, `src/shared/land.ts`, `src/shared/town.ts`, `src/shared/rail.ts` and `src/editions/christmas/rules.ts`, use `src/shared/exact.ts` instead: lint refuses the others there. Drawing, sound and movement decide nothing, and may use them. When plots are sorted by a distance or an angle, compare it rounded and let the lower number win a tie, as `least` in `src/shared/land.ts` does.
   - Towns with such a tie are the one exception to the rule above: by the owner's decision (#52) they were settled on the lower number, for `x=` and `y=` too.
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.
-- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in `src/shared/town.ts`. Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
+- **Players' stamp collections.** They exist only in each player's browser, in `localStorage` under `atbc.album` (pictures) and `atbc.dates` (when, and from whom), by the wonder's `id` in the rules of its edition (`src/editions/christmas/rules.ts`). Never rename or remove an `id`, or either key: a stamp whose `id` is unknown is dropped, and lost for good at the next save.
 
 ## Tutorials
 
@@ -67,8 +67,8 @@ A Vercel preview has a "Test" tab at the left edge of the screen that clears the
 
 The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/shared/trying.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
 
-- Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or behind `town.village` once there is a village on the stand. With the switch off, the game must be exactly what it was.
-- Players who only see Christmas must not download the village. Its files (`src/editions/village/`) are fetched by `invite()` in `src/shared/guest.ts`, and no other part may import one, not even for its types: use `village()` from there, behind `town.village`, and `welcome()` to add something of the village to a table. `test/guest.test.mjs` fails if one is loaded for Christmas.
+- Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or in the village's own `Edition` (`src/editions/village/index.ts`), which is only asked once there is a village on the stand. With the switch off, the game must be exactly what it was.
+- Players who only see Christmas must not download the village. Its files (`src/editions/village/`) are fetched by `invite()` in `src/shared/guest.ts`, and no other part may import one, not even for its types. The village puts itself on the list in `src/shared/edition.ts` when it arrives, and whatever it adds to a table of `shared/` it adds from its own `index.ts`. `test/guest.test.mjs` fails if one is loaded for Christmas.
 - Never add another way in: no address, no setting, no link. `test/trying.test.mjs` and `npm run check` fail if the published page has one.
 - Its links (`z=`) are not yet sent by players, so its rules may still change. That ends on the day it is launched.
 
@@ -99,6 +99,7 @@ README.md says what each file in `src/` is for. `page.ts` only opens the page; p
 
 - **Each edition keeps to its own folder.** `src/shared/` imports only from `shared/`; a file in `src/editions/<id>/` only from `shared/` and its own folder; `src/boot.ts` only from `shared/` and each edition's `about.ts`; and `about.ts` imports nothing. `npm run lint` refuses anything else (`tools/lint-editions.mjs`), types too. `src/shared/guest.ts` has the only two exceptions, and they go with it when [#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57) is done: don't add another.
 
+- **Shared code never asks which edition it is playing.** What differs between editions is a field or a hook of `Edition`, in `src/shared/edition.ts`, asked of the town: `town.holiday.clock.date(town)`. Each edition answers it in its own `index.ts`. So no `if` about Christmas or the village in `shared/`: add a field to `Edition`, and an answer to every edition. `test/edition.test.mjs` plays an edition that `shared/` has never heard of.
 - What more than one part changes is in `game`, in `src/shared/game.ts`. What only one part changes stays in that part.
 - The parts import each other in circles. That works only while none of them uses another one as it is being read: do so inside a function. `test/table.test.mjs` loads each of them first, and fails if one breaks this.
 - Listen for taps and keys in the part's `setUp...` function. `page.ts` calls those in an order that matters.

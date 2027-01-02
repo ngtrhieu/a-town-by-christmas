@@ -2,13 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, play, fire, page, shelf } from '../tools/fake-page.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { dream, LATEST, Town } from '../src/shared/town.ts';
+import { HINTS } from '../src/editions/christmas/hints.ts';
 import * as song from '../src/shared/song.ts';
 
 const { $ } = open(),
   { game, world, view, gfx } = await play();
-const { build, choose, aim, anything, tip, cursor, HINTS, TWICE, setUpBuilding } =
-    await import('../src/shared/building.ts'),
+const { build, choose, aim, anything, tip, cursor, TWICE, setUpBuilding } = await import('../src/shared/building.ts'),
   { start, resume, keep, begin, setUpTowns } = await import('../src/shared/towns.ts'),
   { finish, conduct, marvel, setUpShow } = await import('../src/shared/show.ts'),
   { step, mark, note, coarser, resize, setUpLoop } = await import('../src/shared/loop.ts'),

@@ -4,8 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Town, WONDERS } from '../src/shared/town.ts';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
+import { Town } from '../src/shared/town.ts';
 import { isUp } from '../src/shared/rail.ts';
+import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { encode, decode } from '../src/shared/link.ts';
 import { asked } from '../src/shared/words.ts';
 import { SENT, opens } from '../tools/sent.mjs';

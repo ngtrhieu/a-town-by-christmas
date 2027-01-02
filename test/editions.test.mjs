@@ -5,15 +5,17 @@ import { readdirSync } from 'node:fs';
 import { visit } from '../tools/visit.mjs';
 import { shelf } from '../tools/fake-page.mjs';
 import rules, { wrong } from '../tools/lint-editions.mjs';
+import '../src/editions/christmas/index.ts'; // the rules, and what its towns are built of
 import { about as christmas } from '../src/editions/christmas/about.ts';
 import { about as village } from '../src/editions/village/about.ts';
 import { encode } from '../src/shared/link.ts';
 import { EDITIONS } from '../src/shared/edition.ts';
-import { dream, LATEST, VILLAGE } from '../src/shared/town.ts';
+import { dream, LATEST } from '../src/shared/town.ts';
 import { invite } from '../src/shared/guest.ts';
 
 await invite(); // to make the links of villages below
 
+const VILLAGE = village.rules;
 const CARD = { to: 'Lan', from: 'Mai', msg: 'Hello!' },
   link = (edition) => encode(dream(7, edition), CARD),
   CHRISTMAS = 'js/editions/christmas/main.js',
@@ -52,6 +54,10 @@ test('boot.ts and link.ts agree on whose letter is whose, and each folder is a w
   }
   assert.deepEqual(readdirSync('src/editions').sort(), [christmas.id, village.id]);
   assert.deepEqual(EDITIONS.map((e) => e.id).sort(), [christmas.id, village.id]);
+  for (const about of [christmas, village]) {
+    const { letters } = EDITIONS.find((e) => e.id === about.id);
+    assert.equal(Object.keys(letters).join(''), about.letters);
+  }
   assert.deepEqual(readdirSync('src').sort(), ['boot.ts', 'editions', 'shared']);
 });
 
