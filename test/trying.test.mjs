@@ -9,6 +9,9 @@ import { fire, page, shelf } from '../tools/fake-page.mjs';
 import { encode } from '../src/link.ts';
 import { dream, LATEST, VILLAGE } from '../src/town.ts';
 import { VWONDERS } from '../src/village.ts';
+import { invite } from '../src/guest.ts';
+
+await invite(); // for the towns made here; whether a visit asks for it by itself: test/guest.test.mjs
 
 const CARD = { to: 'Lan', from: 'Mai', msg: 'Chúc mừng năm mới!' },
   SENT = encode(dream(7, VILLAGE), CARD),

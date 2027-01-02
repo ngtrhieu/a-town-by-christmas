@@ -2,7 +2,7 @@
 // What people write themselves is theirs, and so are the names of towns: neither is ever translated.
 export const LANGS: Record<Lang, string> = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
 import type { Town } from './town.ts';
-import { VILLAGE_VOICE } from './villagewords.ts';
+import { village as guest } from './guest.ts';
 
 export type Lang = 'en' | 'zh' | 'vi';
 // What fills the {blanks} of a line: words, numbers, or a line of its own.
@@ -28,7 +28,7 @@ let voice: Voice | null = null; // of the edition on the stand: nothing for Chri
 const TONGUES: Lang[] = ['en', 'zh', 'vi'];
 // Gives whether the words on the page have to be said again.
 export function voiced(village: boolean) {
-  const next = village ? VILLAGE_VOICE : null,
+  const next = village ? guest().words.VILLAGE_VOICE : null,
     other = next !== voice;
   voice = next;
   return other;
@@ -86,6 +86,10 @@ const ZH: Record<string, string> = {
     '有人送了你一座小镇，但没能寄到。链接坏了，或者少了一截。',
   'Build your own town': '建一座自己的小镇',
   'That town did not come through.': '那座小镇没能寄到。',
+  // the village's own files, fetched only for whoever is to see one
+  'The village is on its way.': '小村正在路上，马上就到。',
+  'The village did not get here. Check your connection, and try again.': '小村没能送到。请检查一下网络，再试一次。',
+  'Try again': '再试一次',
   // your own town, kept from one visit to the next
   'New town': '新小镇',
   'Start a new town? This one will be gone.': '要重新建一座吗？现在这座小镇就没有了。',
@@ -352,6 +356,10 @@ const VI: Record<string, string> = {
     'Có người gửi tặng bạn một thị trấn, nhưng nó không tới nơi. Liên kết bị hỏng hoặc bị thiếu mất một phần.',
   'Build your own town': 'Xây thị trấn của riêng bạn',
   'That town did not come through.': 'Thị trấn đó không tới nơi.',
+  'The village is on its way.': 'Ngôi làng đang trên đường tới, đợi chút nhé.',
+  'The village did not get here. Check your connection, and try again.':
+    'Ngôi làng chưa tới được. Bạn kiểm tra mạng rồi thử lại nhé.',
+  'Try again': 'Thử lại',
   // your own town, kept from one visit to the next
   'New town': 'Thị trấn mới',
   'Start a new town? This one will be gone.': 'Xây thị trấn mới nhé? Thị trấn này sẽ mất luôn đó.',
@@ -1072,9 +1080,9 @@ const IDEAS: Record<Lang, (name: string, souls: number) => [any: string[], only:
     },
   ],
 };
-export const ways = (town: Town, l = lang) => (town.village ? VILLAGE_VOICE.ways : WAYS)[l](town.name);
+export const ways = (town: Town, l = lang) => (town.village ? guest().words.VILLAGE_VOICE.ways : WAYS)[l](town.name);
 export function ideas(town: Town, l = lang) {
-  const own = town.village ? VILLAGE_VOICE : null,
+  const own = town.village ? guest().words.VILLAGE_VOICE : null,
     [any, only] = (own?.ideas ?? IDEAS)[l](town.name, town.population),
     has = (...ids: string[]) => ids.some((id) => town.look.wonders.has(id));
   const holds: Record<string, boolean> = {

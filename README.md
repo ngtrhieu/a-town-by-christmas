@@ -102,7 +102,7 @@ When Christmas Eve is done the bells ring, the globe steps back and turns once a
 
 ## Two editions
 
-A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 55 wonders of its own. Its rules are in `src/village.ts`, its words in `src/villagewords.ts`, what it looks like in `src/villagemodels.ts`, `src/villagescenes.ts`, `src/villagevaried.ts` (what is built most, in several looks: the next house never looks like the last) and `src/villagebeside.ts` (what neighbours do to each other: a second of the same kind turns into something that goes with it, and two different ones share something on the border), and who lives there in `src/villagelife.ts`; `src/edition.ts` says what differs between the two. It plays *Xuân Đã Về* (Minh Kỳ, 1954), a song of Tết, in two beats to a bar rather than three.
+A prototype of a second edition, *A Village by Midnight*, is in the same code: one day of twenty-four hours, from one in the morning to midnight on New Year's Eve, with 55 wonders of its own. Its rules are in `src/village.ts`, its words in `src/villagewords.ts`, what it looks like in `src/villagemodels.ts`, `src/villagescenes.ts`, `src/villagevaried.ts` (what is built most, in several looks: the next house never looks like the last) and `src/villagebeside.ts` (what neighbours do to each other: a second of the same kind turns into something that goes with it, and two different ones share something on the border), and who lives there in `src/villagelife.ts`; `src/edition.ts` says what differs between the two. Those seven files are fetched only when a village is going to be shown: `src/guest.ts` asks for them, and `src/main.ts` waits for it. It plays *Xuân Đã Về* (Minh Kỳ, 1954), a song of Tết, in two beats to a bar rather than three.
 
 It is not finished, and players can't reach it. Only a Vercel preview can: open the "Test" tab at the left edge of the screen and press "Try A Village by Midnight". The same button goes back. The choice is kept on that device, for that preview. `trying()` in `src/edition.ts` is the switch, and everything that comes with the village asks it: village links (`z=`), its half of the stamp binder, the 2026 postmark, and playing offline, for which `tools/build.mjs` writes `sw.js` from `tools/sw.js`. To try it on your own machine, run `VERCEL_ENV=preview npm start`.
 
@@ -122,6 +122,7 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `src/collection.ts`, `src/pictures.ts` | the stamps somebody has collected, and the photographs on them |
 | `src/lessons.ts`, `src/ears.ts` | what the first lessons teach, and what there is to hear |
 | `src/town.ts` | the rules, the 54 wonders, the town's name |
+| `src/guest.ts` | fetches the village's files, only when a village is going to be shown |
 | `src/grid.ts`, `src/land.ts`, `src/rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
 | `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
 | `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |

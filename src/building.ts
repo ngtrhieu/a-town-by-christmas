@@ -1,7 +1,7 @@
 // Building: what is in your hand, where it goes, and what is said about it.
 import { DAYS } from './town.ts';
 import { editionOf } from './edition.ts';
-import { VHINTS } from './villagewords.ts';
+import { village } from './guest.ts';
 import { t, cheers } from './words.ts';
 import * as song from './song.ts';
 import { cheer } from './cheer.ts';
@@ -36,7 +36,7 @@ export const HINTS: Record<number, string | ((land: Town['land']) => string)> = 
   44: 'Two days left.',
   46: 'Christmas Eve. Two more. Make them good ones.',
 };
-export const hints = () => (game.town.village ? VHINTS : HINTS);
+export const hints = () => (game.town.village ? village().words.VHINTS : HINTS);
 // Two builds a day, said once in every town: by the coach, or as the hint of the first build when there is no lesson. That build's own hint then waits for the second.
 export const TWICE = 'Every day you get two builds, morning and evening. Christmas Eve is the last.';
 export function tip() {

@@ -64,6 +64,7 @@ A Vercel preview has a "Test" tab at the left edge of the screen that clears the
 The second edition is in `main`, and no player may meet any of it yet. `trying()` in `src/edition.ts` is its only switch, and it needs both a Vercel preview build and a press of "Try A Village by Midnight" in the "Test" tab.
 
 - Put anything new that belongs to the village, or that waits for its launch, behind `trying()`, or behind `town.village` once there is a village on the stand. With the switch off, the game must be exactly what it was.
+- Players who only see Christmas must not download the village. Its files (`src/village*.ts`) are fetched by `invite()` in `src/guest.ts`, and no other part may import one, except for its types: use `village()` from there, behind `town.village`, and `welcome()` to add something of the village to a table. `test/guest.test.mjs` fails if one is loaded for Christmas.
 - Never add another way in: no address, no setting, no link. `test/trying.test.mjs` and `npm run check` fail if the published page has one.
 - Its links (`z=`) are not yet sent by players, so its rules may still change. That ends on the day it is launched.
 

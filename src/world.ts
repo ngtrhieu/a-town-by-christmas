@@ -6,10 +6,7 @@ import { rise } from './rail.ts';
 import { MODELS, edge as sideOf, conifer, person, penguin, deer, sleigh } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import './districts.ts';
-import { clump, lanes, villager } from './villagemodels.ts';
-import { VINDOORS, BEASTS } from './villagelife.ts';
-import { borders } from './villagebeside.ts';
-import { hourOf, patches, STEPPED } from './village.ts';
+import { guest, village, welcome } from './guest.ts';
 import { Life, REACT, RUNS, piste } from './life.ts';
 import { sideMid, WATERLINE } from './land.ts';
 import { HOMES, WATER } from './town.ts';
@@ -357,8 +354,10 @@ const INDOORS: Record<string, string[]> = {
   bath: ['spring', 'spa', 'bathhouse'],
   fire: ['bonfire', 'tents', 'cookout'],
   school: ['school', 'library'],
-  ...VINDOORS,
 }; // where to knock
+welcome(({ life }) => Object.assign(INDOORS, life.VINDOORS));
+// Steps of rice, on a hill in the village.
+const stepped = (town: Town, i: number) => !!town.village && village().rules.STEPPED.has(town.cells[i]?.kind as string);
 const SIZE = 1.17; // models are drawn for a slightly smaller plot
 const PETALS = ['#ffb3c6', '#ffd257', '#ff8fae'].map((c) => rgb(c));
 const FLAKES = 3400,
@@ -512,8 +511,8 @@ export class World {
 
   // ---------- scenery ----------
   terrain(town: Town) {
-    const { land, scale: K, village } = town,
-      patch = village ? patches(town) : null,
+    const { land, scale: K } = town,
+      patch = town.village ? village().rules.patches(town) : null,
       // under rice on the hill the ground makes way, for the cut is drawn with the rice
       at = (x: number, z: number) => land.at(x, z) - (patch ? 0.4 * Math.min(1, patch(x, z) / 0.3) : 0);
     // the ground, shaped once for every new globe
@@ -580,8 +579,8 @@ export class World {
           const big = r(),
             tint = r();
           if (mouths.some((m) => Math.hypot(Math.cos(a) * d - m[0] * K, Math.sin(a) * d - m[1] * K) < 0.9)) continue;
-          if (village) {
-            clump(
+          if (town.village) {
+            village().models.clump(
               b,
               r,
               Math.cos(a) * d,
@@ -878,11 +877,9 @@ export class World {
     const fresh = this.town !== town;
     this.town = town;
     // steps of rice follow the hill as it is, and everything else up there stands on level ground
-    town.land.built = town.land.peaks.filter((i) => town.cells[i] && !STEPPED.has(town.cells[i]!.kind));
+    town.land.built = town.land.peaks.filter((i) => town.cells[i] && !stepped(town, i));
     town.land.avoid = obstacles(town);
-    const cut = town.land.peaks
-        .filter((i) => STEPPED.has(town.cells[i]?.kind as string))
-        .map((i) => i + town.cells[i]!.kind),
+    const cut = town.land.peaks.filter((i) => stepped(town, i)).map((i) => i + town.cells[i]!.kind),
       levelled = town.land.built.join() + '|' + cut;
     // `tuck` keeps what flies inside the glass
     if (fresh) {
@@ -957,7 +954,7 @@ export class World {
           sides,
           rails,
           high,
-          STEPPED.has(cell?.kind as string) && cut,
+          stepped(town, i) && cut,
           clear.map((p) => p.map((v) => +v.toFixed(2))),
         ]);
       if (this.plots[i]?.sig === sig) return;
@@ -980,10 +977,12 @@ export class World {
     if (key !== this.trackKey) {
       this.trackKey = key;
       this.gfx.free(this.track?.mesh);
-      this.track = track.size ? { mesh: this.make((b) => (town.village ? lanes(b, town) : tracks(b, town))) } : null;
+      this.track = track.size
+        ? { mesh: this.make((b) => (town.village ? village().models.lanes(b, town) : tracks(b, town))) }
+        : null;
     }
     this.populate(town);
-    this.lamps(town.village ? Math.floor(hourOf(town)) : Math.floor(town.day));
+    this.lamps(town.village ? Math.floor(village().rules.hourOf(town)) : Math.floor(town.day));
     this.name(town.name);
     this.wantAurora = looks.includes('aurora') ? 1 : 0;
   }
@@ -1027,7 +1026,7 @@ export class World {
       poke: -9,
       boost: 0,
     } as unknown as Standing;
-    const patch = patches(town);
+    const patch = town.village ? village().rules.patches(town) : () => 0;
     const ctx: Ctx = {
       r,
       q: rng(this.town.seed * 389 + i * 7919 + 17),
@@ -1059,7 +1058,7 @@ export class World {
     };
     plot.facing = sideOf(ctx.poly, ctx.front).ry;
     MODELS[look](b, ctx);
-    if (town.village) borders(b, ctx, cell?.kind ?? (land.kind[i] === 'flat' ? '' : '-'), i);
+    if (town.village) village().beside.borders(b, ctx, cell?.kind ?? (land.kind[i] === 'flat' ? '' : '-'), i);
     if (ctx.halt)
       plot.halt = {
         ...ctx.halt,
@@ -1179,7 +1178,7 @@ export class World {
         does: 'walk',
         folk: true,
         mesh: town.village
-          ? this.stock('v' + (k % 14), (b) => villager(b, rng((k % 14) * 31 + 5)))
+          ? this.stock('v' + (k % 14), (b) => village().models.villager(b, rng((k % 14) * 31 + 5)))
           : this.stock('p' + (k % 9), (b) => person(b, rng(k * 31 + 5))),
         at,
         to: at,
@@ -1502,9 +1501,9 @@ export class World {
       this.meteors.length = 0;
       s.star = s.snow = 9;
     }
-    const village = this.town?.village;
-    if (village) s.lights = s.snow = 99; // no northern lights so far south, and no snow
-    if ((village ? this.light?.night > 0.6 : this.dusk > 0.5) && (s.star -= dt) < 0) {
+    const warm = this.town?.village;
+    if (warm) s.lights = s.snow = 99; // no northern lights so far south, and no snow
+    if ((warm ? this.light?.night > 0.6 : this.dusk > 0.5) && (s.star -= dt) < 0) {
       if (!s.more && R() < 0.14) s.more = 5 + Math.floor(R() * 4);
       if (s.more) s.more--;
       s.star = s.more ? 0.25 + R() * 0.5 : 16 + R() * 28;
@@ -1930,7 +1929,7 @@ export class World {
             'sleigh',
             'team',
             'lantern',
-            ...BEASTS,
+            ...(guest?.life.BEASTS ?? []),
           ].includes(a.kind)
         )
       )
