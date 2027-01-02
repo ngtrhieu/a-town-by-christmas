@@ -1,7 +1,7 @@
 // Which tutorials are finished, kept on the device from one visit to the next.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WORDS } from '../src/shared/words.ts';
+import { CHRISTMAS_VOICE } from '../src/editions/christmas/words.ts';
 
 const DAY = 24 * 60 * 60 * 1000,
   NOW = Date.UTC(2026, 11, 24),
@@ -132,7 +132,6 @@ test('hints and riddles match the rules, in every language', () => {
       '先把铁轨架高，再在下面塞一座房子。',
     ],
   ]) {
-    assert.equal(WORDS.vi[en], vi);
-    assert.equal(WORDS.zh[en], zh);
+    assert.deepEqual(CHRISTMAS_VOICE.lines[en], [en, zh, vi]);
   }
 });

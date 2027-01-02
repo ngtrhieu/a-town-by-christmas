@@ -79,9 +79,10 @@ The second edition is in `main`, and no player may meet any of it yet. `trying()
 
 ## Three languages
 
-English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three, in `src/shared/words.ts`.
+English, Chinese (Simplified) and Vietnamese are equals, and every new line of text goes into all three: in `src/shared/words.ts` if every edition says it, and otherwise in the words of the edition that does (`src/editions/christmas/words.ts`, `src/editions/village/villagewords.ts`).
 
 - What the game says is looked up by its English text: add it to both `ZH` and `VI`. `npm test` catches most missing lines, not all.
+- Nothing about Christmas goes into `src/shared/words.ts`, except what `index.html` says before an edition has arrived. An edition's own words go before the shared ones, by the same English text.
 - What people say, and the messages and addresses the dice throw, are written afresh in each language rather than translated. Write something a native speaker would say.
 
 ## TypeScript, and no libraries

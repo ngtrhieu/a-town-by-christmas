@@ -1,6 +1,5 @@
-// What Christmas brings to the game. Its words are still in shared/words.ts, and come here next (#57).
+// What Christmas brings to the game.
 import './districts.ts';
-import { DEFAULT_WAY } from '../../shared/words.ts';
 import { register } from '../../shared/edition.ts';
 import { rng } from '../../shared/grid.ts';
 import { MAT } from '../../shared/mesh.ts';
@@ -15,6 +14,7 @@ import { conifer, person } from './models.ts';
 import { doorstep, tracks } from './outdoors.ts';
 import { RULES } from './rules.ts';
 import { others, trail } from './wild.ts';
+import { CHRISTMAS_VOICE, DEFAULT_WAY } from './words.ts';
 import type { Clock, Edition, Scene } from '../../shared/edition.ts';
 
 const clock: Clock = {
@@ -64,7 +64,7 @@ export const CHRISTMAS: Edition = {
   postmark: { year: '2026', hour: '' },
   way: DEFAULT_WAY,
   rules: RULES,
-  voice: null,
+  voice: CHRISTMAS_VOICE,
   hints: HINTS,
   lessons: { build: 'build', postcard: 'postcard' },
   clock,

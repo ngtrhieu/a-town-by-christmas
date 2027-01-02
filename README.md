@@ -116,7 +116,7 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `shared/` | the engine, and everything more than one edition uses. It knows no edition: what differs from one to another it asks of the `Edition` that the town on the stand belongs to (`edition.ts`) |
 | `editions/christmas/`, `editions/village/` | what belongs to one edition alone: `main.ts` opens the page with it, `index.ts` is what it brings to the game (its `Edition`, which it puts on the list with `register`), and `about.ts` is what `boot.ts` has to know beforehand |
 
-These are the files in `editions/christmas/`. Its words are still in `shared/words.ts`, and come here next ([#57](https://github.com/ngtrhieu/a-town-by-christmas/issues/57)):
+These are the files in `editions/christmas/`:
 
 | File | What it does |
 | --- | --- |
@@ -125,6 +125,7 @@ These are the files in `editions/christmas/`. Its words are still in `shared/wor
 | `districts.ts` | what grows beside a second of the same kind |
 | `life.ts`, `fun.ts` | who lives there and what they get up to |
 | `wild.ts` | skaters, reindeer, penguins and the sleigh |
+| `words.ts` | what only Christmas says, in English, Chinese and Vietnamese, and what the dice can write |
 | `carol.ts`, `light.ts`, `hints.ts` | the song, the light over twenty-four days, and the hints |
 
 And these are the files in `shared/`:
@@ -146,7 +147,7 @@ And these are the files in `shared/`:
 | `grid.ts`, `land.ts`, `rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
 | `exact.ts` | the arithmetic that the rules, `town.ts`, `grid.ts`, `land.ts` and `rail.ts` use, which comes out the same in every browser |
 | `mesh.ts`, `models.ts` | a small modelling kit, and the pieces that more than one edition builds with |
-| `words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
+| `words.ts` | what the game says whatever the edition, in English, Chinese and Vietnamese, and how anything is said |
 | `coach.ts` | the red pencil that the first lessons are written in |
 | `learned.ts` | which of those lessons are finished, so that nobody is taught them twice |
 | `preview.ts` | a tab that clears them, for testing: only on Vercel previews, never in the game itself |

@@ -2,7 +2,6 @@
 // A link starts with x= (the fourth edition), y= (the fifth, where track on track goes up on arches) or z= (A Village by Midnight), and holds the seed, the name and 48 taps of ten bits.
 // Those of the first three editions (t=, w= and v=) are no longer read, so their letters are not to be used again.
 // A name somebody wrote themselves comes after it, as n=.
-import { DEFAULT_WAY } from './words.ts';
 import { EDITIONS, editionOf } from './edition.ts';
 import { trying } from './trying.ts';
 import { DAYS, RAIL, Town } from './town.ts';
@@ -42,7 +41,7 @@ const pack = (bytes: Iterable<number>) =>
 const unpack = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 export function encode(town: Town, card: Card) {
-  const way = card.way === DEFAULT_WAY ? '' : tidy(card.way, 'way'); // most cards say the usual, and need not carry it
+  const way = card.way === editionOf(town).way ? '' : tidy(card.way, 'way'); // most cards say the usual, and need not carry it
   const m = pack(
     new TextEncoder().encode(
       JSON.stringify([

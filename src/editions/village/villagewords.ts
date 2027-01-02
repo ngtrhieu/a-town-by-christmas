@@ -5,6 +5,7 @@ import type { Town } from '../../shared/town.ts';
 
 type Three = [en: string, zh: string, vi: string];
 const LINES: Record<string, Three> = {
+  'Tết': ['Tết', '新年', 'Tết'], // on its half of the binder
   // the page
   'A Town by Christmas': ['A Village by Midnight', '除夕小村', 'Làng Trước Giao Thừa'],
   'Somebody finished this town by Christmas. Shake it away, and you have twenty-four days to build your own.': [

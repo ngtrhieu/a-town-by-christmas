@@ -31,7 +31,7 @@ export interface Edition {
   postmark: { year: string; hour: string }; // when its day was, whenever the card is opened
   way: string; // the address on a card that was written without one
   rules: Rules;
-  voice: Voice | null; // what it says in place of what is in words.ts
+  voice: Voice; // what it says, before what words.ts has for every edition
   hints: Hints;
   lessons: { build: Tutorial; postcard: Tutorial };
   clock: Clock;

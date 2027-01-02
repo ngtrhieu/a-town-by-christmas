@@ -17,7 +17,9 @@ const { game, world } = await play(4242, 0, 'village'),
   { ANSWER, REACT } = await import('../src/shared/life.ts'),
   { MODELS } = await import('../src/shared/models.ts'),
   { step } = await import('../src/shared/loop.ts'),
-  { dream, Town } = await import('../src/shared/town.ts');
+  { dream, Town } = await import('../src/shared/town.ts'),
+  { hint, tell } = await import('../src/shared/screen.ts'),
+  words = await import('../src/shared/words.ts');
 
 test('a village is built, lived in and touched without Christmas', () => {
   const { edition } = game.town,
@@ -42,5 +44,25 @@ test('a village is built, lived in and touched without Christmas', () => {
   }
   assert.ok(kinds.has('dog') && ANSWER.dog, 'its dog barks');
   assert.ok(kinds.size > 10, [...kinds].join());
+  assert.deepEqual([...christmas], []);
+});
+
+test('a village has its own words for everything, in every language', () => {
+  const { edition, holiday } = game.town,
+    { taps } = dream(7, edition);
+  for (const l of ['zh', 'vi', 'en']) {
+    words.speak(l);
+    for (let n = 0; n <= taps.length; n++) {
+      game.town = new Town(7, taps.slice(0, n), edition);
+      tell();
+      const line = holiday.hints[n];
+      if (line) hint(typeof line === 'string' ? line : line(game.town.land));
+    }
+    for (const w of holiday.rules.wonders) for (const s of [w.name, w.hint]) words.t(s);
+    words.t(holiday.title);
+    for (const s of [words.opening(), words.usualMsg(), words.usualWay(), ...words.cheers(), words.quip('walk')])
+      assert.ok(s && !/Christmas|sleigh|Giáng [Ss]inh|圣诞/.test(s), s);
+  }
+  assert.deepEqual([...words.missed], []);
   assert.deepEqual([...christmas], []);
 });

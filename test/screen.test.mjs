@@ -108,7 +108,7 @@ test('another language changes what is printed, is remembered, and is in the add
   const [en, zh, vi] = $('lang').children;
   fire(zh, 'click');
   assert.equal(words.lang, 'zh');
-  assert.equal($('togo').textContent, words.WORDS.zh['{n} builds left'].replace('{n}', 48));
+  assert.equal($('togo').textContent, '还能建 48 次');
   assert.equal(shelf.get('atbc.lang'), '"zh"');
   assert.match(history.url, /^\?lang=zh/);
   assert.equal(zh.getAttribute('aria-checked'), 'true');

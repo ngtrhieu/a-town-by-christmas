@@ -5,7 +5,9 @@ import '../src/editions/christmas/index.ts'; // the rules, and what its towns ar
 import { Town, dream } from '../src/shared/town.ts';
 import { WONDERS } from '../src/editions/christmas/rules.ts';
 import { encode, decode, openLink } from '../src/shared/link.ts';
-import { DEFAULT_WAY, ways } from '../src/shared/words.ts';
+import { ways } from '../src/shared/words.ts';
+import { CHRISTMAS_VOICE, DEFAULT_WAY } from '../src/editions/christmas/words.ts';
+import { VILLAGE_VOICE } from '../src/editions/village/villagewords.ts'; // its words alone: the village itself is not on the page
 import { DROPPED } from '../tools/dropped.mjs';
 
 test('a town, its name and its message survive the link', () => {
@@ -109,20 +111,34 @@ test('a card written in Chinese survives its link, and breaks its lines where Ch
 });
 
 test('everything is said in three languages, and nothing is translated that is no longer said', async () => {
-  const { WORDS, LANGS, OPENING, LOGO, TALLY } = await import('../src/shared/words.ts'),
+  const { WORDS: SHARED, LANGS, LOGO } = await import('../src/shared/words.ts'),
+    { lines, opening, tally } = CHRISTMAS_VOICE,
     { readFileSync, readdirSync } = await import('node:fs');
-  const code = [
+  const files = [
       ...readdirSync('src', { recursive: true })
-        .filter((f) => f.endsWith('.ts') && f !== 'shared/words.ts')
+        .filter((f) => f.endsWith('.ts') && !f.endsWith('words.ts'))
         .map((f) => `src/${f}`),
       'index.html',
-    ]
-      .map((f) => readFileSync(f, 'utf8'))
-      .join('\n')
-      .replace(/\\'/g, "'"),
+    ],
+    read = (list) =>
+      list
+        .map((f) => readFileSync(f, 'utf8'))
+        .join('\n')
+        .replace(/\\'/g, "'"),
+    code = read(files.filter((f) => !f.includes('/village/'))),
+    engine = read(files.filter((f) => !f.includes('/editions/'))),
+    WORDS = {
+      zh: { ...SHARED.zh, ...Object.fromEntries(Object.entries(lines).map(([k, v]) => [k, v[1]])) },
+      vi: { ...SHARED.vi, ...Object.fromEntries(Object.entries(lines).map(([k, v]) => [k, v[2]])) },
+    },
     holes = (s) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-  assert.deepEqual(Object.keys(WORDS.zh).sort(), Object.keys(WORDS.vi).sort());
-  for (const w of WONDERS) for (const s of [w.name, w.hint]) assert.ok(s in WORDS.zh, s);
+  assert.deepEqual(Object.keys(SHARED.zh).sort(), Object.keys(SHARED.vi).sort());
+  for (const [k, said] of Object.entries(lines)) {
+    assert.ok(!(k in SHARED.zh), `both Christmas and every edition say "${k}"`);
+    assert.ok(said.length === 3 && said.every(Boolean), k);
+    if (engine.includes(`'${k}'`)) assert.ok(k in VILLAGE_VOICE.lines, `a village has nothing to say for "${k}"`);
+  }
+  for (const w of WONDERS) for (const s of [w.name, w.hint]) assert.ok(s in lines, s);
   const built = ['The mountain and the river turn', 'The mountain turns', 'The river turns', 'A loop of track']; // put together from pieces
   for (const l of ['zh', 'vi'])
     for (const [k, v] of Object.entries(WORDS[l])) {
@@ -135,7 +151,7 @@ test('everything is said in three languages, and nothing is translated that is n
     assert.ok(s in WORDS.zh, `not translated: "${s}"`);
   }
   for (const l in LANGS) {
-    assert.ok(OPENING[l].length <= 280 && LOGO[l].length === 3 && TALLY[l].made(1, 2, 3, 4, 5).length > 20);
+    assert.ok(opening[l].length <= 280 && LOGO[l].length === 3 && tally[l].made(1, 2, 3, 4, 5).length > 20);
   }
 });
 
@@ -198,7 +214,8 @@ test('a town can go by a name of your own, in the link and on the card', async (
 });
 
 test('everybody has something short to say, in every language', async () => {
-  const { QUIPS, quip } = await import('../src/shared/words.ts'),
+  const { quip } = await import('../src/shared/words.ts'),
+    { quips: QUIPS } = CHRISTMAS_VOICE,
     { readFileSync } = await import('node:fs'),
     life = ['shared', 'editions/christmas'].map((d) => readFileSync(`src/${d}/life.ts`, 'utf8')).join('\n'),
     does = Object.keys(QUIPS.en).sort();
@@ -218,7 +235,8 @@ test('everybody has something short to say, in every language', async () => {
 });
 
 test('what floats up after a build is short, in every language', async () => {
-  const { CHEERS, LANGS, WORDS } = await import('../src/shared/words.ts'),
+  const { LANGS, WORDS } = await import('../src/shared/words.ts'),
+    { cheers: CHEERS, lines } = CHRISTMAS_VOICE,
     words = (s) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   const long = {
     // the number itself is not counted, nor is punctuation
@@ -232,7 +250,9 @@ test('what floats up after a build is short, in every language', async () => {
     assert.equal(new Set(pool).size, pool.length, l);
     for (const s of [
       ...pool,
-      ...['{n} left', 'Last build, make it count.', 'Merry Christmas!'].map((k) => WORDS[l][k] ?? k),
+      ...['{n} left', 'Last build, make it count.', 'Merry Christmas!'].map(
+        (k) => lines[k]?.[Object.keys(LANGS).indexOf(l)] ?? WORDS[l][k] ?? k,
+      ),
     ]) {
       assert.ok(s.split('{n}').length < 3 && !/[{}]/.test(s.replace('{n}', '')), s);
       const [most, count] = long[l],
