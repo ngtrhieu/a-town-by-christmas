@@ -1,5 +1,6 @@
 // The lie of the land: a mountain at the back and a river running from its foot to the glass. Either of them may be missing,
 // and what there is comes in many shapes.
+import { atan2, cos, hypot, pow, sin } from './exact.ts';
 import { rng } from './grid.ts';
 import type { Grid, V2 } from './grid.ts';
 import type { V3 } from './mesh.ts';
@@ -48,7 +49,7 @@ export function sideIn(poly: V2[], i: number): V2 {
   // straight into the plot from one of its sides
   const a = poly[i],
     b = poly[(i + 1) % 4],
-    l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+    l = hypot(b[0] - a[0], b[1] - a[1]),
     n: V2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l],
     c = centre(poly),
     m = sideMid(poly, i);
@@ -60,7 +61,7 @@ export function curve(poly: V2[], a: number, b: number | null = null, n = 10): V
     u = sideIn(poly, a),
     c = centre(poly);
   const Q = b === null ? [c[0] + (c[0] - P[0]) * 0.3, c[1] + (c[1] - P[1]) * 0.3] : sideMid(poly, b),
-    L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    L = hypot(Q[0] - P[0], Q[1] - P[1]);
   const w = b === null ? [(P[0] - Q[0]) / L, (P[1] - Q[1]) / L] : sideIn(poly, b),
     k = L * 0.42;
   return [...Array(n + 1)].map((_, i) => {
@@ -72,10 +73,10 @@ export function curve(poly: V2[], a: number, b: number | null = null, n = 10): V
 }
 // A path you can ask for the point `s` along it.
 export function line(pts: V2[], loop = false): Line {
-  const p = pts.filter((q, i) => !i || Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-5),
+  const p = pts.filter((q, i) => !i || hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) > 1e-5),
     cum = [0];
-  if (loop && Math.hypot(p[0][0] - p.at(-1)![0], p[0][1] - p.at(-1)![1]) > 1e-5) p.push(p[0]);
-  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  if (loop && hypot(p[0][0] - p.at(-1)![0], p[0][1] - p.at(-1)![1]) > 1e-5) p.push(p[0]);
+  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
   const L = cum.at(-1)!;
   const at = (s: number): V2 => {
     if (loop) s = ((s % L) + L) % L;
@@ -87,7 +88,7 @@ export function line(pts: V2[], loop = false): Line {
   const dir = (s: number, e = 0.3): V2 => {
     const a = at(s - e),
       b = at(s + e),
-      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
   };
   return { pts: p, cum, L, loop, at, dir };
@@ -137,19 +138,24 @@ export function makeLand(seed: number, grid: Grid): Land {
   const r = rng(seed * 613 + 29),
     kind = grid.map((): Ground => 'flat'),
     h = grid.map(() => 0);
-  const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))),
-    angle = (i: number) => Math.atan2(grid[i].c[1], grid[i].c[0]);
+  const turn = (a: number, b: number) => Math.abs(atan2(sin(a - b), cos(a - b))),
+    angle = (i: number) => atan2(grid[i].c[1], grid[i].c[0]);
   // The mountain stands on the far side of the globe as it is first held.
   const a = -Math.PI / 2 + (r() - 0.5) * 2.6,
-    top = [Math.cos(a) * 6.4, Math.sin(a) * 6.4],
-    far = (i: number) => Math.hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
+    top = [cos(a) * 6.4, sin(a) * 6.4],
+    far = (i: number) => hypot(grid[i].c[0] - top[0], grid[i].c[1] - top[1]);
+  // Two plots may be equally far away, as far as anybody can tell: the lower number goes first, not whichever wins in the last digit.
+  const least = (measure: (i: number) => number) => {
+    const of = grid.map((_, i) => Math.round(measure(i) * 1e9));
+    return (p: number, q: number) => of[p] - of[q] || p - q;
+  };
   const near = grid
       .map((_, i) => i)
-      .sort((p, q) => far(p) - far(q))
+      .sort(least(far))
       .slice(0, form.many),
     peaks = form.hill ? [near[0]] : [];
   for (const i of peaks) for (const j of grid[i].near) if (near.includes(j) && !peaks.includes(j)) peaks.push(j);
-  peaks.sort((p, q) => far(p) - far(q));
+  peaks.sort(least(far));
   peaks.forEach((i) => {
     kind[i] = 'peak';
   });
@@ -159,13 +165,13 @@ export function makeLand(seed: number, grid: Grid): Land {
     grid
       .map((_, i) => i)
       .filter((i) => kind[i] === 'flat' && grid[i].near.includes(-1))
-      .sort((p, q) => turn(angle(p), to) - turn(angle(q), to))[0];
+      .sort(least((i) => turn(angle(i), to)))[0];
   const foot = !form.hill
     ? [rim(a)]
     : grid
         .map((_, i) => i)
         .filter((i) => kind[i] === 'flat' && !grid[i].near.includes(-1) && grid[i].near.some((j) => kind[j] === 'peak'))
-        .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c));
+        .sort(least((i) => hypot(...grid[i].c)));
   const out = Math.PI / 2 + (r() - 0.5) * 2.4,
     mouth = rim(out);
   const luck = grid.map(() => r()),
@@ -188,7 +194,7 @@ export function makeLand(seed: number, grid: Grid): Land {
     sides = new Map<number, V2>();
   if (form.stream && !form.hill) {
     const m = sideMid(grid[cells[0]].poly, spring),
-      l = Math.hypot(...m);
+      l = hypot(...m);
     pts.push([(m[0] / l) * RIM, (m[1] / l) * RIM], m);
   } else if (form.stream) {
     const m = sideMid(grid[cells[0]].poly, spring),
@@ -206,7 +212,7 @@ export function makeLand(seed: number, grid: Grid): Land {
   });
   if (form.stream) {
     const p = pts.at(-1)!,
-      l = Math.hypot(...p);
+      l = hypot(...p);
     pts.push([(p[0] / l) * RIM, (p[1] / l) * RIM]);
   }
   const river = form.stream ? { cells, span, sides, ...line(pts) } : null,
@@ -215,12 +221,12 @@ export function makeLand(seed: number, grid: Grid): Land {
   // One long slope from the summit to wherever the mountain ends, gentle enough to ski down. Whatever is
   // built on it gets a level place to stand, and the river leaves over a ledge.
   const T = form.hill ? grid[peaks[0]].c : [0, 0],
-    size = Math.max(...peaks.flatMap((i) => grid[i].poly.map((p) => Math.hypot(p[0] - T[0], p[1] - T[1]))));
+    size = Math.max(...peaks.flatMap((i) => grid[i].poly.map((p) => hypot(p[0] - T[0], p[1] - T[1]))));
   const gap = (x: number, z: number, p: V2, q: V2) => {
     const dx = q[0] - p[0],
       dz = q[1] - p[1],
       t = clamp(((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz));
-    return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t);
+    return hypot(x - p[0] - dx * t, z - p[1] - dz * t);
   };
   const inside = (poly: V2[], x: number, z: number) => {
     let s = 0;
@@ -241,8 +247,8 @@ export function makeLand(seed: number, grid: Grid): Land {
   const cone = (x: number, z: number) => {
     let e = 9;
     for (const [p, q] of hem) e = Math.min(e, gap(x, z, p, q));
-    const d = Math.hypot(x - T[0], z - T[1]);
-    return SUMMIT * (e / (e + d)) ** 1.08;
+    const d = hypot(x - T[0], z - T[1]);
+    return SUMMIT * pow(e / (e + d), 1.08);
   };
   const falls = form.hill && form.stream,
     source = falls ? grid[cells[0]].near[spring] : -1,
@@ -276,7 +282,7 @@ export function makeLand(seed: number, grid: Grid): Land {
     fall: falls ? { at: lipAt, in: lipIn, h: ledge } : null,
   };
   const hill = (x: number, z: number) => {
-    if (Math.hypot(x - T[0], z - T[1]) > size) return 0;
+    if (hypot(x - T[0], z - T[1]) > size) return 0;
     const i = peaks.find((j) => inside(grid[j].poly, x, z));
     if (i === undefined) return 0;
     let up = cone(x, z);
@@ -288,7 +294,7 @@ export function makeLand(seed: number, grid: Grid): Land {
   };
   land.at = (x, z) => {
     let d = 9;
-    for (const p of course) d = Math.min(d, Math.hypot(x - p[0], z - p[1]));
+    for (const p of course) d = Math.min(d, hypot(x - p[0], z - p[1]));
     const up = hill(x, z);
     return up - 0.55 * (1 - smooth(0.34, 0.86, d)) * (1 - clamp(up * 2.5));
   };
@@ -303,8 +309,8 @@ export function makeLand(seed: number, grid: Grid): Land {
       corners.set(k, e);
     }),
   );
-  const landings = [...corners.values()].filter((e) => e.ok && Math.hypot(...e.p) < 9).map((e) => e.p);
-  const wet = (p: V2) => course.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.75),
+  const landings = [...corners.values()].filter((e) => e.ok && hypot(...e.p) < 9).map((e) => e.p);
+  const wet = (p: V2) => course.some((q) => hypot(p[0] - q[0], p[1] - q[1]) < 0.75),
     known = new Map<string, V2>();
   let stale = '';
   land.valley = (i, want = 3.4) => {
@@ -319,7 +325,7 @@ export function makeLand(seed: number, grid: Grid): Land {
     if (known.has(key)) return known.get(key)!;
     let best: [number, V2] | null = null;
     for (const p of landings) {
-      let s = Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - want) + Math.hypot(...p) * 0.12;
+      let s = Math.abs(hypot(p[0] - c[0], p[1] - c[1]) - want) + hypot(...p) * 0.12;
       for (let k = 1; k <= 10; k++)
         if (wet([c[0] + ((p[0] - c[0]) * k) / 10, c[1] + ((p[1] - c[1]) * k) / 10])) s += 0.8;
       for (const [x, z, o] of land.avoid!) {

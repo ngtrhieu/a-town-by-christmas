@@ -1,6 +1,7 @@
 // Track. Neighbouring stretches join by themselves; a line that reaches the edge of the world runs
 // out through a tunnel, and one that stops at the foot of the mountain runs into it. The train needs a
 // loop to go round, or a way in and another way out.
+import { hypot } from './exact.ts';
 import { curve, line, sideMid, sideIn } from './land.ts';
 import type { V2 } from './grid.ts';
 import type { Line } from './land.ts';
@@ -293,7 +294,7 @@ function survey(town: Town, map: Track, { steps, loop }: Run): Route {
   const beyond = (c: number, s: number): V2 => {
     const m = sideMid(grid[c].poly, s),
       n = sideIn(grid[c].poly, s),
-      k = grid[c].near[s] < 0 ? PORTAL - Math.hypot(...m) : DEEP;
+      k = grid[c].near[s] < 0 ? PORTAL - hypot(...m) : DEEP;
     return [m[0] - n[0] * k, m[1] - n[1] * k];
   };
   if (!loop) pts.push(beyond(steps[0][0], steps[0][1]));
@@ -302,7 +303,7 @@ function survey(town: Town, map: Track, { steps, loop }: Run): Route {
       pts.length > 1
         ? line(pts).L
         : pts.length
-          ? Math.hypot(...[0, 1].map((k) => pts[0][k] - sideMid(grid[c].poly, s)[k]))
+          ? hypot(pts[0][0] - sideMid(grid[c].poly, s)[0], pts[0][1] - sideMid(grid[c].poly, s)[1])
           : 0;
     pts.push(...curve(grid[c].poly, s, to));
     const pairs = map.get(c)!.pairs,

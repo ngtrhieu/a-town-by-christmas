@@ -2,6 +2,8 @@
 // A square of triangles has random pairs merged, everything is cut into quads, and the
 // result is relaxed until each plot is as square as its neighbours allow.
 
+import { cos, hypot, sin } from './exact.ts';
+
 export type V2 = [number, number];
 export type Rand = () => number;
 // One plot: its four corners, the plot across each of its sides (-1 is the glass), and its middle.
@@ -53,9 +55,9 @@ const sharpest = (poly: V2[]) =>
     ...poly.map((a, i) => {
       const b = poly[(i + 1) % 4],
         d = poly[(i + 3) % 4],
-        u = [b[0] - a[0], b[1] - a[1]],
-        v = [d[0] - a[0], d[1] - a[1]];
-      return (u[0] * v[1] - u[1] * v[0]) / Math.hypot(...u) / Math.hypot(...v);
+        u: V2 = [b[0] - a[0], b[1] - a[1]],
+        v: V2 = [d[0] - a[0], d[1] - a[1]];
+      return (u[0] * v[1] - u[1] * v[0]) / hypot(...u) / hypot(...v);
     }),
   );
 
@@ -66,7 +68,7 @@ function patchwork(rand: Rand): Grid {
     start[k] = pts.length;
     for (let i = 0; i < SECTORS * k; i++) {
       const a = (i / (SECTORS * k)) * Math.PI * 2;
-      pts.push([Math.cos(a) * k, Math.sin(a) * k]);
+      pts.push([cos(a) * k, sin(a) * k]);
     }
   }
   const at = (k: number, i: number) => (k === 0 ? 0 : start[k] + (i % (SECTORS * k)));
@@ -146,7 +148,7 @@ function patchwork(rand: Rand): Grid {
   );
 
   // Relax.
-  const side = Math.sqrt((Math.PI * TOWN_RADIUS ** 2) / quads.length),
+  const side = Math.sqrt((Math.PI * (TOWN_RADIUS * TOWN_RADIUS)) / quads.length),
     half = side * Math.SQRT1_2;
   for (const p of pts) {
     p[0] *= TOWN_RADIUS / RINGS;
@@ -169,7 +171,7 @@ function patchwork(rand: Rand): Grid {
           [-y, x],
         ][i].forEach((n, k) => (k ? (ay += n) : (ax += n)));
       });
-      const len = Math.hypot(ax, ay) || 1;
+      const len = hypot(ax, ay) || 1;
       ax *= half / len;
       ay *= half / len;
       q.forEach((v, i) => {
@@ -188,7 +190,7 @@ function patchwork(rand: Rand): Grid {
       p[0] += (push[i][0] / push[i][2]) * 0.35;
       p[1] += (push[i][1] / push[i][2]) * 0.35;
       if (rim.has(i)) {
-        const r = Math.hypot(p[0], p[1]);
+        const r = hypot(p[0], p[1]);
         p[0] *= TOWN_RADIUS / r;
         p[1] *= TOWN_RADIUS / r;
       }
