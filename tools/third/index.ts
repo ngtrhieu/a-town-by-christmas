@@ -93,6 +93,7 @@ export const THIRD: Edition = {
       { t: 1, ...day },
     ]),
     starry: () => false,
+    moon: true,
     flurries: false,
     petals: null,
     field: true,

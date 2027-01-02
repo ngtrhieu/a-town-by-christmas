@@ -31,6 +31,7 @@ export type Scene = {
   time: number;
   snow: number;
   field?: number; // 1 where the ground is green
+  moon: number; // 1 where there is one in the sky
   aurora: number;
   hue?: number;
   fade: number;
@@ -69,7 +70,7 @@ vec3 sane(vec3 c){ return any(equal(floatBitsToUint(c)&0x7f800000u,uvec3(0x7f800
 `;
 const COMMON = `
 uniform vec3 uCam, uSun, uSunCol, uAmbS, uAmbG, uSkyT, uSkyB, uRoomT, uRoomB;
-uniform float uTime, uNight, uSnow, uAurora, uHue, uField;
+uniform float uTime, uNight, uSnow, uAurora, uHue, uField, uMoon;
 const vec3 BC = vec3(0., ${BALL.y.toFixed(1)}, 0.); const float BR = ${BALL.r.toFixed(1)};
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -223,8 +224,13 @@ void main(){
     float haze=fbm(vec2(atan(q.x,q.z)*3.,q.y*4.)+uTime*.01); s*=.93+.16*haze;
     vec2 g=vec2(atan(q.x,q.z)*26.,q.y*30.); float st=hash(floor(g)); vec2 f=fract(g)-.5; // stars
     s+=smoothstep(.93,1.,st)*smoothstep(.16,.0,length(f))*uNight*uNight*(.6+.4*sin(uTime*2.+st*400.))*smoothstep(-.1,.3,q.y)*1.2;
-    vec3 md=normalize(vec3(.30,.56,-.77)); float mo=dot(qr,md); // the moon
-    s+=uNight*(smoothstep(.9925,.9938,mo)*vec3(.80,.77,.66)*(.78+.3*noise(qr.xy*22.))+vec3(.35,.42,.6)*pow(max(mo,0.),40.)*.5);
+    if (uMoon>.5) { vec3 md=normalize(vec3(.30,.56,-.77)); float mo=dot(qr,md); // the moon
+    s+=uNight*(smoothstep(.9925,.9938,mo)*vec3(.80,.77,.66)*(.78+.3*noise(qr.xy*22.))+vec3(.35,.42,.6)*pow(max(mo,0.),40.)*.5); }
+    else { float up=smoothstep(-.1,.3,q.y), dark=uNight*uNight*up; // no moon: small stars between the big ones, the Milky Way, and clouds that drift across them
+      vec2 g2=vec2(atan(q.x,q.z)*47.+9.,q.y*55.+4.); float s2=hash(floor(g2)), way=dot(q,normalize(vec3(.52,.58,-.63))); way=exp(-way*way*26.);
+      s+=smoothstep(.86-.16*way,1.,s2)*smoothstep(.2,.0,length(fract(g2)-.5))*dark*(.65+.35*sin(uTime*1.6+s2*700.))*vec3(.75,.85,1.1);
+      s+=way*dark*(.25+.75*fbm(q.xz*5.+q.y*3.))*vec3(.13,.15,.25);
+      float cl=smoothstep(.5,.78,fbm(vec2(q.x*2.2+uTime*.035,q.y*6.+q.z*2.2)))*up*uNight; s=mix(s,mix(uSkyB,uAmbS,.4)*.75,cl*.55); }
     vec2 hz=vec2(atan(q.x,q.z)*4.,0.); float hill=.35+fbm(hz)*1.9; s=mix(s,mix(uSkyB,uAmbS,.45)*.86,smoothstep(hill+.12,hill-.12,p.y)*.8);
     if (uAurora>0.) { float a=atan(q.x,q.z); for(int i=0;i<3;i++){ float k=float(i); float y=.12+.13*k+.09*sin(a*2.+uTime*.13+k*2.)+.05*sin(a*5.-uTime*.2+k); float d=q.y-y; float cur=smoothstep(0.,.03,d)*exp(-d*(5.5-k)); float ray_=.55+.45*noise(vec2(a*26.+sin(uTime*.2+k)*3.,uTime*.25+k*9.)); s+=mix(mix(vec3(.10,1.,.55),vec3(1.,.28,.52),uHue),mix(vec3(.55,.25,1.),vec3(.22,.50,1.),uHue),clamp(d*3.2,0.,1.))*cur*ray_*uAurora*(.12+.6*uNight); } }
     c=mix(c,s,.9);
@@ -752,6 +758,7 @@ export class Renderer {
       uNight: L.night,
       uSnow: scene.snow,
       uField: scene.field ?? 0,
+      uMoon: scene.moon,
       uAurora: scene.aurora,
       uHue: scene.hue ?? 0,
     };

@@ -132,7 +132,7 @@ test('a preview opens Christmas as well, until somebody presses the button in it
   await begin(v);
   key('KeyR');
   assert.equal(v.game.town.edition, VILLAGE);
-  assert.equal(v.$('date').textContent, "01:30, New Year's Eve");
+  assert.equal(v.$('date').textContent, "00:30, New Year's Eve");
   assert.ok(shelf.has('atbc.town.village'));
   assert.equal(shelf.get('atbc.town'), mine, 'a town somebody was building is not lost');
   assert.deepEqual(await year(v, v.game.town), ['00:00', '6 FEB 2027']);

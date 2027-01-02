@@ -516,28 +516,28 @@ const SOULS: Record<string, number> = {
 };
 export const population = (town: Town) => town.cells.reduce((s, c) => s + (c ? (SOULS[c.kind] ?? 0) : 0), 0);
 
-// The hour it is in the village: 1 before anything is built, and 24 once everything is.
-export const hourOf = (town: Town) => (town.done ? 24 : Math.min(23.9, 1 + town.day));
-// What goes on at which hour, and for how long. Each needs something to have been built.
+// The hour it is in the village: 0 before anything is built, half an hour later after every build, and 24 once everything is there.
+export const hourOf = (town: Town) => town.day;
+// What goes on at which hour, and for how long: eight bands of three hours, and the last one is still going on at midnight. Each needs something to have been built.
 export type Doing =
   'fire' | 'setup' | 'busy' | 'couplets' | 'sweep' | 'hang' | 'meal' | 'lion' | 'families' | 'incense' | 'crackers';
 const DAY: [Doing, from: number, before: number, needs: string[]][] = [
-  ['fire', 1, 4, ['vbanhchung']],
-  ['setup', 4, 7, ['vmarket', 'vflowermarket']],
-  ['busy', 7, 13, ['vmarket', 'vflowermarket']],
-  ['couplets', 7, 10, ['vmarket']],
-  ['sweep', 10, 13, ['vhouse', 'vcourt', 'vred']],
-  ['hang', 10, 13, ['vred', 'vlantern', 'vstars']],
-  ['meal', 13, 16, ['vhouse', 'vcourt', 'vred']],
-  ['lion', 16, 19, ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess']],
-  ['families', 19, 22, ['vdinh', 'vbanyan', 'vpagoda', 'vtower', 'vbell', 'vnightmarket']],
+  ['fire', 0, 3, ['vbanhchung']],
+  ['setup', 3, 6, ['vmarket', 'vflowermarket']],
+  ['busy', 6, 12, ['vmarket', 'vflowermarket']],
+  ['couplets', 6, 9, ['vmarket']],
+  ['sweep', 9, 12, ['vhouse', 'vcourt', 'vred']],
+  ['hang', 9, 12, ['vred', 'vlantern', 'vstars']],
+  ['meal', 12, 15, ['vhouse', 'vcourt', 'vred']],
+  ['lion', 15, 18, ['vdinh', 'vbanyan', 'vstage', 'vwrestle', 'vchess']],
+  ['families', 18, 21, ['vdinh', 'vbanyan', 'vpagoda', 'vtower', 'vbell', 'vnightmarket']],
   [
     'incense',
-    22,
+    21,
     25,
     ['vpagoda', 'vtower', 'vbell', 'vonepillar', 'vdinh', 'vbanyan', 'vhouse', 'vcourt', 'vgarden', 'vred'],
   ],
-  ['crackers', 22, 25, ['vhouse', 'vcourt', 'vgarden', 'vred', 'vgate']],
+  ['crackers', 21, 25, ['vhouse', 'vcourt', 'vgarden', 'vred', 'vgate']],
 ];
 // Each thing that is going on, and the plots where it does.
 export function doings(hour: number, kinds: (string | null | undefined)[]): Map<Doing, number[]> {

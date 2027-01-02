@@ -2135,6 +2135,15 @@ body[data-coach]:not(.gift) #cue {
     padding: 10px 12px;
   }
 }
+/* Hours to midnight take more words than builds left, so there the count makes room for the other tab. */
+@media (max-width: 760px) {
+  body[data-edition='village'] #togo {
+    grid-area: 1 / 1 / auto / 3;
+    margin: 0 auto -1px 12px;
+    padding: 3px 10px 2px;
+    font-size: clamp(13px, 4vw, 15px);
+  }
+}
 @media (max-width: 460px) {
   #tray:lang(vi) button {
     font-size: 12.5px;

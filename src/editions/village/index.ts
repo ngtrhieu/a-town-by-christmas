@@ -24,19 +24,16 @@ Object.assign(ANSWER, VANSWER);
 Object.assign(INDOORS, VINDOORS);
 
 const clock: Clock = {
-  // the hour that is being built, two builds to each
+  // what the clock says: the first build is at 00:00, and the last one makes it midnight
   date(town) {
-    const n = town.taps.length,
-      h = Math.min(23, 1 + Math.floor(n / 2));
+    const h = hourOf(town);
     if (town.done) return ["00:00, New Year's Day", {}];
-    if (n > 45) return ["The last hour of New Year's Eve", {}];
-    return ["{h}, New Year's Eve", { h: `${String(h).padStart(2, '0')}:${n % 2 ? '30' : '00'}` }];
+    return ["{h}, New Year's Eve", { h: `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}` }];
   },
   // the village counts the hours to midnight
   left(more) {
-    if (more < 2) return [more ? 'Last build' : '', { n: more }];
-    const n = Math.floor(more / 2) - 1; // two builds an hour, from one in the morning
-    if (!n) return [more === 2 ? 'Two builds to midnight' : 'Half an hour to midnight', { n }];
+    const n = Math.floor(more / 2); // two builds an hour
+    if (!n) return [more ? 'Half an hour to midnight' : '', { n }];
     return [more % 2 ? '{n}½ hours to midnight' : n === 1 ? 'One hour to midnight' : '{n} hours to midnight', { n }];
   },
   brief: (more) => clock.left(more),
@@ -52,8 +49,9 @@ const spare = ({ grid, cells, land, since }: Town, j: number) => {
 const scene: Scene = {
   light: (dusk) => hourMood(dusk * 24),
   starry: (light) => !!light && light.night > 0.6,
+  moon: false, // the last night of the lunar month has none
   flurries: false, // so far south
-  petals: ['#ffb3c6', '#ffd257', '#ff8fae'].map(rgb), // peach from the north, apricot from the south
+  petals: ['#ffb3c6', '#ffd257', '#ff8fae', '#ffb3c6', '#ffd257', '#a9bf55'].map(rgb), // peach from the north, apricot from the south, and now and then a leaf of bamboo
   field: true,
   dust: [1, 0.72, 0.5],
   fireworks: (town) => (town.done ? [0, 0] : null), // at midnight the whole sky goes off, whatever the village has built
