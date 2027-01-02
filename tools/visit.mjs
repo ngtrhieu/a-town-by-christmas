@@ -10,7 +10,7 @@ import { dream, LATEST } from '../src/shared/town.ts';
 
 // The land and everything on it: it remembers nothing of a visit, and is slow to read and warm up again for every one.
 const SHARED =
-  /\/(grid|land|rail|town|edition|mesh|moods|models|outdoors|districts|index|rules|hints|carol|light|fun|wild|life|guest|village\w*)\.ts$/;
+  /\/(grid|land|rail|town|about|edition|mesh|moods|models|outdoors|districts|index|rules|hints|carol|light|fun|wild|life|village\w*)\.ts$/;
 registerHooks({
   // whatever a visit's copy of a module imports belongs to the same visit
   resolve(name, context, next) {
@@ -45,7 +45,17 @@ export async function visit(t, { hash = '', lang = 'en', before, ...size } = {})
     part = (name) => load(`shared/${name}`);
   await load('boot');
   const entry = document.head.querySelector('script').src;
-  await load(entry.replace(/^js\/|\.js$/g, '')); // what a browser does with it
+  // what a browser does with it
+  const script = document.head.querySelector('script');
+  await settled();
+  await load(entry.replace(/^js\/|\.js$/g, '')).then(
+    () => fire(script, 'load'),
+    async (e) => {
+      fire(script, 'error');
+      await settled();
+      throw e;
+    },
+  );
   await settled();
   const { game } = await part('game');
   return {

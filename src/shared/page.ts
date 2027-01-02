@@ -4,20 +4,20 @@ import { Photographer } from './photo.ts';
 import { World } from './world.ts';
 import { Town, dream } from './town.ts';
 import { trying } from './trying.ts';
-import { invite } from './guest.ts';
+import { address, front as opens, here, home, sent } from './about.ts';
 import { openLink, newer } from './link.ts';
 import { setUpOffline, renew } from './offline.ts';
-import { front as opens, recall as comeback } from './keep.ts';
+import { recall as comeback } from './keep.ts';
 import { brush } from './card.ts';
 import { say, put, gather, speak, lang, missed, fetchFont } from './words.ts';
 import * as song from './song.ts';
 import { visit } from './learned.ts';
 import { $, still, canvas, gfx, world, stand, game, store, wide } from './game.ts';
 import { view, framing, eye, room, seen, touched, plotAt } from './camera.ts';
-import { album, dates, recall, receive, binder } from './collection.ts';
+import { album, dates, receive, binder } from './collection.ts';
 import { coarser, resize, step, mark, note, frame, setUpLoop } from './loop.ts';
 import { portrait, develop, print, front } from './pictures.ts';
-import { go, attend, count, tell, float, snack } from './screen.ts';
+import { go, count, tell, float, snack } from './screen.ts';
 import { logo, tongue, signs, setUpLanguage } from './language.ts';
 import { coach, setUpLessons } from './lessons.ts';
 import { build, choose, setUpBuilding } from './building.ts';
@@ -48,11 +48,6 @@ try {
   $('begin').hidden = $('how').hidden = true;
   throw e;
 }
-if (trying()) {
-  logo();
-  await attend(invite()); // if it fails, the page says so, and nothing below happens
-  recall();
-}
 Object.assign(game, openLink(location.hash));
 const revive = (g: Omit<Gift, 'card'>) => new Town(g.seed, g.taps, g.edition, g.called, g.own);
 
@@ -79,7 +74,9 @@ view.frame = view.to = framing();
 logo();
 world.table.layout(wide(), room());
 const tag = $('tag').children,
-  own = comeback();
+  // only the town of this edition can be read here; going back to any other opens the page again with that one (towns.ts)
+  back = game.gift || game.lost ? home() : here(),
+  own = back === here() ? comeback() : null;
 if (game.gift) {
   game.message = game.gift.card as Message;
   for (const e of [$('lede'), tag[0]])
@@ -94,7 +91,7 @@ if (game.gift) {
   document.body.classList.add('gift');
 } else if (game.lost) {
   // bare snow and an empty plate: any town at all would look like the one that was sent
-  game.town = new Town(Math.floor(Math.random() * 65536), [], opens().latest);
+  game.town = new Town(Math.floor(Math.random() * 65536), [], here().latest);
   document.body.classList.add('lost');
   const broken = 'A town was sent to you, but it did not come through. The link is damaged, or part of it is missing.';
   if (trying() && newer(location.hash)) {
@@ -104,7 +101,7 @@ if (game.gift) {
   put($('begin'), 'Build your own town');
   $('begin').className = 'primary';
 } else if (own) game.town = own.town;
-else game.town = dream(Math.floor(Math.random() * 65536), opens().latest); // never the same one twice
+else game.town = dream(Math.floor(Math.random() * 65536), here().latest); // never the same one twice
 world.show(game.town, { pop: false });
 if (game.lost) world.name('');
 world.dusk = 1;
@@ -120,7 +117,8 @@ if (game.gift) {
   (tag[1] as HTMLElement).onclick = () => $('watch').click();
   (tag[2] as HTMLElement).onclick = () => $('begin').click();
 }
-if (own && (game.gift || game.lost)) for (const e of [$('begin'), $('fresh'), tag[2]]) put(e, 'Back to your town');
+if (back && (own || back !== here()) && (game.gift || game.lost))
+  for (const e of [$('begin'), $('fresh'), tag[2]]) put(e, 'Back to your town');
 tongue(lang);
 const fonts = Promise.all([
   fetchFont(),
@@ -164,12 +162,14 @@ setInterval(note, 2000);
 setUpOffline();
 addEventListener('hashchange', () => {
   // a link opened over a globe that is already on the table. One that cannot be read is not worth a town somebody is building
-  const next = openLink(location.hash);
-  if (!next.gift && !next.lost && (game.gift || (game.lost && game.state === 'title')))
+  const next = openLink(location.hash),
+    whose = location.hash.length > 1 ? sent(location.hash) : opens();
+  if (whose && whose !== here()) location.reload();
+  else if (!next.gift && !next.lost && (game.gift || (game.lost && game.state === 'title')))
     location.reload(); // back from a link, to your own town
   else if (next.gift || (next.lost && (game.gift || game.state === 'title'))) location.reload();
   else if (next.lost) {
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', address(here()));
     snack('lost');
   }
 });

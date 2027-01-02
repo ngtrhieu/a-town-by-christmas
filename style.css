@@ -157,7 +157,12 @@ main > section,
     margin: 8px 0 14px;
   }
 }
-#lede {
+/* only what shared/late.ts says, until the game is here */
+#title.late > :not(h1, #late) {
+  display: none;
+}
+#lede,
+#late p {
   font-size: clamp(19px, 1.7vw, 24px);
   margin: 14px 0 26px;
   max-width: 21em;
@@ -1995,7 +2000,8 @@ body[data-coach]:not(.gift) #cue {
     width: min(88vw, 460px);
     margin: auto;
   }
-  #lede {
+  #lede,
+  #late p {
     margin: 10px 0 18px;
     text-shadow: 0 1px 10px #06100f;
   }
@@ -2170,7 +2176,8 @@ body[data-coach]:not(.gift) #cue {
   #undo svg {
     height: 30px;
   }
-  #lede {
+  #lede,
+  #late p {
     margin: 6px 0 12px;
   }
 }

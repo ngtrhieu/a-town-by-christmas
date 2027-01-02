@@ -8,6 +8,7 @@ const { $ } = open(),
   { game, world } = await play();
 const { CHRISTMAS } = await import('../src/editions/christmas/index.ts'),
   { editionOf, EDITIONS, register, wonder } = await import('../src/shared/edition.ts'),
+  { choose, here } = await import('../src/shared/about.ts'),
   { decode, encode, openLink } = await import('../src/shared/link.ts'),
   { recall, save } = await import('../src/shared/keep.ts'),
   { build, tip } = await import('../src/shared/building.ts'),
@@ -22,6 +23,8 @@ const RULES = 99,
 const HARVEST = {
   ...CHRISTMAS,
   id: 'harvest',
+  title: ['Harvest', '中秋', 'Trung thu'],
+  stamps: [['moon', 'The Moon', '月亮', 'Mặt trăng']],
   letters: { q: RULES },
   latest: RULES,
   slot: '.harvest',
@@ -95,13 +98,17 @@ test('an edition that the shared code has never heard of is built, kept, sent an
   assert.equal(recall(HARVEST).town.edition, RULES);
 
   // and sent
+  choose([CHRISTMAS, HARVEST], '#harvest'); // on a page of its own
+  assert.equal(here(), HARVEST);
   const link = encode(whole, CARD);
   assert.match(link, /^#q=/);
   const { gift } = openLink(link);
   assert.equal(gift.edition, RULES);
   assert.equal(new Town(gift.seed, gift.taps, gift.edition, gift.called).name, whole.name);
 
-  // and Christmas is as it was
+  // and Christmas is as it was, on a page of its own again
+  choose([CHRISTMAS, HARVEST], '#christmas');
+  assert.deepEqual(openLink(link), { gift: null, lost: true });
   game.town = dream(3, CHRISTMAS.latest);
   assert.equal(document.body.dataset.edition, 'christmas');
   assert.equal(song.BAR, CHRISTMAS.tune.metre * CHRISTMAS.tune.beat);

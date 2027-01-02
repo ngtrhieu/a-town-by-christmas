@@ -1,10 +1,14 @@
 // What an edition of the game is made of. Everything that differs between Christmas and another holiday is asked of this, and nothing in shared/ knows
-// which one it is talking to: each edition fills it in, in its own index.ts, and puts itself on the list with `register`.
+// which one it is talking to: each edition fills it in, in its own index.ts, and puts itself on the list with `register`. A page has one of them.
+// What has to be known about the others as well is in about.ts.
+import { arrive, here } from './about.ts';
+import type { About } from './about.ts';
 import type { Grid, Rand, V2 } from './grid.ts';
 import type { Act, Actor, Life } from './life.ts';
 import type { Tutorial } from './learned.ts';
 import type { Builder } from './mesh.ts';
 import type { Ctx, Side } from './models.ts';
+import type { Shot } from './photo.ts';
 import type { Light } from './render.ts';
 import type { Tune } from './song.ts';
 import type { Survey, Tap, Thing, Town, Wonder } from './town.ts';
@@ -20,15 +24,8 @@ export interface Grounds {
 } // a plot and the side the house is on, two plots, and which plots to clear
 export type Hints = Record<number, string | ((land: Town['land']) => string)>; // by how many builds there are
 
-export interface Edition {
-  id: string;
-  title: string; // on its half of the binder
-  letters: Record<string, number>; // what its links start with, and the number of the rules each stands for
-  latest: number; // the rules that a new one is made with
-  released: boolean; // until it is, only whoever is trying it (trying.ts) may meet it
-  slot: string; // what comes after the names of what is kept on this device
+export interface Edition extends About {
   finale: string; // the wonder that comes with the last build
-  postmark: { year: string; hour: string }; // when its day was, whenever the card is opened
   way: string; // the address on a card that was written without one
   rules: Rules;
   voice: Voice; // what it says, before what words.ts has for every edition
@@ -38,6 +35,7 @@ export interface Edition {
   tune: Tune;
   card: CardLook;
   scene: Scene;
+  photos?: Photos;
   // Who is about: each of them by a name that stays the same for as long as it has the same thing to do. `roads` is where people walk: what is taken is not.
   populate(life: Life, town: Town, add: (key: string, make: () => Act) => void, roads: boolean[]): void;
 }
@@ -84,6 +82,25 @@ export interface CardLook {
   edge: string;
   word: string;
 }
+// How its stamps are photographed.
+export interface Photos {
+  first: string[]; // the wonders that are photographed before the others, in this order
+  poses: Record<string, Pose>; // those that are more than something standing on a plot
+  hold?(world: World): () => void; // for as long as a picture takes, and how to let go again
+}
+export interface Pose {
+  sky?: boolean; // up in the air, and not on its plot
+  rails?: boolean; // the track is part of it
+  plain?: boolean; // one that nothing was added to, if there is one
+  sparks?: boolean; // with what is flying about
+  who?: string[]; // whom it is about
+  near?: boolean; // only those of them who are beside it
+  home?: boolean; // and the plot as well
+  times?: number[]; // moments to try, each of them put in the globe by `at`
+  at?(world: World, time: number): void;
+  from?(m: number[], out: number): Partial<Shot>; // where to stand, for what stands like this and is out there
+  worse?(m: number[]): number; // how much is wrong with it there
+}
 // The globe, and what is around the town in it.
 export interface Scene {
   light(dusk: number): Light;
@@ -111,11 +128,11 @@ export interface Scene {
   borders?(b: Builder, ctx: Ctx, here: string, seed: number): void; // what two neighbours share
 }
 
-export const EDITIONS: Edition[] = []; // those that are on the page, the oldest first
+export const EDITIONS: Edition[] = []; // those whose files are here: one on a page, more only in the tests
 const ruled = new Map<number, Edition>();
 export function register(edition: Edition) {
   EDITIONS.push(edition);
-  EDITIONS.sort((a, b) => a.latest - b.latest);
+  arrive(edition);
   for (const rules of Object.values(edition.letters)) ruled.set(rules, edition);
 }
 export function editionOf({ edition }: { edition: number }): Edition {
@@ -123,6 +140,7 @@ export function editionOf({ edition }: { edition: number }): Edition {
   if (!found) throw new Error(`nobody has the rules of edition ${edition}: its index.ts is not on the page`);
   return found;
 }
+export const playing = (): Edition | undefined => EDITIONS.find((e) => e.id === here()?.id); // the one this page is for, once it is here
 export const wonder = (id: string) => {
   for (const { rules } of EDITIONS) for (const w of rules.wonders) if (w.id === id) return w;
 };

@@ -11,11 +11,9 @@ import { about as village } from '../src/editions/village/about.ts';
 import { encode } from '../src/shared/link.ts';
 import { EDITIONS } from '../src/shared/edition.ts';
 import { dream, LATEST } from '../src/shared/town.ts';
-import { invite } from '../src/shared/guest.ts';
+import '../src/editions/village/index.ts'; // to make the links of villages below
 
-await invite(); // to make the links of villages below
-
-const VILLAGE = village.rules;
+const VILLAGE = village.latest;
 const CARD = { to: 'Lan', from: 'Mai', msg: 'Hello!' },
   link = (edition) => encode(dream(7, edition), CARD),
   CHRISTMAS = 'js/editions/christmas/main.js',
@@ -49,14 +47,19 @@ test('boot.ts and link.ts agree on whose letter is whose, and each folder is a w
     [LATEST, christmas],
     [VILLAGE, village],
   ]) {
-    assert.ok(letters.includes(link(edition)[1]), `${edition}`);
+    assert.ok(link(edition)[1] in letters, `${edition}`);
     assert.ok(readdirSync(`src/editions/${id}`).includes('index.ts'));
   }
   assert.deepEqual(readdirSync('src/editions').sort(), [christmas.id, village.id]);
   assert.deepEqual(EDITIONS.map((e) => e.id).sort(), [christmas.id, village.id]);
   for (const about of [christmas, village]) {
-    const { letters } = EDITIONS.find((e) => e.id === about.id);
-    assert.equal(Object.keys(letters).join(''), about.letters);
+    const edition = EDITIONS.find((e) => e.id === about.id);
+    for (const k in about) assert.equal(edition[k], about[k], k); // said once, in about.ts
+    assert.deepEqual(
+      edition.rules.wonders.map((w) => [w.id, w.name]),
+      about.stamps.map((s) => s.slice(0, 2)),
+    );
+    for (const w of edition.rules.wonders) assert.ok(w.hint, w.id);
   }
   assert.deepEqual(readdirSync('src').sort(), ['boot.ts', 'editions', 'shared']);
 });

@@ -3,7 +3,8 @@
 // What people write themselves is theirs, and so are the names of towns: neither is ever translated.
 export const LANGS: Record<Lang, string> = { en: 'en', zh: 'zh-Hans', vi: 'vi' };
 import type { Town } from './town.ts';
-import { EDITIONS, editionOf } from './edition.ts';
+import { editionOf, playing } from './edition.ts';
+import type { Three } from './about.ts';
 
 export type Lang = 'en' | 'zh' | 'vi';
 // What fills the {blanks} of a line: words, numbers, or a line of its own.
@@ -25,21 +26,19 @@ export interface Voice {
   quips: Record<Lang, Record<string, string[]>>;
   opening: Record<Lang, string>;
 }
-let voice: Voice | null = null; // of the edition on the stand: null until there is one
-const own = () => voice ?? EDITIONS[0].voice;
+let voice: Voice | null = null; // of the town on the stand: until there is one, that of the edition the page is for
+const own = () => voice ?? playing()?.voice;
 const TONGUES: Lang[] = ['en', 'zh', 'vi'];
 // Gives whether the words on the page have to be said again.
 export function voiced(next: Voice) {
-  const other = next !== (voice ?? EDITIONS[0]?.voice);
+  const other = next !== own();
   voice = next;
   return other;
 }
-export const ribbon = () => voice?.ribbon?.[lang] ?? null;
-// The edition on the stand first, then what every edition says, and then any other on the page: the binder has the stamps of them all.
-const sayingOf = (key: string, l: Lang) =>
-  (voice?.lines[key] ?? (key in ZH ? null : EDITIONS.find((e) => key in e.voice.lines)?.voice.lines[key]))?.[
-    TONGUES.indexOf(l)
-  ] ?? WORDS[l][key];
+export const ribbon = () => own()?.ribbon?.[lang] ?? null;
+// The edition first, and then what they all say. late.ts speaks before there is one.
+const sayingOf = (key: string, l: Lang) => own()?.lines[key]?.[TONGUES.indexOf(l)] ?? WORDS[l][key];
+export const inTongue = (said: Three) => said[TONGUES.indexOf(lang)]; // what an about.ts says
 
 const ZH: Record<string, string> = {
   // the editions
@@ -90,8 +89,9 @@ const ZH: Record<string, string> = {
   'Build your own town': '建一座自己的小镇',
   'That town did not come through.': '那座小镇没能寄到。',
   // the village's own files, fetched only for whoever is to see one
-  'The village is on its way.': '小村正在路上，马上就到。',
-  'The village did not get here. Check your connection, and try again.': '小村没能送到。请检查一下网络，再试一次。',
+  'One moment, it is on its way.': '请稍等，马上就到。',
+  'This one did not get here. It needs a connection the first time: check yours, and try again.':
+    '没能送到。第一次打开需要联网，请检查一下网络，再试一次。',
   'Try again': '再试一次',
   // your own town, kept from one visit to the next
   'New town': '新小镇',
@@ -209,9 +209,9 @@ const VI: Record<string, string> = {
     'Có người gửi tặng bạn một thị trấn, nhưng nó không tới nơi. Liên kết bị hỏng hoặc bị thiếu mất một phần.',
   'Build your own town': 'Xây thị trấn của riêng bạn',
   'That town did not come through.': 'Thị trấn đó không tới nơi.',
-  'The village is on its way.': 'Ngôi làng đang trên đường tới, đợi chút nhé.',
-  'The village did not get here. Check your connection, and try again.':
-    'Ngôi làng chưa tới được. Bạn kiểm tra mạng rồi thử lại nhé.',
+  'One moment, it is on its way.': 'Sắp tới rồi, đợi chút nhé.',
+  'This one did not get here. It needs a connection the first time: check yours, and try again.':
+    'Món quà này chưa tới được. Lần đầu mở cần có mạng, bạn kiểm tra kết nối rồi thử lại nhé.',
   'Try again': 'Thử lại',
   // your own town, kept from one visit to the next
   'New town': 'Thị trấn mới',
@@ -472,14 +472,14 @@ export const kai = () => css(`family=${KAI.replace(/ /g, '+')}`);
 // Everything a language needs before it can be drawn in a picture; on the page the browser sees to that itself.
 export function fetchFont(l = lang): Promise<unknown> {
   if (l === 'en' || !page) return Promise.resolve();
-  const signs = [...LOGO[l].filter(Boolean).map((x) => x![0]), WORDS[l].Stamps, voice?.ribbon?.[l] ?? ''].join(''),
+  const signs = [...LOGO[l].filter(Boolean).map((x) => x![0]), WORDS[l].Stamps, own()?.ribbon?.[l] ?? ''].join(''),
     only = [...new Set(signs)].join('');
   const drawn =
     ['Greetings from', 'where every day of Advent built something', 'NOËL 24', 'You', '24 DEC']
       .map((k) => sayingOf(k, l))
       .join('') +
     JSON.stringify(
-      (EDITIONS.length ? [1, 2] : []).map((n) =>
+      (own() ? [1, 2] : []).map((n) =>
         (Object.values(tally(l)) as ((...n: number[]) => string)[]).map((f) => f(n, n, n, n, n)),
       ),
     );
@@ -531,13 +531,13 @@ export interface Tally {
   made: (h: number, p: number, i: number, l: number, r: number) => string;
   found: (n: number, of: number) => string;
 }
-export const tally = (l = lang): Tally => own().tally[l];
+export const tally = (l = lang): Tally => own()!.tally[l];
 
 // ---------- something to write, for those who never know what to write ----------
 // The dice throw what is in the language of the moment. What they threw is then yours, and stays as it is.
-export const opening = (l = lang) => own().opening[l];
-export const usualMsg = () => own().opening.en;
-export const usualWay = () => own().ways.en('')[0];
+export const opening = (l = lang) => own()!.opening[l];
+export const usualMsg = () => own()!.opening.en;
+export const usualWay = () => own()!.ways.en('')[0];
 export const ways = (town: Town, l = lang) => editionOf(town).voice.ways[l](town.name);
 export function ideas(town: Town, l = lang) {
   const { ideas, holds } = editionOf(town).voice,
@@ -550,14 +550,14 @@ export function ideas(town: Town, l = lang) {
       .map((k) => only[k]),
   ];
 }
-export const cheers = () => own().cheers[lang];
+export const cheers = () => own()!.cheers[lang];
 const LIKE: Record<string, string> = { lift: 'ski', cable: 'ski' },
   ALONE = new Set(['dog', 'train', 'sleigh', 'shake', 'home', 'market', 'bath', 'school', 'fire']),
   lately: string[] = [];
 export function quip(does: string, l = lang) {
   // nothing anybody has said just now
   const k = LIKE[does] ?? does,
-    all = own().quips[l],
+    all = own()!.quips[l],
     theirs = all[k];
   if (!theirs) return '';
   const from = !ALONE.has(k) && Math.random() < 0.25 ? all.any : theirs,

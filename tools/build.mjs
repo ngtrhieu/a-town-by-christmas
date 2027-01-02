@@ -58,7 +58,7 @@ async function preload() {
     boot = join(out, 'js/boot.js'),
     page = join(out, 'index.html');
   for (const id of (await readdir(join(out, 'js/editions'))).sort())
-    files[id] = await graph(`js/editions/${id}/main.js`, `js/editions/${id}/index.js`);
+    files[id] = await graph(`js/editions/${id}/main.js`);
   await fill(boot, "JSON.parse('{}')", JSON.stringify(files));
   const first = (await graph('js/boot.js')).slice(1),
     tag = '<script type="module" src="js/boot.js"></script>';
@@ -85,7 +85,16 @@ async function worker() {
     if (/\.(html|css|svg|js)$/.test(f)) files.push(f);
   const hash = createHash('sha256'),
     sw = await readFile(join(root, 'tools/sw.js'), 'utf8');
-  for (const f of files) hash.update(f).update(await readFile(join(out, f)));
+  // What is in an edition's folder is kept only once somebody opens that edition. Its about.ts is for every page.
+  const shared = {},
+    editions = {};
+  for (const f of files) {
+    const text = await readFile(join(out, f)),
+      id = /^js\/editions\/([^/]+)\/(?!about\.js$)/.exec(f)?.[1];
+    hash.update(f).update(text);
+    if (f !== 'index.html')
+      (id ? (editions[id] ??= {}) : shared)[f] = createHash('sha256').update(text).digest('hex').slice(0, 12);
+  }
   hash.update(sw);
   // OFFLINE=off is the way back: a worker that throws every copy away and then itself, for whoever has one already.
   await writeFile(
@@ -96,7 +105,8 @@ addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Prom
 `
       : sw
           .replace('{{version}}', hash.digest('hex').slice(0, 12))
-          .replace('[/* {{files}} */]', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')])),
+          .replace("'{{shared}}'", () => JSON.stringify(shared))
+          .replace("'{{editions}}'", () => JSON.stringify(editions)),
   );
 }
 

@@ -59,7 +59,6 @@ test('a village has its own words for everything, in every language', () => {
       if (line) hint(typeof line === 'string' ? line : line(game.town.land));
     }
     for (const w of holiday.rules.wonders) for (const s of [w.name, w.hint]) words.t(s);
-    words.t(holiday.title);
     for (const s of [words.opening(), words.usualMsg(), words.usualWay(), ...words.cheers(), words.quip('walk')])
       assert.ok(s && !/Christmas|sleigh|Giáng [Ss]inh|圣诞/.test(s), s);
   }

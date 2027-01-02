@@ -3,7 +3,8 @@
 // A Village by Midnight, which is not finished (trying.ts). For whoever tests the game, so in English only.
 import { TUTORIALS, forget, knows } from './learned.ts';
 import type { Tutorial } from './learned.ts';
-import { forget as leave, front, save } from './keep.ts';
+import { forget as leave, save } from './keep.ts';
+import { here, reopen } from './about.ts';
 import { game } from './game.ts';
 import { trying, tryVillage } from './trying.ts';
 import { Town, dream } from './town.ts';
@@ -39,7 +40,6 @@ both.onclick = () => {
   leave();
   location.reload();
 };
-const home = () => (location.href = location.pathname + location.search); // without any link that was opened
 const other = box.querySelector<HTMLElement>('[data-play]')!;
 const on = trying();
 other.textContent = on ? 'Back to A Town by Christmas' : 'Try A Village by Midnight';
@@ -47,7 +47,7 @@ other.onclick = () => {
   tryVillage(!on);
   if (!on && location.hash.startsWith('#z='))
     location.reload(); // a village that was sent, and could not be opened until now
-  else home();
+  else location.href = location.pathname + location.search; // without any link that was opened
 };
 for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
   b.onclick = () => {
@@ -55,7 +55,7 @@ for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
     // Anything that can be built, anywhere that it can: a place to look around from, and not a town anybody would be proud of.
     const all = +b.dataset.skip! > 48,
       seed = Math.floor(Math.random() * 65536),
-      own = game.gift ? new Town(seed, [], front().latest) : game.town,
+      own = game.gift ? new Town(seed, [], here().latest) : game.town,
       town = all ? dream(seed, own.edition) : own;
     for (let k = all ? 0 : +b.dataset.skip!; k > 0 && !town.done;) {
       const cell = Math.floor(Math.random() * town.cells.length),
@@ -63,6 +63,6 @@ for (const b of box.querySelectorAll<HTMLElement>('[data-skip]'))
       if (town.place(cell, mat)) k--;
     }
     save(town, { to: '', from: '', msg: '' }, false);
-    home();
+    reopen(here());
   };
 document.body.append(box);
