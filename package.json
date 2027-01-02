@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "test": "node --test",
     "check": "npm run build && node --experimental-vm-modules --disable-warning=ExperimentalWarning tools/check.mjs",
-    "test:e2e": "playwright test"
+    "test:same": "playwright test --project=same",
+    "test:e2e": "playwright test --project=journey"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

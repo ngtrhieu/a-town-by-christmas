@@ -1,8 +1,12 @@
-// The smoke test plays the real game in a real browser: see e2e/smoke.spec.mjs.
+// Two things are tried in a real browser: the smoke test plays the real game, e2e/smoke.spec.mjs, and browser/same.spec.mjs
+// makes sure that a link opens the same town there as in Node.
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: 'e2e',
+  projects: [
+    { name: 'journey', testDir: 'e2e' },
+    { name: 'same', testDir: 'browser' },
+  ],
   timeout: 600_000, // a CI machine draws with SwiftShader, a few frames a second, so the finale takes minutes
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

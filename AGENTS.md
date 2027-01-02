@@ -8,7 +8,7 @@ https://ngtrhieu.github.io/a-town-by-christmas/ for real players.
 ## How a change ships
 
 1. Branch from `main` and open a pull request. Never push to or merge into `main`; it is protected, and the owner merges.
-2. CI must pass: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check` and `npm run test:e2e`.
+2. CI must pass: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check`, `npm run test:same` and `npm run test:e2e`.
 3. The owner plays the Vercel preview linked on the pull request, then merges. GitHub Pages deploys `main` after CI passes again.
 
 Keep each pull request to one change, and put no game change into a tooling pull request.
@@ -27,27 +27,31 @@ npm run format     # lays the code out, with Prettier
 npm test           # the rules, the land, the railway, the links, the song and each part of the game (half a minute)
 npm run check      # builds _site/: every file the page loads is there, and every module loads
 
-npx playwright install chromium   # once, before the browser test; not needed when CHROME_PATH names a Chrome already installed
+npx playwright install chromium   # once, before the two browser tests; not needed when CHROME_PATH names a Chrome already installed
 
+npm run test:same  # the links already sent open the same towns in Chromium as in Node
 npm run test:e2e   # a real browser makes the one trip that matters: build a town, send it, open it
 ```
 
-Stop `npm start`, and anything else on port 4224, before the browser test: it plays whatever is already served there instead of your build.
+Stop `npm start`, and anything else on port 4224, before a browser test: it plays whatever is already served there instead of your build.
 
 `git push` runs the lint and the format check first, from `.githooks/pre-push`, and stops if either fails. Don't get round it with `--no-verify`.
 
-Run the rest yourself before you push: the types, and the three tests. If one can't run where you work, say so in the pull request: CI runs them all.
+Run the rest yourself before you push: the types, and the four tests. If one can't run where you work, say so in the pull request: CI runs them all.
 
 ### Which test a change needs
 
 - **A unit test, in `test/`, proves that something works and keeps it from breaking.** Every feature and every fix gets one. `tools/fake-page.mjs` tries one part of the game on its own, and `tools/visit.mjs` opens the whole page, one visit after another: a reload, a link that arrives, storage that is blocked.
 - **The browser test, in `e2e/`, makes sure that a player can still get from one end of the game to the other.** It is one journey: build a town, come back to it, finish it, sign it, send it, and open it somewhere else. It must not be used to prove a single feature: change it only when the journey itself changes.
+- **`browser/` asks Chromium what the unit tests ask Node**, and only what a browser could answer differently: whether a link opens the same town there.
 - What only a real browser can show, such as how something looks or whether words fit on a small phone, is looked at on the Vercel preview.
 
 ## What must not break
 
 - **Links already sent.** Every `x=` and `y=` link must keep opening the same town, with the same name and card. The town lives in the link after `#` (`x=` or `y=`, one letter for each edition), and so do the name (`n=`) and the card (`m=`). The three oldest letters, `t=`, `w=` and `v=`, all from the first hours, are no longer opened, by the owner's decision: they count as broken links.
   - Never change how an old link decodes, or what its edition builds from the same taps. A new format or a new rule gets a new letter, never one of the old three.
+  - **What a link builds may not depend on the browser.** Only `+ - * /` and `Math.sqrt` give the same bits everywhere: each browser rounds `Math.sin`, `Math.cos`, `Math.atan2`, `Math.hypot` and `**` in its own way, and one last digit has moved a river and made a whole link unreadable. In `src/grid.ts`, `src/land.ts`, `src/town.ts` and `src/rail.ts`, use `src/exact.ts` instead: lint refuses the others there. Drawing, sound and movement decide nothing, and may use them. When plots are sorted by a distance or an angle, compare it rounded and let the lower number win a tie, as `least` in `src/land.ts` does.
+  - Towns with such a tie are the one exception to the rule above: by the owner's decision (#52) they were settled on the lower number, for `x=` and `y=` too.
   - Never reorder or resize the lists a town's name is picked from: the link holds only a number.
   - Never edit a test's expected result for an old link to make it pass.
   - The live site stays at its github.io address.

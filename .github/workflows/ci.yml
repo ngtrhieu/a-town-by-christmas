@@ -81,6 +81,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # Here, and not in a job of its own, because this job has the browser and is already required.
+      - name: The links already sent open the same towns in Chromium
+        run: npm run test:same
+        env:
+          CI: 'true'
       - run: npm run test:e2e
         env:
           CI: 'true'

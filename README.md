@@ -124,6 +124,7 @@ No libraries, no models, no sound files. Two web fonts come from Google Fonts. I
 | `src/town.ts` | the rules, the 54 wonders, the town's name |
 | `src/guest.ts` | fetches the village's files, only when a village is going to be shown |
 | `src/grid.ts`, `src/land.ts`, `src/rail.ts` | the irregular ground plan, the mountain and river, and where trains can go |
+| `src/exact.ts` | the arithmetic that `town.ts`, `grid.ts`, `land.ts` and `rail.ts` use, which comes out the same in every browser |
 | `src/mesh.ts`, `src/models.ts`, `src/outdoors.ts`, `src/districts.ts` | a small modelling kit, and everything built with it |
 | `src/words.ts` | everything the game says, in English, Chinese and Vietnamese, and what the dice can write |
 | `src/coach.ts` | the red pencil that the first lessons are written in |
@@ -148,6 +149,7 @@ npm run lint       # likely mistakes (oxlint)
 npm run format     # lays the code out (Prettier)
 npm test           # the rules, the land, the railway, the links, the song and every feature of the game
 npm run check      # builds the site into _site/: every file the page loads is there, and every module loads
+npm run test:same  # links already sent open the same towns in Chromium as in Node
 npm run test:e2e   # a real browser builds a town, sends it and opens it (npx playwright install chromium first)
 ```
 
@@ -156,7 +158,7 @@ npm run test:e2e   # a real browser builds a town, sends it and opens it (npx pl
 `main` is what players get, so nothing lands there directly. Before changing anything, read [the guide for anyone changing the game](AGENTS.md): what must not break, and how to test and show a change.
 
 1. A change is made on a branch and opened as a pull request.
-2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the browser smoke test. A pull request can't be merged while any of them fails.
+2. CI runs on the pull request: the type check, lint and formatting, the unit tests, the check that every file loads, and the two browser tests. A pull request can't be merged while any of them fails.
 3. Vercel builds a preview of the pull request and links it there. The change is played and checked on that preview, where a "Test" tab can clear the finished tutorials.
 4. The owner approves and merges. GitHub Actions runs CI again on `main` and, only if it passes, publishes the game to GitHub Pages at the same address, so links already sent keep working.
 

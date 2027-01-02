@@ -1,5 +1,6 @@
 // The rules. A town is a seed and a list of taps; everything else is worked out from those.
 // Towns of the fourth edition still arrive by link, so where the fifth differs, both rules are kept. The first three are gone.
+import { atan2, cos, hypot, sin } from './exact.ts';
 import { makeGrid, rng } from './grid.ts';
 import { makeLand, way, curve } from './land.ts';
 import { tiles, routes } from './rail.ts';
@@ -479,9 +480,9 @@ export function dream(seed: number, edition = LATEST) {
     r = rng(seed + 5),
     { grid, land } = town,
     luck = grid.map(() => r());
-  const angle = (i: number) => Math.atan2(grid[i].c[1], grid[i].c[0]),
+  const angle = (i: number) => atan2(grid[i].c[1], grid[i].c[0]),
     up = land.peaks.length ? angle(land.peaks[0]) : r() * 6.28,
-    turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    turn = (a: number, b: number) => Math.abs(atan2(sin(a - b), cos(a - b)));
   const gate = (a: number) =>
     grid
       .map((_, i) => i)
@@ -495,16 +496,14 @@ export function dream(seed: number, edition = LATEST) {
   const line = way(grid, gate(up + 1.6 + r() * 0.8), into ? land.peaks[0] : gate(up - 1.6 - r() * 0.8), cost)!.filter(
     (i) => land.kind[i] !== 'peak',
   );
-  const halt = line
-      .filter((i) => land.kind[i] === 'flat')
-      .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c))[0],
+  const halt = line.filter((i) => land.kind[i] === 'flat').sort((p, q) => hypot(...grid[p].c) - hypot(...grid[q].c))[0],
     todo: Tap[] = [...line.map((i): Tap => [i, RAIL]), [halt, 0]];
   if (town.village) {
     // a communal house with its banyan and its water in the middle, and a fire next to somebody's house
     const spare = grid
         .map((_, i) => i)
         .filter((i) => land.kind[i] === 'flat' && !line.includes(i))
-        .sort((p, q) => Math.hypot(...grid[p].c) - Math.hypot(...grid[q].c)),
+        .sort((p, q) => hypot(...grid[p].c) - hypot(...grid[q].c)),
       beside = (i: number, not: number[] = []) => grid[i].near.find((j) => spare.includes(j) && !not.includes(j)),
       a = spare.find((i) => grid[i].near.filter((j) => spare.includes(j)).length > 1) ?? spare[0],
       b = beside(a) ?? spare[1],
@@ -549,7 +548,7 @@ export function dream(seed: number, edition = LATEST) {
           r() * 1.6 +
           alike * (wild ? -0.6 : m === 0 ? 0.9 : 0.5) +
           touching * 0.12 -
-          Math.hypot(...grid[i].c) * 0.05 +
+          hypot(...grid[i].c) * 0.05 +
           ([0.42, 0.21, 0.2, 0.17][m] * (built + 2) - used[m]) * 1.1;
         if ((now || wild) && wonder(next.kind)) score += town.found.has(next.kind) ? -3 : wild ? 0.5 : 0.75;
         if (town.look.looks[i] === 'market' || town.look.looks[i] === 'street') score -= 1.5;
