@@ -78,7 +78,21 @@ test('a player never meets the village: not by asking for it, nor with the switc
   await begin(v);
   assert.equal(v.game.town.edition, LATEST);
   assert.deepEqual(copies, { asked: 0, gone: 0 }, 'nothing is kept for playing offline, and nothing is touched');
-  assert.deepEqual(await year(v, v.game.town), ['24 DEC', `${new Date().getFullYear()}`]);
+  assert.deepEqual(await year(v, v.game.town), ['24 DEC', '2026']);
+});
+
+test('a Christmas card is postmarked 2026 whenever it is made or opened, with the village being tried or not', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2027, 11, 24, 12) });
+  assert.equal(new Date().getFullYear(), 2027);
+  const sent = encode(dream(7, LATEST), CARD);
+  for (const on of [false, true]) {
+    if (on) shelf.set('atbc.village', 'on');
+    const v = await visit(t, { hash: sent, before: on ? preview : live });
+    assert.equal(document.body.dataset.edition, 'christmas');
+    assert.deepEqual(await year(v, v.game.town), ['24 DEC', '2026'], 'one that was sent');
+    assert.deepEqual(await year(v, dream(8, LATEST)), ['24 DEC', '2026'], 'one made today');
+    assert.equal((await v.part('edition')).trying(), on);
+  }
 });
 
 test('for a player the link of a village is a broken one, and so is any from later', async (t) => {
